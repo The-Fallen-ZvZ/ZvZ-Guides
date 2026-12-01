@@ -1997,6 +1997,7 @@ function rgApplyImport(st, body, by) {
   if (!tab) throw new Error('Unbekannter Tab.');
   const rows = Array.isArray(body.rows) ? body.rows.slice(0, RG_MAX_ROWS) : [];
   const baseAt = st.baseline[tab] && st.baseline[tab].at ? String(st.baseline[tab].at).slice(0, 19) : null;
+  const force = body.forceBeforeBaseline === true;
   const meta = new Map(st.tabs[tab].items.map(i => [i.key, i]));
 
   (Array.isArray(body.items) ? body.items : []).forEach(raw => {
@@ -2018,7 +2019,7 @@ function rgApplyImport(st, body, by) {
     const ts = rgStr(raw.ts, 19);
     const key = rgStr(raw.item, 160);
     if (!ts || !key) return;
-    if (baseAt && ts <= baseAt) { before++; return; }
+    if (baseAt && ts <= baseAt) { before++; if (!force) return; }
     const amount = rgInt(raw.amount, -1000000, 1000000, 0);
     if (!amount) return;
     const player = rgStr(raw.player, 80);
@@ -2060,10 +2061,10 @@ function rgApplyImport(st, body, by) {
   const ch = [...changes.values()].slice(0, 500);
   rgPushLog(st, {
     tab, type: 'import', by, read,
-    new: applied, duplicates: dup, beforeBaseline: before, short,
+    new: applied, duplicates: dup, beforeBaseline: before, short, forced: force,
     changes: ch, hashes, actors: [...actors].slice(0, 20), note: rgStr(body.note, 200)
   });
-  return { read, new: applied, duplicates: dup, beforeBaseline: before, short, changes: ch };
+  return { read, new: applied, duplicates: dup, beforeBaseline: before, short, forced: force, changes: ch };
 }
 
 function rgApplyUndo(st, body, by) {

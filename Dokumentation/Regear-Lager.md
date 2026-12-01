@@ -304,11 +304,13 @@ Das Spiel hält nur eine begrenzte Zahl Zeilen (etwa 100 pro Seite) und wirft ä
 
 Vor dem ersten Import einmal **Bestand erfassen**: Ist-Zahlen je Position eintragen. Dabei wird `baseline.at` gespeichert. Importiert werden nur Zeilen **nach** diesem Zeitpunkt – sonst wüsste die Seite nicht, von welchem Startwert sie rechnen soll. Ohne Basis bleibt der Bestand als „unsicher" markiert.
 
+Zeilen **vor** der Basis werden ignoriert, weil sie im gezählten Bestand schon stecken. Für den Fall, dass die Basis falsch gesetzt wurde, gibt es im Import-Dialog die bewusste Ausnahme **„Zeilen vor der Basis trotzdem anwenden"**. Sie ist mit einer Warnung versehen: Wer sie bei einer korrekten Basis benutzt, zählt ältere Buchungen doppelt.
+
 ### Ablauf
 
 1. **Upload/Paste** der Spiel-Copy.
 2. **Vorschau:** `24 Zeilen gelesen · 18 neu · 6 bereits importiert · 5 Items betroffen`, dazu je Item `±Delta`.
-3. **Optionen:** unbekannte Items als neue Position übernehmen (Soll 0, Gruppe `Loot`); Zeilen vor der Basis ignorieren (Standard).
+3. **Optionen:** unbekannte Items als neue Position übernehmen (Soll 0, Gruppe `Loot`); Zeilen vor der Basis ignorieren (Standard) oder per Ausnahme anwenden, wenn die Basis falsch ist.
 4. **Bestätigen** → ein Historien-Eintrag pro Upload, Bestand fortgeschrieben.
 5. **Rückgängig** als Gegenbuchung.
 

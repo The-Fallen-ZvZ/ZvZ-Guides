@@ -3691,7 +3691,7 @@ const RL = (function(){
     tab: 'rekruten', filter: 'all', q: '', onlyDeficit: false,
     lead: null, leadConfigured: false, leadNames: [],
     catalog: null, _catMap: null, _catById: null,
-    setup: null, importText: '', importDateMode: 'auto',
+    setup: null, importText: '', importDateMode: 'auto', importForce: false,
     bookKey: null, bookDir: -1, notice: ''
   };
 
@@ -4118,16 +4118,18 @@ const RL = (function(){
       if(confirm('Noch kein Bestand erfasst. Zuerst den aktuellen Truheninhalt zählen?')) openBaseline();
       return;
     }
-    S.importText = ''; S.importDateMode = 'auto';
+    S.importText = ''; S.importDateMode = 'auto'; S.importForce = false;
     modal(`<h3>Chestlog · ${esc(TAB_LABEL[S.tab])}</h3>
       <p class="rb-msg">Truhe → Log → Copy. Bei öffentlichen Truhen Seite für Seite; wiederholte Kopfzeilen sind okay.</p>
       <div class="rb-add-row"><input type="file" accept=".txt,.tsv,.csv" onchange="RL.importFile(this)"><select id="rl-date-mode" onchange="RL.setDateMode(this.value)"><option value="auto">Datum: automatisch</option><option value="us">MM/DD/YYYY</option><option value="eu">DD/MM/YYYY</option><option value="de">DD.MM.YYYY</option></select></div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--mut);margin:2px 0 8px"><input type="checkbox" id="rl-import-force" onchange="RL.setImportForce(this.checked)"> Zeilen vor der Basis trotzdem anwenden (nur wenn die Basis falsch ist)</label>
       <textarea id="rl-import-text" class="n" rows="8" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:.76rem" placeholder="Hier einfügen…" oninput="RL.importTextChange(this.value)">${esc(S.importText)}</textarea>
       <div id="rl-import-preview"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="b" onclick="RL.closeModal()">Abbrechen</button><button class="b" id="rl-import-apply" onclick="RL.importApply()" disabled>Übernehmen</button></div>`);
     renderImportPreview();
   }
   function setDateMode(v){ S.importDateMode = v; renderImportPreview(); }
+  function setImportForce(v){ S.importForce = !!v; renderImportPreview(); }
   function importFile(input){
     const f = input.files && input.files[0]; if(!f) return;
     const r = new FileReader();
@@ -4210,12 +4212,13 @@ const RL = (function(){
     });
     const baseAt = S.data.baseline[S.tab] ? S.data.baseline[S.tab].at : null;
     let before = 0, after = 0, dup = 0;
+    const force = !!S.importForce;
     const seen = new Set(), map = new Map();
     out.forEach(r => {
       const h = [r.ts, r.player, r.item, r.quality, r.amount].join('|');
       if(seen.has(h)){ dup++; return; }
       seen.add(h);
-      if(baseAt && r.ts <= baseAt){ before++; return; }
+      if(baseAt && r.ts <= baseAt){ before++; if(!force) return; }
       after++;
       const c = map.get(r.item) || {key:r.item, name:r.name, delta:0, rows:0};
       c.delta += r.amount; c.rows++; map.set(r.item, c);
@@ -4229,7 +4232,11 @@ const RL = (function(){
     const rows = p.changes.slice(0, 40);
     const btn = byId('rl-import-apply');
     if(btn) btn.disabled = !(p.after > 0 && p.errors.length === 0);
+    const baseWarn = p.before > 0
+      ? `<div class="rl-warn">${p.before} Zeilen liegen vor der Basis${S.importForce ? ' – die Basis wird ignoriert.' : '. Die Basis ist der Zeitpunkt der Zählung; ältere Buchungen sind im gezählten Bestand schon enthalten. Kopiere ein Log nach der Basis oder aktiviere die Ausnahme unten, wenn die Basis falsch ist.'}</div>`
+      : '';
     el.innerHTML = `<p class="rb-msg">${p.rows.length} Zeilen · ${p.after} nach Basis · ${p.dup} Duplikate im Paste · ${p.before} vor Basis · ${p.unknown.length} unbekannt${p.errors.length ? ` · <span class="rb-red">${p.errors.length} Fehler</span>` : ''}</p>
+      ${baseWarn}
       ${p.errors.length ? `<div class="rl-warn">${p.errors.slice(0, 5).map(esc).join('<br>')}</div>` : ''}
       ${rows.length ? `<div class="rl-import-preview"><table><tr><th>Item</th><th>Alt</th><th>Δ</th><th>Neu</th></tr>${rows.map(c => {
         const old = Number((S.data.stock[S.tab] || {})[c.key]) || 0;
@@ -4242,13 +4249,13 @@ const RL = (function(){
     const p = analyzeImport();
     if(!p.rows.length) return;
     const baseAt = S.data.baseline[S.tab] ? S.data.baseline[S.tab].at : null;
-    const rows = p.rows.filter(r => !baseAt || r.ts > baseAt);
+    const rows = S.importForce ? p.rows : p.rows.filter(r => !baseAt || r.ts > baseAt);
     const items = [...new Map(rows.map(r => [r.item, {key:r.item, name:r.name, tier:r.tier, ench:r.ench}])).values()];
     try {
-      const data = await post('import', {tab:S.tab, rows:rows.map(r => ({ts:r.ts, player:r.player, item:r.item, ench:r.ench, quality:r.quality, amount:r.amount})), items});
+      const data = await post('import', {tab:S.tab, rows:rows.map(r => ({ts:r.ts, player:r.player, item:r.item, ench:r.ench, quality:r.quality, amount:r.amount})), items, forceBeforeBaseline: !!S.importForce});
       S.data = data.state; closeModal(); render();
       const r = data.result || {};
-      notice(`Chestlog: ${r.new || 0} neu, ${r.duplicates || 0} Duplikate, ${r.beforeBaseline || 0} vor Basis.`);
+      notice(`Chestlog: ${r.new || 0} neu, ${r.duplicates || 0} Duplikate, ${r.beforeBaseline || 0} vor Basis${r.forced ? ' · Basis ignoriert' : ''}.`);
     } catch(e){ alert(e.message); }
   }
 
@@ -4285,7 +4292,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAdd, setupAddManual, setupRemove, setupSet, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, importTextChange, setDateMode, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAdd, setupAddManual, setupRemove, setupSet, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();
