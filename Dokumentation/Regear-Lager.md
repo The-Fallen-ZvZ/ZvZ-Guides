@@ -24,7 +24,7 @@ Neue Moderatoren-Seite `#admin-regear`: Bestand der Hideout-Tabs **ZvZ Rekruten*
 | Wer bucht? | Alle Mods (Ausgabe, Einlage, Korrektur); Setup nur Leitung |
 | Wie kommt der Bestand rein? | Chestlog-Upload (CSV/TXT/Paste) **oder** Einzelbuchung |
 | Was passiert beim Upload? | Neue Log-Zeilen werden erkannt, Vorschau → bestätigen → Bestand fortschreiben + Historie |
-| Filter | `Alle Items`, `Melee Clap`, eigene Filter, Suche |
+| Filter | `Alle Items`, `Waffen`, `Rüstungen`, `Capes & Food`, `Melee Clap`, `Loot`, Suche |
 | Bilder | Offizieller Albion-Renderdienst, keine eigenen Screenshots |
 | Kein Ziel | Kein Auslesen der Truhe im Spiel, kein Albion-API-Import, kein Zurückschreiben |
 
@@ -205,7 +205,7 @@ Ein Assistent unter **Regear → Einrichten**:
 2. **Basisitem suchen und hinzufügen** – z. B. „Longbow"; im Picker **Tier T4–T8** und **Verzauberung 0–4** per Segment wählen. Icon und Name aktualisieren live. Jede Setup-Zeile hat danach eigene Tier- und Enchant-Selects.
    Alternativ **Liste einfügen**: eine Zeile pro Item im Format `Name;Tier;Ench;Soll;Gruppe`, z. B. `Longbow;8;1;11;melee-clap`. Vorschau, Fehlerzeilen und Duplikat-Schutz inklusive.
 3. **Sollmenge** eintragen (`0` = beobachten, leer = kein Soll).
-4. **Gruppe/Filter** zuweisen (`Melee Clap`, `Loot`, `Heiler`, `Tank`, …).
+4. **Gruppe/Filter** zuweisen (`Melee Clap`, `Loot`, …). Die Kategorie-Filter `Waffen`, `Rüstungen`, `Capes & Food` brauchen keine Gruppe – sie kommen aus dem Item-Typ.
 5. **Speichern** → ein `setup`-Eintrag in der Historie, mit Autor.
 
 | Detail | Lösung |
@@ -373,6 +373,9 @@ Regear · Hideout            73 % gedeckt · 14 unter Soll     [Chestlog ↑]
 | Element | Verhalten |
 | --- | --- |
 | `Alle Items` | alle Positionen des Tabs |
+| `Waffen` | Waffen und Offhands; Kategorie aus Item-ID/Katalog, nicht aus der Gruppe |
+| `Rüstungen` | Kopf, Brust und Schuhe |
+| `Capes & Food` | Capes, Bag, Mount, Potion, Food, Tome und Sonstiges |
 | `Melee Clap` | alle Items mit Gruppe `melee-clap` |
 | `Loot` | alle Items mit Gruppe `loot` |
 | `+ Filter` | eigene Filter aus Gruppen/Items, von der Leitung gespeichert |
@@ -380,6 +383,8 @@ Regear · Hideout            73 % gedeckt · 14 unter Soll     [Chestlog ↑]
 | `Nur unter Soll` | blendet gedeckte Positionen aus → Bedarfsliste |
 | Sortierung | größte Lücke, Name, Tier, zuletzt geändert |
 | Aktion | **Bedarfsliste kopieren** (Name + fehlende Menge) für Crafting/Einkauf |
+
+Die drei Kategorie-Filter sind **dynamisch**: Sie sortieren jedes bereits zugewiesene Item anhand seiner ID/Katalogkategorie ein, auch wenn es keine passende Gruppe hat.
 
 ## Technik
 

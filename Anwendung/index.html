@@ -3899,7 +3899,7 @@ const RL = (function(){
       </div>
       <div class="rb-bar">
         <div class="rl-chips">
-          ${chip('all','Alle Items')}${chip('melee-clap','Melee Clap')}${chip('loot','Loot')}${chip('healer','Heiler')}${chip('tank','Tank')}${chip('support','Support')}${chip('dps','DPS')}
+          ${chip('all','Alle Items')}${chip('melee-clap','Melee Clap')}${chip('loot','Loot')}${chip('weapons','Waffen')}${chip('armor','Rüstungen')}${chip('capesfood','Capes & Food')}
         </div>
         <input id="rl-q" placeholder="Item suchen (Name, ID, Tier)" value="${esc(S.q)}" oninput="RL.setQ(this.value)">
         <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--mut);white-space:nowrap"><input type="checkbox" ${S.onlyDeficit ? 'checked' : ''} onchange="RL.toggleDeficit(this.checked)"> nur unter Soll</label>
@@ -3931,9 +3931,25 @@ const RL = (function(){
     const q = byId('rl-q'); if(q && document.activeElement !== q) q.value = S.q;
   }
 
+  function itemCategory(it){
+    const p = parseKey(it.key);
+    const c = catById().get(it.key) || catById().get(p.id) || catMap().get(String(it.name || '').toLowerCase());
+    const cat = c ? c.c : '';
+    if(cat === 'weapon' || cat === 'offhand') return 'weapons';
+    if(cat === 'head' || cat === 'armor' || cat === 'shoes') return 'armor';
+    if(cat === 'cape' || cat === 'bag' || cat === 'mount' || cat === 'potion' || cat === 'food' || cat === 'tome' || cat === 'treasure' || cat === 'unique') return 'capesfood';
+    const id = p.id;
+    if(/^T\d+_(2H_|MAIN_)/.test(id) || /^T\d+_ARTEFACT_/.test(id) || /_OFF_/.test(id)) return 'weapons';
+    if(/^T\d+_(HEAD_|ARMOR_|SHOES_)/.test(id)) return 'armor';
+    return 'capesfood';
+  }
+
   function itemsFiltered(){
     let list = ((S.data.tabs[S.tab] || {}).items || []).slice();
-    if(S.filter !== 'all') list = list.filter(it => (it.groups || []).includes(S.filter));
+    if(S.filter !== 'all'){
+      if(['weapons','armor','capesfood'].includes(S.filter)) list = list.filter(it => itemCategory(it) === S.filter);
+      else list = list.filter(it => (it.groups || []).includes(S.filter));
+    }
     if(S.q){
       const q = S.q.toLowerCase();
       list = list.filter(it => (it.name + ' ' + it.key + ' ' + it.tier).toLowerCase().includes(q));
