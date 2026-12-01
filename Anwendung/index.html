@@ -4252,7 +4252,7 @@ const RL = (function(){
       const key = entry.id + '@' + finalEnch;
       if(seen.has(key)){ duplicates++; return; }
       seen.add(key);
-      const target = targetRaw === '' ? 1 : Math.max(0, parseInt(targetRaw, 10) || 0);
+      const target = targetRaw === '' ? null : Math.max(0, parseInt(targetRaw, 10) || 0);
       const groups = groupsRaw ? groupsRaw.split(/[,|]/).map(s => s.trim()).filter(Boolean).slice(0, 6) : [];
       items.push({key, name:entry.en, tier:entry.t || 0, ench:finalEnch, target, groups});
     });
@@ -4262,7 +4262,7 @@ const RL = (function(){
     const t = byId('rl-bulk-text');
     const p = setupBulkParse(t ? t.value : '');
     const el = byId('rl-bulk-preview'); if(!el) return;
-    const rows = p.items.slice(0, 20).map(it => `<tr><td>${esc(it.name)}</td><td>${it.tier || '–'}.${it.ench}</td><td>${it.target}</td><td>${esc((it.groups || []).join(', '))}</td></tr>`).join('');
+    const rows = p.items.slice(0, 20).map(it => `<tr><td>${esc(it.name)}</td><td>${it.tier || '–'}.${it.ench}</td><td>${it.target == null ? '–' : it.target}</td><td>${esc((it.groups || []).join(', '))}</td></tr>`).join('');
     el.innerHTML = `<p class="rb-msg">${p.items.length} gültig · ${p.duplicates} Duplikate in der Liste${p.errors.length ? ` · <span class="rb-red">${p.errors.length} Fehler</span>` : ''}</p>
       ${p.errors.length ? `<div class="rl-warn">${p.errors.slice(0, 6).map(esc).join('<br>')}</div>` : ''}
       ${rows ? `<div class="rl-import-preview"><table><tr><th>Item</th><th>T/E</th><th>Soll</th><th>Gruppen</th></tr>${rows}</table></div>` : ''}`;
