@@ -20,6 +20,7 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 - **Chestlog-Import:** TSV/CSV, Mehrseiten-Paste, Datumsformate US/EU/DE, Item-Mapping über EN/DE-Namen, Vorschau mit Deltas, Dedupe über Zeilen-Hash, einmalige Baseline davor.
 - **Basis-Schutz:** Zeilen vor der Basis werden standardmäßig ignoriert, weil sie im gezählten Bestand schon enthalten sind. Eine bewusste Ausnahme im Dialog (`forceBeforeBaseline`) wendet sie an, wenn die Basis falsch ist – mit Warnung vor Doppelzählung.
 - **Sammel-Paste:** „Aus Zwischenablage anhängen", Mehrfachdateien, Seitenzähler (`X Seite(n)`) und „Letzter Import"-Badge. **Korrektur:** Gildeninsel- und Gildentruhen haben keinen Komplett-Export; der Log wird seitenweise kopiert (ca. 100 Zeilen) und von der Seite zusammengeführt/dedupliziert.
+- **Tier-/Enchant-Auswahl:** Basisitem suchen, im Picker T4–T8 und Verzauberung 0–4 per Segment wählen, Icon/Name live; Setup-Zeilen mit Tier-/Enchant-Selects. Getestet mit dem echten Katalog (Longbow T4–T8, T5 = Expert's Longbow).
 - **Historie-Feed** mit Autor, Spielern, Item-Deltas und Undo als Gegenbuchung; Undo entfernt die Import-Hashes, damit derselbe Log erneut eingelesen werden kann.
 - **Worker:** `GET/POST /regear`, `POST /regear/auth`; Zustand in `FEEDBACK_TF` (`regear:state:v1`), max. 200 Log-Einträge und 5.000 Hashes.
 - **Leitungs-Codes:** `LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO` als SHA-256-Hex. Ohne Secrets schreibt der Mod-Key (Übergang); sobald mindestens eines gesetzt ist, nur noch die Leitung.

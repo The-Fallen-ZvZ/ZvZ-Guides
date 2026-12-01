@@ -316,9 +316,19 @@ body:has(main.rb-wide) .app{max-width:1720px}
 .rl-note{font-size:.72rem;color:var(--mut);margin:4px 0 0}
 .rl-modal{max-width:780px}
 .rl-setup-list{max-height:34vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0}
-.rl-setup-row{display:grid;grid-template-columns:minmax(0,1fr) 62px 118px 46px 28px;gap:6px;align-items:center;padding:5px 7px;border-bottom:1px solid var(--ln);font-size:.78rem}
+.rl-setup-row{display:grid;grid-template-columns:minmax(0,1fr) 56px 104px 58px 50px 28px;gap:6px;align-items:center;padding:5px 7px;border-bottom:1px solid var(--ln);font-size:.78rem}
 .rl-setup-row:last-child{border-bottom:0}
-.rl-setup-row input{min-height:28px;padding:3px 6px;font-size:.76rem;background:var(--bg);border:var(--bw) solid var(--ln);border-radius:5px;color:var(--fg);width:100%}
+.rl-setup-row>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-setup-row input,.rl-setup-row select{min-height:28px;padding:3px 6px;font-size:.76rem;background:var(--bg);border:var(--bw) solid var(--ln);border-radius:5px;color:var(--fg);width:100%}
+.rl-setup-row select{padding-right:2px}
+.rl-picker{border:var(--bw) solid var(--accent,var(--fg));border-radius:var(--r-md);background:var(--bg);padding:12px;margin:8px 0}
+.rl-picker-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.rl-pick-row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.rl-pick-label{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);min-width:96px}
+.rl-seg{display:inline-flex;border:var(--bw) solid var(--ln);border-radius:8px;overflow:hidden}
+.rl-pill{border:0;background:transparent;color:var(--fg);padding:5px 10px;font:inherit;font-size:.76rem;cursor:pointer;min-height:30px}
+.rl-pill:hover{background:var(--hv)}
+.rl-pill.on{background:var(--accent,var(--fg));color:var(--bg);font-weight:600}
 .rl-cat-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--ln);cursor:pointer;font-size:.8rem}
 .rl-cat-row:hover{background:var(--hv)}
 .rl-cat-row .ic{width:32px;height:32px;flex:none}
@@ -3764,12 +3774,18 @@ const RL = (function(){
 
   async function loadCatalog(){
     if(S.catalog) return S.catalog;
-    try { const raw = localStorage.getItem(LS_CAT); if(raw){ S.catalog = JSON.parse(raw); return S.catalog; } } catch(e){}
+    try { const raw = localStorage.getItem(LS_CAT); if(raw){ setCatalog(JSON.parse(raw)); return S.catalog; } } catch(e){}
     try {
       const res = await fetch('./regear-catalog.json', {cache:'force-cache'});
-      if(res.ok){ S.catalog = await res.json(); try{ localStorage.setItem(LS_CAT, JSON.stringify(S.catalog)); }catch(e){} }
+      if(res.ok){ setCatalog(await res.json()); try{ localStorage.setItem(LS_CAT, JSON.stringify(S.catalog)); }catch(e){} }
     } catch(e){}
     return S.catalog || [];
+  }
+  function setCatalog(c){
+    S.catalog = c;
+    S._catMap = null;
+    S._catById = null;
+    S._baseMap = null;
   }
   function catMap(){
     if(S._catMap) return S._catMap;
@@ -4005,27 +4021,114 @@ const RL = (function(){
   async function openSetup(){
     await loadCatalog();
     const tab = S.data.tabs[S.tab] || {items:[]};
-    S.setup = {q:'', items:(tab.items || []).map(x => ({key:x.key, name:x.name, tier:x.tier, ench:x.ench, target:x.target, groups:(x.groups || []).slice()}))};
+    S.setup = {q:'', pick:null, items:(tab.items || []).map(x => ({key:x.key, name:x.name, tier:x.tier, ench:x.ench, target:x.target, groups:(x.groups || []).slice()}))};
     renderSetup();
   }
+
+  const TIER_PREFIX = /^(Beginner's|Novice's|Journeyman's|Adept's|Expert's|Master's|Grandmaster's|Elder's)\s+/;
+  function baseName(en){ return String(en || '').replace(TIER_PREFIX, '').trim(); }
+  function baseGroups(){
+    if(S._baseMap) return S._baseMap;
+    const m = new Map();
+    (S.catalog || []).forEach(x => {
+      const base = baseName(x.en) || x.en;
+      const k = base.toLowerCase();
+      let g = m.get(k);
+      if(!g){ g = {key:k, base, cat:x.c, tiers:new Map(), entries:[], search:''}; m.set(k, g); }
+      if(x.t) g.tiers.set(x.t, x);
+      g.entries.push(x);
+      g.search += ' ' + x.en + ' ' + (x.de || '') + ' ' + x.id;
+      if(!g.display || (x.t || 0) > (g.display.t || 0)) g.display = x;
+    });
+    m.forEach(g => { g.search = (g.base + ' ' + g.search).toLowerCase(); });
+    S._baseMap = m;
+    return m;
+  }
+  function baseGroupForName(name){
+    return baseGroups().get(baseName(name).toLowerCase()) || null;
+  }
+  function catSearchBase(q){
+    const s = String(q || '').trim().toLowerCase();
+    const groups = [...baseGroups().values()];
+    const list = s
+      ? groups.filter(g => g.search.includes(s))
+      : groups.filter(g => g.display && g.display.t === 8 && ['weapon','offhand','head','armor','shoes','cape'].includes(g.display.c));
+    return list.sort((a, b) => a.base.localeCompare(b.base, 'de')).slice(0, 60);
+  }
+  function visibleTiers(g){
+    const all = [...g.tiers.keys()].sort((a, b) => a - b);
+    const equip = g.display && ['weapon','offhand','head','armor','shoes','cape','bag'].includes(g.display.c);
+    const list = equip ? all.filter(t => t >= 4) : all;
+    return list.length ? list : all;
+  }
+  function tierRange(g){
+    const ts = visibleTiers(g);
+    if(!ts.length) return '–';
+    return ts.length === 1 ? 'T' + ts[0] : 'T' + ts[0] + '–' + ts[ts.length - 1];
+  }
+
   function setupRow(it, i){
+    const g = baseGroupForName(it.name);
+    let tiers = g ? visibleTiers(g) : [];
+    const curTier = Number(it.tier) || 0;
+    if(!tiers.length) tiers = [curTier];
+    else if(!tiers.includes(curTier)) { tiers.push(curTier); tiers.sort((a, b) => a - b); }
+    const curEnch = Number(it.ench) || 0;
+    const tierOpts = tiers.map(t => `<option value="${t}" ${t === curTier ? 'selected' : ''}>T${t}</option>`).join('');
+    const enchOpts = [0,1,2,3,4].map(e => `<option value="${e}" ${e === curEnch ? 'selected' : ''}>${e}</option>`).join('');
     return `<div class="rl-setup-row">
       <span title="${esc(it.key)}">${esc(it.name)}</span>
       <input type="number" min="0" step="1" value="${it.target == null ? '' : it.target}" placeholder="Soll" oninput="RL.setupSet(${i},'target',this.value)">
       <input value="${esc((it.groups || []).join(', '))}" placeholder="melee-clap, healer" oninput="RL.setupSet(${i},'groups',this.value)">
-      <input type="number" min="0" max="4" step="1" value="${it.ench == null ? 1 : it.ench}" title="Enchantment" oninput="RL.setupSet(${i},'ench',this.value)">
+      <select title="Tier" onchange="RL.setupSetTier(${i},this.value)" ${tiers.length <= 1 ? 'disabled' : ''}>${tierOpts}</select>
+      <select title="Enchantment" onchange="RL.setupSetEnch(${i},this.value)">${enchOpts}</select>
       <button class="rl-step" title="Entfernen" onclick="RL.setupRemove(${i})">×</button>
     </div>`;
   }
+
+  function pickerEntry(){
+    const p = S.setup.pick; if(!p) return null;
+    return p.group.tiers.get(p.tier) || p.group.display;
+  }
+  function pickerHtml(){
+    const p = S.setup.pick; if(!p) return '';
+    const g = p.group;
+    const entry = pickerEntry(); if(!entry) return '';
+    const key = entry.id + '@' + p.ench;
+    const tiers = visibleTiers(g);
+    if(p.tier && !tiers.includes(p.tier)) { tiers.push(p.tier); tiers.sort((a, b) => a - b); }
+    const tierRow = tiers.length > 1
+      ? `<div class="rl-pick-row"><span class="rl-pick-label">Tier</span><div class="rl-seg">${tiers.map(t => `<button class="rl-pill ${t === p.tier ? 'on' : ''}" onclick="RL.setupPickTier(${t})">T${t}</button>`).join('')}</div></div>`
+      : '';
+    return `<div class="rl-picker">
+      <div class="rl-picker-head">
+        <div class="rl-ico">${iconHtml(key, 1)}<span class="fb">${entry.t || '?'}</span><span class="rl-badge">${entry.t ? entry.t + '.' + p.ench : '@' + p.ench}</span></div>
+        <div><div class="rl-name">${esc(g.base)}</div><div class="rl-sub">${esc(entry.en)} · ${tierRange(g)}</div></div>
+        <button class="rl-step" style="margin-left:auto" title="Schließen" onclick="RL.setupPickCancel()">×</button>
+      </div>
+      ${tierRow}
+      <div class="rl-pick-row"><span class="rl-pick-label">Verzauberung</span><div class="rl-seg">${[0,1,2,3,4].map(e => `<button class="rl-pill ${e === p.ench ? 'on' : ''}" onclick="RL.setupPickEnch(${e})">${e}</button>`).join('')}</div></div>
+      <div class="rb-add-row" style="margin-top:8px">
+        <label>Soll</label><input id="rl-pick-target" type="number" min="0" step="1" value="${p.target}" style="max-width:100px" oninput="RL.setupPickTarget(this.value)">
+        <label>Gruppen</label><input id="rl-pick-groups" value="${esc((p.groups || []).join(', '))}" placeholder="melee-clap, healer" oninput="RL.setupPickGroups(this.value)">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b" onclick="RL.setupPickCancel()">Abbrechen</button><button class="b" onclick="RL.setupPickAdd()">Hinzufügen</button></div>
+    </div>`;
+  }
+
   function renderSetup(){
     const items = S.setup.items;
-    const results = catSearch(S.setup.q);
+    const results = catSearchBase(S.setup.q);
     modal(`<h3>Regear einrichten · ${esc(TAB_LABEL[S.tab])}</h3>
-      <p class="rb-msg">Items suchen, Soll setzen, Gruppen zuweisen. Speichern nur als Leitung.</p>
-      <div class="rb-add-row"><input id="rl-cat-q" placeholder="Item suchen (EN/DE)" value="${esc(S.setup.q)}" oninput="RL.setupSearch(this.value)"></div>
-      <div class="rb-add-row"><input id="rl-cat-manual" placeholder="oder Item-ID, z. B. T8_2H_LONGBOW" onkeydown="if(event.key==='Enter')RL.setupAddManual()"><button class="b small" onclick="RL.setupAddManual()">Hinzufügen</button></div>
+      <p class="rb-msg">Basisitem suchen, dann Tier und Verzauberung wählen. Speichern nur als Leitung.</p>
+      <div class="rb-add-row"><input id="rl-cat-q" placeholder="Item suchen (EN/DE), z. B. Longbow" value="${esc(S.setup.q)}" oninput="RL.setupSearch(this.value)"></div>
+      <div class="rb-add-row"><input id="rl-cat-manual" placeholder="oder Item-ID, z. B. T7_2H_LONGBOW" onkeydown="if(event.key==='Enter')RL.setupAddManual()"><button class="b small" onclick="RL.setupAddManual()">Öffnen</button></div>
+      ${pickerHtml()}
       <div class="rl-setup-list">${items.length ? items.map(setupRow).join('') : '<div class="rl-empty">Noch keine Items.</div>'}</div>
-      <div style="max-height:28vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0">${results.map(x => `<div class="rl-cat-row" onclick="RL.setupAdd('${esc(x.id)}')"><span class="ic">${iconHtml(x.id + '@' + (x.c === 'mount' ? 0 : 1), 1)}</span><span>${esc(x.en)}</span><span class="mut" style="margin-left:auto">T${x.t || '?'}</span></div>`).join('') || '<div class="rl-empty">Kein Treffer.</div>'}</div>
+      <div style="max-height:26vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0">${results.map(g => {
+        const d = g.display;
+        return `<div class="rl-cat-row" data-key="${esc(g.base)}" onclick="RL.setupPick(this.dataset.key)"><span class="ic">${iconHtml(d.id + '@' + (d.c === 'mount' ? 0 : 1), 1)}</span><span>${esc(g.base)}</span><span class="mut" style="margin-left:auto">${tierRange(g)}</span></div>`;
+      }).join('') || '<div class="rl-empty">Kein Treffer.</div>'}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">
         <button class="b small" onclick="RL.setupSuggestion()">Melee-Clap-Vorschlag</button>
         <button class="b" onclick="RL.closeModal()">Abbrechen</button>
@@ -4039,22 +4142,58 @@ const RL = (function(){
   function setupSet(i, field, val){
     const it = S.setup.items[i]; if(!it) return;
     if(field === 'target') it.target = val === '' ? null : Math.max(0, parseInt(val, 10) || 0);
-    else if(field === 'ench') it.ench = Math.min(4, Math.max(0, parseInt(val, 10) || 0));
     else if(field === 'groups') it.groups = String(val).split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
   }
-  function setupAdd(id){
-    const c = catById().get(id); if(!c) return;
-    const ench = c.c === 'mount' || c.c === 'treasure' ? 0 : 1;
-    const key = id + '@' + ench;
-    if(S.setup.items.some(x => x.key === key)) return;
-    S.setup.items.push({key, name:c.en, tier:c.t, ench, target:1, groups:[]});
+  function setupSetTier(i, t){
+    const it = S.setup.items[i]; if(!it) return;
+    const g = baseGroupForName(it.name); if(!g) return;
+    const entry = g.tiers.get(Number(t)); if(!entry) return;
+    it.name = entry.en; it.tier = entry.t; it.key = entry.id + '@' + (it.ench || 0);
+    renderSetup();
+  }
+  function setupSetEnch(i, e){
+    const it = S.setup.items[i]; if(!it) return;
+    const ench = Math.min(4, Math.max(0, parseInt(e, 10) || 0));
+    const p = parseKey(it.key);
+    it.ench = ench; it.key = p.id + '@' + ench;
+    renderSetup();
+  }
+  function setupPick(base){
+    const g = baseGroups().get(String(base || '').toLowerCase()); if(!g) return;
+    const d = g.display;
+    const ench = d && (d.c === 'mount' || d.c === 'treasure') ? 0 : 1;
+    S.setup.pick = {group:g, tier:d ? (d.t || 0) : 0, ench, target:1, groups:[]};
+    renderSetup();
+  }
+  function setupPickTier(t){ if(!S.setup.pick) return; S.setup.pick.tier = Number(t); renderSetup(); }
+  function setupPickEnch(e){ if(!S.setup.pick) return; S.setup.pick.ench = Number(e); renderSetup(); }
+  function setupPickTarget(v){ if(S.setup.pick) S.setup.pick.target = Math.max(0, parseInt(v, 10) || 0); }
+  function setupPickGroups(v){ if(S.setup.pick) S.setup.pick.groups = String(v).split(',').map(s => s.trim()).filter(Boolean).slice(0, 6); }
+  function setupPickCancel(){ if(S.setup) S.setup.pick = null; renderSetup(); }
+  function setupPickAdd(){
+    const p = S.setup.pick; if(!p) return;
+    const entry = pickerEntry(); if(!entry) return;
+    const key = entry.id + '@' + p.ench;
+    if(S.setup.items.some(x => x.key === key)){
+      alert('Diese Tier/Verzauberungs-Kombination ist bereits in der Liste.');
+      return;
+    }
+    S.setup.items.push({key, name:entry.en, tier:entry.t || 0, ench:p.ench, target:p.target, groups:p.groups || []});
+    S.setup.pick = null;
     renderSetup();
   }
   function setupAddManual(){
     const el = byId('rl-cat-manual'); const id = (el ? el.value : '').trim();
     if(!id) return;
     const c = catById().get(id);
-    if(c) return setupAdd(id);
+    if(c){
+      const g = baseGroups().get(baseName(c.en).toLowerCase());
+      if(g){
+        S.setup.pick = {group:g, tier:c.t || 0, ench:c.t ? 1 : 0, target:1, groups:[]};
+        renderSetup();
+        return;
+      }
+    }
     const tier = (id.match(/^T(\d+)_/) || [])[1] || 0;
     const key = id + '@1';
     if(S.setup.items.some(x => x.key === key)) return;
@@ -4099,7 +4238,7 @@ const RL = (function(){
     const counts = S.data.stock[S.tab] || {};
     modal(`<h3>Bestand erfassen · ${esc(TAB_LABEL[S.tab])}</h3>
       <p class="rb-msg">Einmalig den aktuellen Truheninhalt zählen. Danach wird nur noch über Chestlogs fortgeschrieben.</p>
-      <div class="rl-setup-list">${tab.items.map((it, i) => `<div class="rl-setup-row"><span>${esc(it.name)}</span><input id="rl-base-${i}" type="number" min="0" step="1" value="${Number(counts[it.key]) || 0}"><span></span><span></span><span></span></div>`).join('')}</div>
+      <div class="rl-setup-list">${tab.items.map((it, i) => `<div class="rl-setup-row"><span>${esc(it.name)}</span><span></span><input id="rl-base-${i}" type="number" min="0" step="1" value="${Number(counts[it.key]) || 0}"><span></span><span></span><span></span></div>`).join('')}</div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button class="b" onclick="RL.closeModal()">Abbrechen</button><button class="b" onclick="RL.baselineSave()">Speichern</button></div>`);
   }
   async function baselineSave(){
@@ -4320,7 +4459,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAdd, setupAddManual, setupRemove, setupSet, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();

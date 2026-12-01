@@ -202,7 +202,7 @@ Frei konfigurierbare Positionen statt fester Sets:
 Ein Assistent unter **Regear → Einrichten**:
 
 1. **Tab wählen** (Rekruten / Abgabe).
-2. **Items suchen und hinzufügen** – Katalog mit Icons, Suche über EN/DE-Name, Tier und Enchant wählbar.
+2. **Basisitem suchen und hinzufügen** – z. B. „Longbow"; im Picker **Tier T4–T8** und **Verzauberung 0–4** per Segment wählen. Icon und Name aktualisieren live. Jede Setup-Zeile hat danach eigene Tier- und Enchant-Selects.
 3. **Sollmenge** eintragen (`0` = beobachten, leer = kein Soll).
 4. **Gruppe/Filter** zuweisen (`Melee Clap`, `Loot`, `Heiler`, `Tank`, …).
 5. **Speichern** → ein `setup`-Eintrag in der Historie, mit Autor.
@@ -210,10 +210,11 @@ Ein Assistent unter **Regear → Einrichten**:
 | Detail | Lösung |
 | --- | --- |
 | Identität | Beim Login Namen wählen (Relgok/Takumoto/Amayana/…), in `localStorage` merken; der Mod-Key bleibt gemeinsam |
-| Rechte | Setup und Löschen nur für die Leitungs-Allowlist, serverseitig geprüft; alle Mods dürfen buchen |
+| Rechte | Setup und Schreiben nur für die Leitungs-Allowlist, serverseitig geprüft; andere Mods lesen |
+| Tier/Enchant | Picker mit Segmenten T4–T8 und 0–4; bestehende Zeilen per Select änderbar; Key = ID + `@Enchant` |
 | Bulk | CSV-Import der Soll-Liste, „Duplizieren", „Soll = Comp-Anzahl × Faktor" |
-| Katalog | Einmalig aus dem Dump erzeugt: T4–T8, Waffen, Rüstung, Offhand, Cape, Potion, Food, Mount |
-| Änderbarkeit | Jedezeit; Soll-Änderungen werden geloggt, Bestand bleibt unberührt |
+| Katalog | 4.992 Items aus dem Dump (EN/DE); die Auswahl zeigt für Ausrüstung T4–T8, für Mounts/Loot die vorhandenen Stufen |
+| Änderbarkeit | Jederzeit; Soll-Änderungen werden geloggt, Bestand bleibt unberührt |
 
 ## Startvorschlag aus der Melee-Clap-Comp
 
