@@ -312,6 +312,21 @@ body:has(main.rb-wide) .app{max-width:1720px}
 .rl-step{border:var(--bw) solid var(--ln);background:var(--bg);color:var(--fg);border-radius:6px;width:30px;height:30px;font:inherit;font-size:1rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .rl-step:hover{background:var(--hv)}
 .rl-step:disabled{opacity:.35;cursor:not-allowed}
+.rl-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.rl-card{border:var(--bw) solid var(--ln);border-left:3px solid var(--ln);border-radius:var(--r-md);background:var(--cd);padding:10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rl-card:hover{outline:1px solid var(--mut);outline-offset:-1px}
+.rl-card.ok{border-left-color:#5fd38a}
+.rl-card.low{border-left-color:#ffa94d}
+.rl-card.zero{border-left-color:#ff6b6b}
+.rl-card .top{display:flex;align-items:center;gap:8px;min-width:0}
+.rl-card .rl-ico{width:54px;height:54px;flex:none}
+.rl-card .nm{font-weight:600;font-size:.82rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-card .sub{font-size:.66rem;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl-card .qty{display:flex;align-items:baseline;gap:4px;margin-top:auto}
+.rl-card .qty b{font-size:1.45rem;line-height:1;font-variant-numeric:tabular-nums}
+.rl-card .qty span{color:var(--mut);font-size:.75rem}
+.rl-card .actions{display:flex;gap:6px;justify-content:flex-end}
+.rl-card .actions .rl-step{width:28px;height:28px}
 .rl-log .item{border-left:3px solid var(--ln);padding:6px 0 6px 9px;margin-bottom:8px;font-size:.8rem}
 .rl-log .item.ok{border-color:#5fd38a}.rl-log .item.warn{border-color:#ffa94d}.rl-log .item.bad{border-color:#ff6b6b}.rl-log .item.info{border-color:var(--accent,#c4a1ff)}
 .rl-log .h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -3716,6 +3731,7 @@ const RL = (function(){
   const S = {
     loading: true, error: '', data: null,
     tab: 'rekruten', filter: 'all', q: '', onlyDeficit: false,
+    view: (() => { try { return localStorage.getItem('tf-rl-view') === 'tiles' ? 'tiles' : 'list'; } catch(e){ return 'list'; } })(),
     lead: null, leadConfigured: false, leadNames: [],
     catalog: null, _catMap: null, _catById: null,
     setup: null, importText: '', importDateMode: 'auto', importForce: false,
@@ -3887,6 +3903,10 @@ const RL = (function(){
         </div>
         <input id="rl-q" placeholder="Item suchen (Name, ID, Tier)" value="${esc(S.q)}" oninput="RL.setQ(this.value)">
         <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--mut);white-space:nowrap"><input type="checkbox" ${S.onlyDeficit ? 'checked' : ''} onchange="RL.toggleDeficit(this.checked)"> nur unter Soll</label>
+        <div class="segmented" style="flex:0 0 auto" title="Ansicht">
+          <button class="${S.view === 'list' ? 'on' : ''}" onclick="RL.setView('list')">Liste</button>
+          <button class="${S.view === 'tiles' ? 'on' : ''}" onclick="RL.setView('tiles')">Kacheln</button>
+        </div>
       </div>
       <div id="rl-notice" class="rb-msg rb-green">${esc(S.notice || '')}</div>
       <div class="rl-kpis" id="rl-kpis"></div>
@@ -3934,7 +3954,27 @@ const RL = (function(){
       const can = canWrite();
       return `<div class="rl-empty">Keine Positionen${S.filter !== 'all' || S.q ? ' für diesen Filter' : ''}.${can ? ' <button class="b small" onclick="RL.openSetup()">Einrichten</button>' : ''}</div>`;
     }
-    return `<div class="rl-list">${list.map(itemRow).join('')}</div>`;
+    return S.view === 'tiles'
+      ? `<div class="rl-cards">${list.map(tileCard).join('')}</div>`
+      : `<div class="rl-list">${list.map(itemRow).join('')}</div>`;
+  }
+
+  function tileCard(it){
+    const q = qty(it.key), t = it.target;
+    const pct = t ? Math.min(100, Math.round(q / t * 100)) : 0;
+    const bar = t != null ? (q >= t ? '' : q === 0 ? 'zero' : 'low') : '';
+    const status = t != null ? (q >= t ? 'ok' : q === 0 ? 'zero' : 'low') : '';
+    const badge = it.tier ? (it.tier + '.' + (it.ench || 0)) : ('@' + (it.ench || 0));
+    const can = canWrite();
+    return `<div class="rl-card ${status}">
+      <div class="top">
+        <div class="rl-ico">${iconHtml(it.key, 1)}<span class="fb">${it.tier || '?'}</span><span class="rl-badge">${badge}</span></div>
+        <div style="min-width:0"><div class="nm" title="${esc(it.key)}">${esc(it.name)}</div><div class="sub">${t != null ? (q >= t ? 'Soll erfüllt' : (t - q) + ' fehlen') : 'kein Soll'}</div></div>
+      </div>
+      <div class="qty"><b class="${t != null && q < t ? 'rb-orange' : ''}">${q}</b>${t != null ? `<span>/ ${t}</span>` : ''}</div>
+      ${t != null ? `<div class="rl-bar ${bar}"><i style="width:${pct}%"></i></div>` : ''}
+      ${can ? `<div class="actions"><button class="rl-step" title="Ausgabe" data-key="${esc(it.key)}" onclick="RL.openBook(this.dataset.key,-1)">−</button><button class="rl-step" title="Einlage" data-key="${esc(it.key)}" onclick="RL.openBook(this.dataset.key,1)">+</button></div>` : ''}
+    </div>`;
   }
 
   function itemRow(it){
@@ -4004,6 +4044,11 @@ const RL = (function(){
 
   function setTab(t){ S.tab = t; S.filter = 'all'; render(); }
   function setFilter(f){ S.filter = f; render(); }
+  function setView(v){
+    S.view = v === 'tiles' ? 'tiles' : 'list';
+    try{ localStorage.setItem('tf-rl-view', S.view); }catch(e){}
+    render();
+  }
   function setQ(v){ S.q = v; renderBody(); }
   function toggleDeficit(v){ S.onlyDeficit = !!v; renderBody(); }
   function refresh(){ load(); }
@@ -4603,7 +4648,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, moveSetupTab, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setView, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, moveSetupTab, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();
