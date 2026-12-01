@@ -1545,11 +1545,11 @@ function renderSidebar() {
     if (isAdmin) {
         navHtml += `<a href="#admin" data-p="admin" class="${location.hash === '#admin' ? 'on' : ''}" style="color:#ff6b6b; font-weight:bold;">Admin Panel</a>`;
         navHtml += `<a href="#admin-editor" data-p="admin-editor" class="${location.hash === '#admin-editor' ? 'on' : ''}">Live-Editor</a>`;
-        navHtml += `<a href="#admin-guild" data-p="admin-guild" class="${location.hash === '#admin-guild' ? 'on' : ''}">Gilde</a>`;
         navHtml += `<a href="#admin-stats" data-p="admin-stats" class="${location.hash === '#admin-stats' ? 'on' : ''}">Statistik</a>`;
         navHtml += `<a href="#admin-regear" data-p="admin-regear" class="${location.hash === '#admin-regear' ? 'on' : ''}">Regear</a>`;
         const morePages = [
             ['admin-roster', 'Roster-Brain'],
+            ['admin-guild', 'Gilde'],
             ['review', 'Nachbesprechung'],
             ['changelog', 'Changelog'],
             ['admin-brainstorm', 'Brainstorm (Waffen & BMs)'],
