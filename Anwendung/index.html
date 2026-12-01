@@ -3854,8 +3854,8 @@ const RL = (function(){
       ${!S.leadConfigured ? `<div class="rl-warn">Leitungscodes sind noch nicht gesetzt. Schreiben ist aktuell mit dem Mod-Key möglich – siehe Worker-Secrets <code>LEAD_RELGOK</code>, <code>LEAD_AMAYANA</code>, <code>LEAD_TAKUMOTO</code>.</div>` : ''}
       <div class="rb-bar">
         <div class="rl-tabs">
-          <button class="${S.tab === 'rekruten' ? 'on' : ''}" onclick="RL.setTab('rekruten')">ZvZ Rekruten <span class="n">${rekruten.length}</span></button>
           <button class="${S.tab === 'abgabe' ? 'on' : ''}" onclick="RL.setTab('abgabe')">ZvZ Abgabe <span class="n">${abgabe.length}</span></button>
+          <button class="${S.tab === 'rekruten' ? 'on' : ''}" onclick="RL.setTab('rekruten')">ZvZ Rekruten <span class="n">${rekruten.length}</span></button>
         </div>
         <span style="margin-left:auto"></span>
         ${can ? `<button class="b" onclick="RL.openImport()">Chestlog</button>` : ''}
