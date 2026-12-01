@@ -4074,14 +4074,15 @@ const RL = (function(){
     if(!tiers.length) tiers = [curTier];
     else if(!tiers.includes(curTier)) { tiers.push(curTier); tiers.sort((a, b) => a - b); }
     const curEnch = Number(it.ench) || 0;
+    const locked = !!catById().get(it.key);
     const tierOpts = tiers.map(t => `<option value="${t}" ${t === curTier ? 'selected' : ''}>T${t}</option>`).join('');
     const enchOpts = [0,1,2,3,4].map(e => `<option value="${e}" ${e === curEnch ? 'selected' : ''}>${e}</option>`).join('');
     return `<div class="rl-setup-row">
       <span title="${esc(it.key)}">${esc(it.name)}</span>
       <input type="number" min="0" step="1" value="${it.target == null ? '' : it.target}" placeholder="Soll" oninput="RL.setupSet(${i},'target',this.value)">
       <input value="${esc((it.groups || []).join(', '))}" placeholder="melee-clap, healer" oninput="RL.setupSet(${i},'groups',this.value)">
-      <select title="Tier" onchange="RL.setupSetTier(${i},this.value)" ${tiers.length <= 1 ? 'disabled' : ''}>${tierOpts}</select>
-      <select title="Enchantment" onchange="RL.setupSetEnch(${i},this.value)">${enchOpts}</select>
+      <select title="Tier" onchange="RL.setupSetTier(${i},this.value)" ${tiers.length <= 1 || locked ? 'disabled' : ''}>${tierOpts}</select>
+      <select title="Enchantment" onchange="RL.setupSetEnch(${i},this.value)" ${locked ? 'disabled' : ''}>${enchOpts}</select>
       <button class="rl-step" title="Entfernen" onclick="RL.setupRemove(${i})">×</button>
     </div>`;
   }
@@ -4094,12 +4095,16 @@ const RL = (function(){
     const p = S.setup.pick; if(!p) return '';
     const g = p.group;
     const entry = pickerEntry(); if(!entry) return '';
-    const key = entry.id + '@' + p.ench;
+    const special = String(entry.id).includes('@');
+    const key = special ? entry.id : entry.id + '@' + p.ench;
     const tiers = visibleTiers(g);
     if(p.tier && !tiers.includes(p.tier)) { tiers.push(p.tier); tiers.sort((a, b) => a - b); }
     const tierRow = tiers.length > 1
       ? `<div class="rl-pick-row"><span class="rl-pick-label">Tier</span><div class="rl-seg">${tiers.map(t => `<button class="rl-pill ${t === p.tier ? 'on' : ''}" onclick="RL.setupPickTier(${t})">T${t}</button>`).join('')}</div></div>`
       : '';
+    const enchRow = special
+      ? ''
+      : `<div class="rl-pick-row"><span class="rl-pick-label">Verzauberung</span><div class="rl-seg">${[0,1,2,3,4].map(e => `<button class="rl-pill ${e === p.ench ? 'on' : ''}" onclick="RL.setupPickEnch(${e})">${e}</button>`).join('')}</div></div>`;
     return `<div class="rl-picker">
       <div class="rl-picker-head">
         <div class="rl-ico">${iconHtml(key, 1)}<span class="fb">${entry.t || '?'}</span><span class="rl-badge">${entry.t ? entry.t + '.' + p.ench : '@' + p.ench}</span></div>
@@ -4107,7 +4112,7 @@ const RL = (function(){
         <button class="rl-step" style="margin-left:auto" title="Schließen" onclick="RL.setupPickCancel()">×</button>
       </div>
       ${tierRow}
-      <div class="rl-pick-row"><span class="rl-pick-label">Verzauberung</span><div class="rl-seg">${[0,1,2,3,4].map(e => `<button class="rl-pill ${e === p.ench ? 'on' : ''}" onclick="RL.setupPickEnch(${e})">${e}</button>`).join('')}</div></div>
+      ${enchRow}
       <div class="rb-add-row" style="margin-top:8px">
         <label>Soll</label><input id="rl-pick-target" type="number" min="0" step="1" value="${p.target}" style="max-width:100px" oninput="RL.setupPickTarget(this.value)">
         <label>Gruppen</label><input id="rl-pick-groups" value="${esc((p.groups || []).join(', '))}" placeholder="melee-clap, healer" oninput="RL.setupPickGroups(this.value)">
@@ -4128,7 +4133,8 @@ const RL = (function(){
       <div class="rl-setup-list">${items.length ? items.map(setupRow).join('') : '<div class="rl-empty">Noch keine Items.</div>'}</div>
       <div style="max-height:26vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0">${results.map(g => {
         const d = g.display;
-        return `<div class="rl-cat-row" data-key="${esc(g.base)}" onclick="RL.setupPick(this.dataset.key)"><span class="ic">${iconHtml(d.id + '@' + (d.c === 'mount' ? 0 : 1), 1)}</span><span>${esc(g.base)}</span><span class="mut" style="margin-left:auto">${tierRange(g)}</span></div>`;
+        const iconKey = String(d.id).includes('@') ? d.id : d.id + '@' + (d.c === 'mount' ? 0 : 1);
+        return `<div class="rl-cat-row" data-key="${esc(g.base)}" onclick="RL.setupPick(this.dataset.key)"><span class="ic">${iconHtml(iconKey, 1)}</span><span>${esc(g.base)}</span><span class="mut" style="margin-left:auto">${tierRange(g)}</span></div>`;
       }).join('') || '<div class="rl-empty">Kein Treffer.</div>'}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">
         <button class="b small" onclick="RL.setupSuggestion()">Melee-Clap-Vorschlag</button>
@@ -4147,6 +4153,7 @@ const RL = (function(){
   }
   function setupSetTier(i, t){
     const it = S.setup.items[i]; if(!it) return;
+    if(catById().get(it.key)) return;
     const g = baseGroupForName(it.name); if(!g) return;
     const entry = g.tiers.get(Number(t)); if(!entry) return;
     it.name = entry.en; it.tier = entry.t; it.key = entry.id + '@' + (it.ench || 0);
@@ -4154,6 +4161,7 @@ const RL = (function(){
   }
   function setupSetEnch(i, e){
     const it = S.setup.items[i]; if(!it) return;
+    if(catById().get(it.key)) return;
     const ench = Math.min(4, Math.max(0, parseInt(e, 10) || 0));
     const p = parseKey(it.key);
     it.ench = ench; it.key = p.id + '@' + ench;
@@ -4162,24 +4170,31 @@ const RL = (function(){
   function setupPick(base){
     const g = baseGroups().get(String(base || '').toLowerCase()); if(!g) return;
     const d = g.display;
-    const ench = d && (d.c === 'mount' || d.c === 'treasure') ? 0 : 1;
+    const special = d && String(d.id).includes('@');
+    const ench = special ? 0 : (d && (d.c === 'mount' || d.c === 'treasure') ? 0 : 1);
     S.setup.pick = {group:g, tier:d ? (d.t || 0) : 0, ench, target:1, groups:[]};
     renderSetup();
   }
   function setupPickTier(t){ if(!S.setup.pick) return; S.setup.pick.tier = Number(t); renderSetup(); }
-  function setupPickEnch(e){ if(!S.setup.pick) return; S.setup.pick.ench = Number(e); renderSetup(); }
+  function setupPickEnch(e){
+    if(!S.setup.pick) return;
+    const entry = pickerEntry();
+    if(entry && String(entry.id).includes('@')) return;
+    S.setup.pick.ench = Number(e); renderSetup();
+  }
   function setupPickTarget(v){ if(S.setup.pick) S.setup.pick.target = Math.max(0, parseInt(v, 10) || 0); }
   function setupPickGroups(v){ if(S.setup.pick) S.setup.pick.groups = String(v).split(',').map(s => s.trim()).filter(Boolean).slice(0, 6); }
   function setupPickCancel(){ if(S.setup) S.setup.pick = null; renderSetup(); }
   function setupPickAdd(){
     const p = S.setup.pick; if(!p) return;
     const entry = pickerEntry(); if(!entry) return;
-    const key = entry.id + '@' + p.ench;
+    const special = String(entry.id).includes('@');
+    const key = special ? entry.id : entry.id + '@' + p.ench;
     if(S.setup.items.some(x => x.key === key)){
       alert('Diese Tier/Verzauberungs-Kombination ist bereits in der Liste.');
       return;
     }
-    S.setup.items.push({key, name:entry.en, tier:entry.t || 0, ench:p.ench, target:p.target, groups:p.groups || []});
+    S.setup.items.push({key, name:entry.en, tier:entry.t || 0, ench:special ? 0 : p.ench, target:p.target, groups:p.groups || []});
     S.setup.pick = null;
     renderSetup();
   }
@@ -4190,7 +4205,8 @@ const RL = (function(){
     if(c){
       const g = baseGroups().get(baseName(c.en).toLowerCase());
       if(g){
-        S.setup.pick = {group:g, tier:c.t || 0, ench:c.t ? 1 : 0, target:1, groups:[]};
+        const special = String(c.id).includes('@');
+        S.setup.pick = {group:g, tier:c.t || 0, ench:special ? 0 : (c.t ? 1 : 0), target:1, groups:[]};
         renderSetup();
         return;
       }
@@ -4248,8 +4264,9 @@ const RL = (function(){
         if(/^T\d+_/.test(name)) entry = {id:name, en:name, t:t || 0, c:'other'};
         else { errors.push(`Zeile ${idx+1}: Item "${name}" nicht gefunden.`); return; }
       }
-      const finalEnch = ench == null ? (entry.c === 'mount' || entry.c === 'treasure' ? 0 : 1) : ench;
-      const key = entry.id + '@' + finalEnch;
+      const special = String(entry.id).includes('@');
+      const finalEnch = special ? 0 : (ench == null ? (entry.c === 'mount' || entry.c === 'treasure' ? 0 : 1) : ench);
+      const key = special ? entry.id : entry.id + '@' + finalEnch;
       if(seen.has(key)){ duplicates++; return; }
       seen.add(key);
       const target = targetRaw === '' ? null : Math.max(0, parseInt(targetRaw, 10) || 0);
@@ -4465,7 +4482,7 @@ const RL = (function(){
     parsed.rows.forEach(r => {
       const c = catMap().get(String(r.itemName).toLowerCase());
       const id = c ? c.id : 'localized:' + r.itemName;
-      const key = id + '@' + r.ench;
+      const key = c && String(c.id).includes('@') ? c.id : id + '@' + r.ench;
       out.push({ts:r.ts, player:r.player, item:key, name:c ? c.en : r.itemName, tier:c ? c.t : 0, ench:r.ench, quality:r.quality, amount:r.amount});
       if(!c && !unknownSet.has(r.itemName)){ unknownSet.add(r.itemName); unknown.push(r.itemName); }
     });
