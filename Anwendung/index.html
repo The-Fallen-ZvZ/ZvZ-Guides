@@ -4021,7 +4021,7 @@ const RL = (function(){
   async function openSetup(){
     await loadCatalog();
     const tab = S.data.tabs[S.tab] || {items:[]};
-    S.setup = {q:'', pick:null, items:(tab.items || []).map(x => ({key:x.key, name:x.name, tier:x.tier, ench:x.ench, target:x.target, groups:(x.groups || []).slice()}))};
+    S.setup = {q:'', pick:null, bulkMsg:'', items:(tab.items || []).map(x => ({key:x.key, name:x.name, tier:x.tier, ench:x.ench, target:x.target, groups:(x.groups || []).slice()}))};
     renderSetup();
   }
 
@@ -4121,8 +4121,9 @@ const RL = (function(){
     const results = catSearchBase(S.setup.q);
     modal(`<h3>Regear einrichten · ${esc(TAB_LABEL[S.tab])}</h3>
       <p class="rb-msg">Basisitem suchen, dann Tier und Verzauberung wählen. Speichern nur als Leitung.</p>
+      ${S.setup.bulkMsg ? `<p class="rb-msg rb-green">${esc(S.setup.bulkMsg)}</p>` : ''}
       <div class="rb-add-row"><input id="rl-cat-q" placeholder="Item suchen (EN/DE), z. B. Longbow" value="${esc(S.setup.q)}" oninput="RL.setupSearch(this.value)"></div>
-      <div class="rb-add-row"><input id="rl-cat-manual" placeholder="oder Item-ID, z. B. T7_2H_LONGBOW" onkeydown="if(event.key==='Enter')RL.setupAddManual()"><button class="b small" onclick="RL.setupAddManual()">Öffnen</button></div>
+      <div class="rb-add-row"><input id="rl-cat-manual" placeholder="oder Item-ID, z. B. T7_2H_LONGBOW" onkeydown="if(event.key==='Enter')RL.setupAddManual()"><button class="b small" onclick="RL.setupAddManual()">Öffnen</button><button class="b small" onclick="RL.openSetupBulk()">Liste einfügen</button></div>
       ${pickerHtml()}
       <div class="rl-setup-list">${items.length ? items.map(setupRow).join('') : '<div class="rl-empty">Noch keine Items.</div>'}</div>
       <div style="max-height:26vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0">${results.map(g => {
@@ -4201,6 +4202,97 @@ const RL = (function(){
     renderSetup();
   }
   function setupRemove(i){ S.setup.items.splice(i, 1); renderSetup(); }
+
+  function setupBulkParse(text){
+    const lines = String(text || '').split(/\r?\n/);
+    const items = [], errors = [], seen = new Set();
+    let duplicates = 0;
+    lines.forEach((raw, idx) => {
+      const line = raw.trim();
+      if(!line) return;
+      const delim = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+      const p = line.split(delim).map(s => s.trim());
+      if(!p[0]) return;
+      if(['item','name','item name','gegenstand'].includes(p[0].toLowerCase())) return;
+      const name = p[0];
+      const tierRaw = p[1] || '';
+      const enchRaw = p[2] || '';
+      const targetRaw = p[3] || '';
+      const groupsRaw = p[4] || '';
+      let tier = null;
+      if(tierRaw !== ''){
+        tier = parseInt(tierRaw, 10);
+        if(!Number.isFinite(tier) || tier < 0 || tier > 8){ errors.push(`Zeile ${idx+1}: Tier "${tierRaw}" ungültig.`); return; }
+      }
+      let ench = null;
+      if(enchRaw !== ''){
+        ench = parseInt(enchRaw, 10);
+        if(!Number.isFinite(ench) || ench < 0 || ench > 4){ errors.push(`Zeile ${idx+1}: Enchant "${enchRaw}" ungültig.`); return; }
+      }
+      let entry = catById().get(name) || catMap().get(name.toLowerCase()) || null;
+      let group = entry
+        ? baseGroups().get(baseName(entry.en).toLowerCase())
+        : (baseGroups().get(name.toLowerCase()) || baseGroups().get(baseName(name).toLowerCase()));
+      let t = tier == null
+        ? (entry ? (entry.t || 0) : (group && group.display ? (group.display.t || 0) : 0))
+        : tier;
+      if((tier == null) && !entry){
+        const m = name.match(/^T(\d+)_/);
+        if(m) t = Number(m[1]) || t;
+      }
+      if(group && group.tiers && group.tiers.size){
+        const e = group.tiers.get(t) || (entry ? group.tiers.get(entry.t) : null) || group.display;
+        if(e) entry = e;
+      }
+      if(!entry){
+        if(/^T\d+_/.test(name)) entry = {id:name, en:name, t:t || 0, c:'other'};
+        else { errors.push(`Zeile ${idx+1}: Item "${name}" nicht gefunden.`); return; }
+      }
+      const finalEnch = ench == null ? (entry.c === 'mount' || entry.c === 'treasure' ? 0 : 1) : ench;
+      const key = entry.id + '@' + finalEnch;
+      if(seen.has(key)){ duplicates++; return; }
+      seen.add(key);
+      const target = targetRaw === '' ? 1 : Math.max(0, parseInt(targetRaw, 10) || 0);
+      const groups = groupsRaw ? groupsRaw.split(/[,|]/).map(s => s.trim()).filter(Boolean).slice(0, 6) : [];
+      items.push({key, name:entry.en, tier:entry.t || 0, ench:finalEnch, target, groups});
+    });
+    return {items, errors, duplicates};
+  }
+  function setupBulkPreview(){
+    const t = byId('rl-bulk-text');
+    const p = setupBulkParse(t ? t.value : '');
+    const el = byId('rl-bulk-preview'); if(!el) return;
+    const rows = p.items.slice(0, 20).map(it => `<tr><td>${esc(it.name)}</td><td>${it.tier || '–'}.${it.ench}</td><td>${it.target}</td><td>${esc((it.groups || []).join(', '))}</td></tr>`).join('');
+    el.innerHTML = `<p class="rb-msg">${p.items.length} gültig · ${p.duplicates} Duplikate in der Liste${p.errors.length ? ` · <span class="rb-red">${p.errors.length} Fehler</span>` : ''}</p>
+      ${p.errors.length ? `<div class="rl-warn">${p.errors.slice(0, 6).map(esc).join('<br>')}</div>` : ''}
+      ${rows ? `<div class="rl-import-preview"><table><tr><th>Item</th><th>T/E</th><th>Soll</th><th>Gruppen</th></tr>${rows}</table></div>` : ''}`;
+  }
+  function openSetupBulk(){
+    modal(`<h3>Items als Liste einfügen</h3>
+      <p class="rb-msg">Eine Zeile pro Item: <code>Name;Tier;Ench;Soll;Gruppe</code>. Beispiele: <code>Longbow;8;1;11;melee-clap</code> oder <code>T7_2H_LONGBOW;7;0;2</code>. Name darf Basisname, voller Name oder ID sein.</p>
+      <textarea id="rl-bulk-text" class="n" rows="10" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:.76rem" oninput="RL.setupBulkPreview()" placeholder="Longbow;8;1;11;melee-clap&#10;Hallowfall;8;1;9;melee-clap&#10;T7_2H_LONGBOW;7;0;2"></textarea>
+      <div id="rl-bulk-status" class="rb-msg rb-green"></div>
+      <div id="rl-bulk-preview"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="b" onclick="RL.closeModal()">Abbrechen</button><button class="b" onclick="RL.setupBulkApply()">Einfügen</button></div>`);
+    setupBulkPreview();
+  }
+  function setupBulkApply(){
+    const t = byId('rl-bulk-text');
+    const p = setupBulkParse(t ? t.value : '');
+    let added = 0, existing = 0;
+    p.items.forEach(it => {
+      if(S.setup.items.some(x => x.key === it.key)){ existing++; return; }
+      S.setup.items.push(it); added++;
+    });
+    if(p.errors.length){
+      const st = byId('rl-bulk-status');
+      if(st) st.textContent = `${added} hinzugefügt, ${existing} bereits vorhanden. ${p.errors.length} Zeile(n) fehlerhaft – bitte korrigieren.`;
+      setupBulkPreview();
+      return;
+    }
+    S.setup.bulkMsg = `${added} hinzugefügt, ${existing} bereits vorhanden, ${p.duplicates} Duplikate in der Liste.`;
+    renderSetup();
+  }
 
   const MELEE_CLAP = [
     ['T8_2H_LONGBOW',11],['T8_MAIN_DAGGER_HELL',11],['T8_MAIN_HOLYSTAFF_AVALON',9],['T8_2H_HOLYSTAFF_CRYSTAL',3],
@@ -4459,7 +4551,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();

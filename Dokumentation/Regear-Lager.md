@@ -203,6 +203,7 @@ Ein Assistent unter **Regear → Einrichten**:
 
 1. **Tab wählen** (Rekruten / Abgabe).
 2. **Basisitem suchen und hinzufügen** – z. B. „Longbow"; im Picker **Tier T4–T8** und **Verzauberung 0–4** per Segment wählen. Icon und Name aktualisieren live. Jede Setup-Zeile hat danach eigene Tier- und Enchant-Selects.
+   Alternativ **Liste einfügen**: eine Zeile pro Item im Format `Name;Tier;Ench;Soll;Gruppe`, z. B. `Longbow;8;1;11;melee-clap`. Vorschau, Fehlerzeilen und Duplikat-Schutz inklusive.
 3. **Sollmenge** eintragen (`0` = beobachten, leer = kein Soll).
 4. **Gruppe/Filter** zuweisen (`Melee Clap`, `Loot`, `Heiler`, `Tank`, …).
 5. **Speichern** → ein `setup`-Eintrag in der Historie, mit Autor.
@@ -212,6 +213,7 @@ Ein Assistent unter **Regear → Einrichten**:
 | Identität | Beim Login Namen wählen (Relgok/Takumoto/Amayana/…), in `localStorage` merken; der Mod-Key bleibt gemeinsam |
 | Rechte | Setup und Schreiben nur für die Leitungs-Allowlist, serverseitig geprüft; andere Mods lesen |
 | Tier/Enchant | Picker mit Segmenten T4–T8 und 0–4; bestehende Zeilen per Select änderbar; Key = ID + `@Enchant` |
+| Sammel-Liste | `Name;Tier;Ench;Soll;Gruppe` je Zeile; akzeptiert Basisname, vollen Namen oder ID; Vorschau und Fehlerzeilen |
 | Bulk | CSV-Import der Soll-Liste, „Duplizieren", „Soll = Comp-Anzahl × Faktor" |
 | Katalog | 4.992 Items aus dem Dump (EN/DE); die Auswahl zeigt für Ausrüstung T4–T8, für Mounts/Loot die vorhandenen Stufen |
 | Änderbarkeit | Jederzeit; Soll-Änderungen werden geloggt, Bestand bleibt unberührt |
