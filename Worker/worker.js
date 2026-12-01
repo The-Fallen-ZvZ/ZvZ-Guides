@@ -1879,6 +1879,9 @@ async function rgSave(env, st) {
   st.version = (Number(st.version) || 0) + 1;
   if (st.log.length > RG_MAX_LOG) st.log = st.log.slice(-RG_MAX_LOG);
   if (st.seen.length > RG_MAX_SEEN) st.seen = st.seen.slice(-RG_MAX_SEEN);
+  const withPlayers = st.log.filter(e => Array.isArray(e.players) && e.players.length).slice(-50);
+  const keepPlayers = new Set(withPlayers.map(e => e.id));
+  st.log.forEach(e => { if (e.players && !keepPlayers.has(e.id)) delete e.players; });
   await env.FEEDBACK_TF.put('regear:state:v1', JSON.stringify(st));
   return st;
 }
@@ -2011,6 +2014,7 @@ function rgApplyImport(st, body, by) {
   const seen = new Set(st.seen);
   const hashes = [];
   const actors = new Set();
+  const byPlayer = new Map();
   const changes = new Map();
   let read = 0, before = 0, dup = 0, applied = 0, short = 0;
 
@@ -2030,6 +2034,12 @@ function rgApplyImport(st, body, by) {
     seen.add(h);
     st.seen.push(h);
     hashes.push(h);
+
+    if (player) {
+      let pm = byPlayer.get(player);
+      if (!pm) { pm = new Map(); byPlayer.set(player, pm); }
+      pm.set(key, (Number(pm.get(key)) || 0) + amount);
+    }
 
     if (!meta.has(key)) {
       const p = key.lastIndexOf('@');
@@ -2059,10 +2069,15 @@ function rgApplyImport(st, body, by) {
   });
 
   const ch = [...changes.values()].slice(0, 500);
+  const players = [...byPlayer.entries()].map(([name, m]) => ({
+    name,
+    changes: [...m.entries()].map(([item, delta]) => ({ item, delta })).slice(0, 30)
+  })).slice(0, 30);
   rgPushLog(st, {
     tab, type: 'import', by, read,
     new: applied, duplicates: dup, beforeBaseline: before, short, forced: force,
-    changes: ch, hashes, actors: [...actors].slice(0, 20), note: rgStr(body.note, 200)
+    changes: ch, hashes, actors: [...actors].slice(0, 20), players,
+    note: rgStr(body.note, 200)
   });
   return { read, new: applied, duplicates: dup, beforeBaseline: before, short, forced: force, changes: ch };
 }

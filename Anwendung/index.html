@@ -333,6 +333,11 @@ body:has(main.rb-wide) .app{max-width:1720px}
 .rl-log .when{color:var(--mut);font-size:.7rem;font-variant-numeric:tabular-nums;margin-left:auto}
 .rl-log .by{font-weight:600}
 .rl-log .d{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.rl-log-q{width:100%;background:var(--bg);border:var(--bw) solid var(--ln);border-radius:var(--r-sm);padding:6px 8px;font:inherit;font-size:.8rem;color:var(--fg);outline:0}
+.rl-log-q:focus{border-color:var(--mut)}
+.rl-log details{margin-top:4px}
+.rl-log details summary{cursor:pointer;color:var(--mut);font-size:.72rem}
+.rl-log details .rl-note{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .rl-delta{font-size:.7rem;border-radius:4px;padding:0 4px;background:var(--hv);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rl-delta.plus{color:#5fd38a}.rl-delta.minus{color:#ff6b6b}
 .rl-empty{border:1px dashed var(--ln);border-radius:var(--r-sm);padding:20px;text-align:center;color:var(--mut);font-size:.85rem}
@@ -3730,7 +3735,7 @@ const RL = (function(){
 
   const S = {
     loading: true, error: '', data: null,
-    tab: 'rekruten', filter: 'all', q: '', onlyDeficit: false,
+    tab: 'rekruten', filter: 'all', q: '', onlyDeficit: false, logQ: '',
     view: (() => { try { return localStorage.getItem('tf-rl-view') === 'tiles' ? 'tiles' : 'list'; } catch(e){ return 'list'; } })(),
     lead: null, leadConfigured: false, leadNames: [],
     catalog: null, _catMap: null, _catById: null,
@@ -3912,7 +3917,10 @@ const RL = (function(){
       <div class="rl-kpis" id="rl-kpis"></div>
       <div class="rl-wrap">
         <div class="rb-panel"><div class="rb-body" style="max-height:none"><div id="rl-list"></div></div></div>
-        <div class="rb-panel"><h3>Historie <span class="rb-count" id="rl-log-count"></span></h3><div class="rb-body" id="rl-log"></div></div>
+        <div class="rb-panel"><h3>Historie <span class="rb-count" id="rl-log-count"></span></h3>
+          <div style="padding:8px 10px;border-bottom:var(--bw) solid var(--ln)"><input id="rl-log-q" type="search" class="rl-log-q" placeholder="Historie: Spieler, Item, Notiz" value="${esc(S.logQ)}" oninput="RL.setLogQ(this.value)"></div>
+          <div class="rb-body" id="rl-log"></div>
+        </div>
       </div>
       <div id="rl-modal"></div>`;
   }
@@ -3926,8 +3934,7 @@ const RL = (function(){
   function renderBody(){
     const kp = byId('rl-kpis'); if(kp) kp.innerHTML = kpis();
     const list = byId('rl-list'); if(list) list.innerHTML = listHtml();
-    const log = byId('rl-log'); if(log) log.innerHTML = logHtml();
-    const cnt = byId('rl-log-count'); if(cnt) cnt.textContent = ((S.data.log || []).length);
+    renderLog();
     const q = byId('rl-q'); if(q && document.activeElement !== q) q.value = S.q;
   }
 
@@ -4035,12 +4042,39 @@ const RL = (function(){
     return `<span><b>${target ? pct + ' %' : '–'}</b> gedeckt</span><span><b>${under}</b> unter Soll</span><span><b>${zero}</b> leer</span><span>Stand: ${last ? relTime(last.ts) : '–'}</span><span class="${importCls}">Letzter Import: ${lastImport ? relTime(lastImport.ts) : '–'}</span>`;
   }
 
+  const LOG_LABELS = {setup:'Einrichtung', baseline:'Bestand erfasst', import:'Chestlog', out:'Ausgabe', in:'Einlage', move:'Umbuchung', count:'Korrektur', undo:'Rückgängig', moveTab:'Tab verschoben'};
+
+  function logText(e){
+    const parts = [e.by, e.player, e.note, LOG_LABELS[e.type] || e.type, TAB_LABEL[e.from], TAB_LABEL[e.to], e.type, ...(e.actors || [])];
+    (e.changes || []).forEach(c => parts.push(itemName(c.item)));
+    (e.players || []).forEach(p => {
+      parts.push(p.name);
+      (p.changes || []).forEach(c => parts.push(itemName(c.item)));
+    });
+    return parts.join(' ').toLowerCase();
+  }
+  function filteredLog(){
+    let log = (S.data.log || []).slice().reverse();
+    const q = String(S.logQ || '').trim().toLowerCase();
+    if(q) log = log.filter(e => logText(e).includes(q));
+    return log;
+  }
+  function renderLog(){
+    const el = byId('rl-log'); if(el) el.innerHTML = logHtml();
+    const cnt = byId('rl-log-count');
+    if(cnt){
+      const total = (S.data.log || []).length;
+      const shown = filteredLog().length;
+      cnt.textContent = S.logQ ? `${shown}/${total}` : total;
+    }
+  }
+
   function logHtml(){
-    const log = (S.data.log || []).slice().reverse().slice(0, 80);
-    if(!log.length) return '<p class="rb-msg">Noch keine Buchungen.</p>';
-    const labels = {setup:'Einrichtung', baseline:'Bestand erfasst', import:'Chestlog', out:'Ausgabe', in:'Einlage', move:'Umbuchung', count:'Korrektur', undo:'Rückgängig', moveTab:'Tab verschoben'};
+    const all = filteredLog();
+    const log = all.slice(0, 80);
+    if(!log.length) return S.logQ ? `<p class="rb-msg">Keine Treffer für „${esc(S.logQ)}".</p>` : '<p class="rb-msg">Noch keine Buchungen.</p>';
     return `<div class="rl-log">${log.map(e => {
-      const label = labels[e.type] || e.type;
+      const label = LOG_LABELS[e.type] || e.type;
       const cls = e.type === 'import' ? 'info' : (e.type === 'out' || e.type === 'move') ? 'warn' : e.type === 'undo' ? 'bad' : 'ok';
       const changes = (e.changes || []).slice(0, 24).map(c => {
         const d = Number(c.delta) || 0;
@@ -4054,7 +4088,17 @@ const RL = (function(){
       const more = (e.changes || []).length > 24 ? `<div class="rl-note">… ${e.changes.length - 24} weitere</div>` : '';
       const undo = canWrite() && e.type !== 'undo' && e.changes && e.changes.length
         ? `<button class="b small" style="margin-top:4px" onclick="RL.undo('${esc(e.id)}')">Rückgängig</button>` : '';
-      return `<div class="item ${cls}"><div class="h"><span class="by">${esc(e.by || '–')}</span><span>${label}</span><span class="when">${relTime(e.ts)}</span></div>${e.note ? `<div class="rl-note">${esc(e.note)}</div>` : ''}${e.player ? `<div class="rl-note">Spieler: ${esc(e.player)}</div>` : ''}${e.actors && e.actors.length ? `<div class="rl-note">Spieler: ${e.actors.map(x => esc(x)).join(', ')}</div>` : ''}${changes ? `<div class="d">${changes}</div>` : ''}${more}${extra}${undo}</div>`;
+      const playerBlock = (e.players && e.players.length)
+        ? `<details><summary>${e.players.length} Spieler · wer hat was</summary>${e.players.map(p => {
+            const chips = (p.changes || []).slice(0, 20).map(c => {
+              const d = Number(c.delta) || 0;
+              return `<span class="rl-delta ${d > 0 ? 'plus' : 'minus'}">${d > 0 ? '+' : ''}${d} ${esc(itemName(c.item))}</span>`;
+            }).join(' ');
+            const moreP = (p.changes || []).length > 20 ? ' …' : '';
+            return `<div class="rl-note"><b>${esc(p.name)}</b> ${chips}${moreP}</div>`;
+          }).join('')}</details>`
+        : '';
+      return `<div class="item ${cls}"><div class="h"><span class="by">${esc(e.by || '–')}</span><span>${label}</span><span class="when">${relTime(e.ts)}</span></div>${e.note ? `<div class="rl-note">${esc(e.note)}</div>` : ''}${e.player ? `<div class="rl-note">Spieler: ${esc(e.player)}</div>` : ''}${e.actors && e.actors.length && !(e.players && e.players.length) ? `<div class="rl-note">Spieler: ${e.actors.map(x => esc(x)).join(', ')}</div>` : ''}${changes ? `<div class="d">${changes}</div>` : ''}${more}${extra}${playerBlock}${undo}</div>`;
     }).join('')}</div>`;
   }
 
@@ -4066,6 +4110,7 @@ const RL = (function(){
     render();
   }
   function setQ(v){ S.q = v; renderBody(); }
+  function setLogQ(v){ S.logQ = v; renderLog(); }
   function toggleDeficit(v){ S.onlyDeficit = !!v; renderBody(); }
   function refresh(){ load(); }
   function notice(msg){ S.notice = msg; const el = byId('rl-notice'); if(el) el.textContent = msg; }
@@ -4664,7 +4709,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setView, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, moveSetupTab, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setView, setQ, setLogQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, moveSetupTab, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();

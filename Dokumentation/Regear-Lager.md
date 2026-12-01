@@ -336,11 +336,9 @@ Rechts (Desktop) bzw. einklappbar (Mobile) läuft ein Feed wie ein Chat:
      +2 Spiked Gauntlets 8.1 · Einlage
 ```
 
-- Avatar mit Initialen, Name, relative Zeit, ein Satz, Differenz-Chips.
-- Import-Einträge aufklappbar (alle Positionen mit alt → neu).
-- Filter: Alle / Uploads / Ausgaben / Einlagen / Korrekturen.
-- Suche über Name, Item und Notiz.
-- Jeder Eintrag mit Autor; Notizfeld optional.
+- **Suchleiste** über Spieler, Itemname, Notiz und Typ; Trefferzähler `x/y`.
+- **Chestlog-Importe** sind aufklappbar: **„N Spieler · wer hat was"** zeigt je Spieler die Entnahmen/Einlagen. Der Worker behält die Details für die letzten 50 Importe; ältere Einträge behalten die aggregierten Item-Deltas.
+- Jeder Eintrag mit Autor; Notiz optional.
 - **Rückgängig** nur für den letzten eigenen Vorgang (10 s), sonst als Gegenbuchung.
 
 ## Oberfläche
