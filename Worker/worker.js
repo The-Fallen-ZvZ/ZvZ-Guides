@@ -2088,6 +2088,38 @@ function rgApplyUndo(st, body, by) {
   return { count: changes.length };
 }
 
+function rgApplyMoveTab(st, body, by) {
+  const from = rgTab(body.from);
+  const to = rgTab(body.to);
+  if (!from || !to || from === to) throw new Error('Ungültiger Tab-Wechsel.');
+  const srcItems = st.tabs[from].items || [];
+  const dstItems = st.tabs[to].items || [];
+  const dstMap = new Map(dstItems.map(i => [i.key, i]));
+  let moved = 0;
+  srcItems.forEach(it => {
+    const existing = dstMap.get(it.key);
+    if (!existing) {
+      dstItems.push(it);
+      dstMap.set(it.key, it);
+    } else if (existing.target == null && it.target != null) {
+      existing.target = it.target;
+    }
+    moved++;
+  });
+  const srcStock = st.stock[from] || {};
+  const dstStock = st.stock[to] || {};
+  Object.keys(srcStock).forEach(k => {
+    dstStock[k] = (Number(dstStock[k]) || 0) + (Number(srcStock[k]) || 0);
+  });
+  st.tabs[to].items = dstItems;
+  st.stock[to] = dstStock;
+  st.tabs[from].items = [];
+  st.stock[from] = {};
+  st.baseline[from] = null;
+  rgPushLog(st, { tab: to, type: 'moveTab', by, from, to, count: moved });
+  return { count: moved, from, to };
+}
+
 async function handleRegearAuth(request, env, url) {
   if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
     return rgJson({ error: 'unauthorized' }, 401);
@@ -2143,6 +2175,7 @@ async function handleRegear(request, env, url) {
     else if (action === 'count') result = rgApplyCount(st, body, actor);
     else if (action === 'import') result = rgApplyImport(st, body, actor);
     else if (action === 'undo') result = rgApplyUndo(st, body, actor);
+    else if (action === 'moveTab') result = rgApplyMoveTab(st, body, actor);
     else return rgJson({ error: 'unknown_action' }, 400);
   } catch (e) {
     return rgJson({ error: 'invalid', hint: String(e && e.message || e) }, 400);

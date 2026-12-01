@@ -3965,7 +3965,7 @@ const RL = (function(){
   function logHtml(){
     const log = (S.data.log || []).slice().reverse().slice(0, 80);
     if(!log.length) return '<p class="rb-msg">Noch keine Buchungen.</p>';
-    const labels = {setup:'Einrichtung', baseline:'Bestand erfasst', import:'Chestlog', out:'Ausgabe', in:'Einlage', move:'Umbuchung', count:'Korrektur', undo:'Rückgängig'};
+    const labels = {setup:'Einrichtung', baseline:'Bestand erfasst', import:'Chestlog', out:'Ausgabe', in:'Einlage', move:'Umbuchung', count:'Korrektur', undo:'Rückgängig', moveTab:'Tab verschoben'};
     return `<div class="rl-log">${log.map(e => {
       const label = labels[e.type] || e.type;
       const cls = e.type === 'import' ? 'info' : (e.type === 'out' || e.type === 'move') ? 'warn' : e.type === 'undo' ? 'bad' : 'ok';
@@ -3975,7 +3975,9 @@ const RL = (function(){
       }).join(' ');
       const extra = e.type === 'import'
         ? `<div class="rl-note">${e.read || 0} gelesen · ${e.new || 0} neu · ${e.duplicates || 0} Duplikate${e.beforeBaseline ? ` · ${e.beforeBaseline} vor Basis` : ''}${e.short ? ` · ${e.short} unter 0 geklemmt` : ''}</div>`
-        : '';
+        : e.type === 'moveTab'
+          ? `<div class="rl-note">${e.count || 0} Items von ${esc(TAB_LABEL[e.from] || e.from)} nach ${esc(TAB_LABEL[e.to] || e.to)}</div>`
+          : '';
       const more = (e.changes || []).length > 24 ? `<div class="rl-note">… ${e.changes.length - 24} weitere</div>` : '';
       const undo = canWrite() && e.type !== 'undo' && e.changes && e.changes.length
         ? `<button class="b small" style="margin-top:4px" onclick="RL.undo('${esc(e.id)}')">Rückgängig</button>` : '';
@@ -4124,6 +4126,7 @@ const RL = (function(){
   function renderSetup(){
     const items = S.setup.items;
     const results = catSearchBase(S.setup.q);
+    const other = S.tab === 'rekruten' ? 'abgabe' : 'rekruten';
     modal(`<h3>Regear einrichten · ${esc(TAB_LABEL[S.tab])}</h3>
       <p class="rb-msg">Basisitem suchen, dann Tier und Verzauberung wählen. Speichern nur als Leitung.</p>
       ${S.setup.bulkMsg ? `<p class="rb-msg rb-green">${esc(S.setup.bulkMsg)}</p>` : ''}
@@ -4138,6 +4141,7 @@ const RL = (function(){
       }).join('') || '<div class="rl-empty">Kein Treffer.</div>'}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">
         <button class="b small" onclick="RL.setupSuggestion()">Melee-Clap-Vorschlag</button>
+        <button class="b small" onclick="RL.moveSetupTab()">In ${esc(TAB_LABEL[other])} verschieben</button>
         <button class="b" onclick="RL.closeModal()">Abbrechen</button>
         <button class="b" onclick="RL.setupSave()">Speichern</button>
       </div>`);
@@ -4338,6 +4342,20 @@ const RL = (function(){
     try {
       const data = await post('setup', {tab:S.tab, items});
       S.data = data.state; closeModal(); render(); notice('Einrichtung gespeichert.');
+    } catch(e){ alert(e.message); }
+  }
+  async function moveSetupTab(){
+    if(!S.setup || !S.setup.items.length) return alert('Keine Items zum Verschieben.');
+    const from = S.tab, to = from === 'rekruten' ? 'abgabe' : 'rekruten';
+    if(!confirm(`Alle ${S.setup.items.length} Items von ${TAB_LABEL[from]} nach ${TAB_LABEL[to]} verschieben? Der gespeicherte Bestand wird mitgenommen.`)) return;
+    try {
+      const data = await post('moveTab', {from, to});
+      S.data = data.state;
+      S.tab = to;
+      S.setup = null;
+      closeModal();
+      render();
+      notice(`${(data.result && data.result.count) || 0} Items nach ${TAB_LABEL[to]} verschoben.`);
     } catch(e){ alert(e.message); }
   }
 
@@ -4568,7 +4586,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, moveSetupTab, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();

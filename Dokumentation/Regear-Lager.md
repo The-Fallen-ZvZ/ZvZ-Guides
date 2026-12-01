@@ -214,6 +214,7 @@ Ein Assistent unter **Regear → Einrichten**:
 | Rechte | Setup und Schreiben nur für die Leitungs-Allowlist, serverseitig geprüft; andere Mods lesen |
 | Tier/Enchant | Picker mit Segmenten T4–T8 und 0–4; bestehende Zeilen per Select änderbar; Key = ID + `@Enchant` |
 | Sammel-Liste | `Name;Tier;Ench;Soll;Gruppe` je Zeile; akzeptiert Basisname, vollen Namen oder ID; Vorschau und Fehlerzeilen |
+| Tab wechseln | „In den anderen Tab verschieben" bewegt Items + Bestand; Quell-Tab wird geleert, Ziele zusammengeführt; Historien-Eintrag |
 | Bulk | CSV-Import der Soll-Liste, „Duplizieren", „Soll = Comp-Anzahl × Faktor" |
 | Katalog | 4.992 Items aus dem Dump (EN/DE); die Auswahl zeigt für Ausrüstung T4–T8, für Mounts/Loot die vorhandenen Stufen |
 | Änderbarkeit | Jederzeit; Soll-Änderungen werden geloggt, Bestand bleibt unberührt |
