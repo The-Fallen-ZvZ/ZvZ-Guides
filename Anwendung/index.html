@@ -344,7 +344,7 @@ body:has(main.rb-wide) .app{max-width:1720px}
 .rl-note{font-size:.72rem;color:var(--mut);margin:4px 0 0}
 .rl-modal{max-width:780px}
 .rl-setup-list{max-height:34vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0}
-.rl-setup-row{display:grid;grid-template-columns:minmax(0,1fr) 56px 104px 58px 50px 28px;gap:6px;align-items:center;padding:5px 7px;border-bottom:1px solid var(--ln);font-size:.78rem}
+.rl-setup-row{display:grid;grid-template-columns:minmax(0,1fr) 56px 150px 58px 50px 28px;gap:6px;align-items:center;padding:5px 7px;border-bottom:1px solid var(--ln);font-size:.78rem}
 .rl-setup-row:last-child{border-bottom:0}
 .rl-setup-row>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rl-setup-row input,.rl-setup-row select{min-height:28px;padding:3px 6px;font-size:.76rem;background:var(--bg);border:var(--bw) solid var(--ln);border-radius:5px;color:var(--fg);width:100%}
@@ -4200,12 +4200,20 @@ const RL = (function(){
     else if(!tiers.includes(curTier)) { tiers.push(curTier); tiers.sort((a, b) => a - b); }
     const curEnch = Number(it.ench) || 0;
     const locked = !!catById().get(it.key);
+    const curGroups = (it.groups || []).filter(g => g === 'loot' || g === 'melee-clap');
+    const curGroupVal = ['loot','melee-clap'].filter(g => curGroups.includes(g)).join(',');
+    const groupOpts = [
+      ['', 'Keine'],
+      ['loot', 'Loot'],
+      ['melee-clap', 'Melee Clap'],
+      ['loot,melee-clap', 'Loot + Melee Clap']
+    ].map(([v, l]) => `<option value="${v}" ${v === curGroupVal ? 'selected' : ''}>${l}</option>`).join('');
     const tierOpts = tiers.map(t => `<option value="${t}" ${t === curTier ? 'selected' : ''}>T${t}</option>`).join('');
     const enchOpts = [0,1,2,3,4].map(e => `<option value="${e}" ${e === curEnch ? 'selected' : ''}>${e}</option>`).join('');
     return `<div class="rl-setup-row">
       <span title="${esc(it.key)}">${esc(it.name)}</span>
       <input type="number" min="0" step="1" value="${it.target == null ? '' : it.target}" placeholder="Soll" oninput="RL.setupSet(${i},'target',this.value)">
-      <input value="${esc((it.groups || []).join(', '))}" placeholder="melee-clap, healer" oninput="RL.setupSet(${i},'groups',this.value)">
+      <select title="Gruppen" onchange="RL.setupSetGroups(${i},this.value)">${groupOpts}</select>
       <select title="Tier" onchange="RL.setupSetTier(${i},this.value)" ${tiers.length <= 1 || locked ? 'disabled' : ''}>${tierOpts}</select>
       <select title="Enchantment" onchange="RL.setupSetEnch(${i},this.value)" ${locked ? 'disabled' : ''}>${enchOpts}</select>
       <button class="rl-step" title="Entfernen" onclick="RL.setupRemove(${i})">×</button>
@@ -4277,6 +4285,11 @@ const RL = (function(){
     const it = S.setup.items[i]; if(!it) return;
     if(field === 'target') it.target = val === '' ? null : Math.max(0, parseInt(val, 10) || 0);
     else if(field === 'groups') it.groups = String(val).split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
+  }
+  function setupSetGroups(i, v){
+    const it = S.setup.items[i]; if(!it) return;
+    const extra = (it.groups || []).filter(g => g !== 'loot' && g !== 'melee-clap');
+    it.groups = [...extra, ...(v ? String(v).split(',').map(s => s.trim()).filter(Boolean) : [])];
   }
   function setupSetTier(i, t){
     const it = S.setup.items[i]; if(!it) return;
@@ -4709,7 +4722,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setView, setQ, setLogQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, moveSetupTab, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setView, setQ, setLogQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAddManual, setupRemove, setupSet, setupSetGroups, setupSetTier, setupSetEnch, setupPick, setupPickTier, setupPickEnch, setupPickTarget, setupPickGroups, setupPickAdd, setupPickCancel, openSetupBulk, setupBulkPreview, setupBulkApply, setupSave, moveSetupTab, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();

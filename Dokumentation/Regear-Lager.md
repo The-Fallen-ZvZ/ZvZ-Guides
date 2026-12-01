@@ -205,7 +205,7 @@ Ein Assistent unter **Regear → Einrichten**:
 2. **Basisitem suchen und hinzufügen** – z. B. „Longbow"; im Picker **Tier T4–T8** und **Verzauberung 0–4** per Segment wählen. Icon und Name aktualisieren live. Jede Setup-Zeile hat danach eigene Tier- und Enchant-Selects.
    Alternativ **Liste einfügen**: eine Zeile pro Item im Format `Name;Tier;Ench;Soll;Gruppe`, z. B. `Longbow;8;1;11;melee-clap`. Vorschau, Fehlerzeilen und Duplikat-Schutz inklusive.
 3. **Sollmenge** eintragen (`0` = beobachten, leer = kein Soll).
-4. **Gruppe/Filter** zuweisen (`Melee Clap`, `Loot`, …). Die Kategorie-Filter `Waffen`, `Rüstungen`, `Capes & Food` brauchen keine Gruppe – sie kommen aus dem Item-Typ.
+4. **Gruppe/Filter** pro Zeile per Dropdown zuweisen: `Keine`, `Loot`, `Melee Clap`, `Loot + Melee Clap`. Die Kategorie-Filter `Waffen`, `Rüstungen`, `Capes & Food` brauchen keine Gruppe – sie kommen aus dem Item-Typ.
 5. **Speichern** → ein `setup`-Eintrag in der Historie, mit Autor.
 
 | Detail | Lösung |
