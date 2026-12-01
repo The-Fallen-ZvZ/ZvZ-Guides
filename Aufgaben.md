@@ -21,6 +21,9 @@
 - [ ] OpenCode mit dem Vault als Arbeitsverzeichnis öffnen und [[AGENTS]] beachten lassen
 - [ ] Erste Teständerung an einer einzelnen Funktion durchführen und prüfen
 - [ ] [[Bedienungsanleitung]] und [[Fehler]] mit Inhalten füllen
+- [x] [[02_Projekte/HTML-App/Dokumentation/Regear-Lager|Regear-Lager]] umsetzen (HTML + Worker; Deploy/Secrets offen)
+- [ ] Cloudflare-Worker deployen und Leitungs-Codes setzen (`LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO`)
+- [ ] Regear-Sollwerte und Rüstungsteile mit Relgok/Takumoto/Amayana abstimmen
 
 ## Hinweise
 

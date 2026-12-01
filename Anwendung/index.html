@@ -272,6 +272,62 @@ body:has(main.rb-wide) .app{max-width:1720px}
 .rg-table th,.rg-table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--ln);vertical-align:top}
 .rg-table th{color:var(--mut);font-weight:500}
 .rg-table td.n{white-space:nowrap}
+
+/* Regear-Lager */
+.rl-wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;align-items:start}
+@media(max-width:1150px){.rl-wrap{grid-template-columns:1fr}}
+.rl-tabs{display:inline-flex;border:var(--bw) solid var(--ln);border-radius:var(--r-sm);overflow:hidden;background:var(--bg)}
+.rl-tabs button{border:0;background:transparent;color:var(--fg);padding:8px 14px;font:inherit;font-size:.85rem;cursor:pointer;min-height:38px}
+.rl-tabs button.on{background:var(--accent,var(--fg));color:var(--bg);font-weight:600}
+.rl-tabs .n{opacity:.65;margin-left:6px;font-size:.75rem}
+.rl-kpis{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 12px;font-size:.8rem;color:var(--mut)}
+.rl-kpis b{color:var(--fg);font-size:1rem;font-variant-numeric:tabular-nums}
+.rl-chips{display:flex;gap:6px;flex-wrap:wrap}
+.rl-chip{border:var(--bw) solid var(--ln);background:var(--bg);border-radius:20px;padding:4px 10px;font:inherit;font-size:.78rem;color:var(--fg);cursor:pointer;min-height:30px}
+.rl-chip.on{background:var(--accent,var(--fg));color:var(--bg);border-color:transparent;font-weight:600}
+.rl-list{display:flex;flex-direction:column;gap:6px}
+.rl-item{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;border:var(--bw) solid var(--ln);border-radius:var(--r-sm);background:var(--cd);padding:8px 10px}
+.rl-item:hover{border-color:var(--mut)}
+.rl-ico{width:42px;height:42px;border-radius:8px;background:var(--bg);border:var(--bw) solid var(--ln);display:flex;align-items:center;justify-content:center;position:relative;flex:none;overflow:hidden}
+.rl-ico img{width:100%;height:100%;object-fit:contain;display:block}
+.rl-ico .fb{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:.7rem;color:var(--mut);font-weight:600}
+.rl-badge{position:absolute;right:2px;bottom:2px;background:var(--bg);border:var(--bw) solid var(--ln);border-radius:4px;font-size:.55rem;padding:0 3px;line-height:1.3;color:var(--fg);font-variant-numeric:tabular-nums}
+.rl-main{min-width:0}
+.rl-name{font-weight:600;font-size:.88rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-sub{font-size:.7rem;color:var(--mut);display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.rl-bar{height:4px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:6px;border:var(--bw) solid var(--ln)}
+.rl-bar i{display:block;height:100%;background:#5fd38a;width:0;transition:width .2s}
+.rl-bar.low i{background:#ffa94d}.rl-bar.zero i{background:#ff6b6b}
+.rl-num{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rl-num .q{font-size:1.15rem;font-weight:700;min-width:2ch;text-align:right}
+.rl-num .t{color:var(--mut);font-size:.78rem}
+.rl-step{border:var(--bw) solid var(--ln);background:var(--bg);color:var(--fg);border-radius:6px;width:30px;height:30px;font:inherit;font-size:1rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.rl-step:hover{background:var(--hv)}
+.rl-step:disabled{opacity:.35;cursor:not-allowed}
+.rl-log .item{border-left:3px solid var(--ln);padding:6px 0 6px 9px;margin-bottom:8px;font-size:.8rem}
+.rl-log .item.ok{border-color:#5fd38a}.rl-log .item.warn{border-color:#ffa94d}.rl-log .item.bad{border-color:#ff6b6b}.rl-log .item.info{border-color:var(--accent,#c4a1ff)}
+.rl-log .h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rl-log .when{color:var(--mut);font-size:.7rem;font-variant-numeric:tabular-nums;margin-left:auto}
+.rl-log .by{font-weight:600}
+.rl-log .d{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.rl-delta{font-size:.7rem;border-radius:4px;padding:0 4px;background:var(--hv);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rl-delta.plus{color:#5fd38a}.rl-delta.minus{color:#ff6b6b}
+.rl-empty{border:1px dashed var(--ln);border-radius:var(--r-sm);padding:20px;text-align:center;color:var(--mut);font-size:.85rem}
+.rl-note{font-size:.72rem;color:var(--mut);margin:4px 0 0}
+.rl-modal{max-width:780px}
+.rl-setup-list{max-height:34vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0}
+.rl-setup-row{display:grid;grid-template-columns:minmax(0,1fr) 62px 118px 46px 28px;gap:6px;align-items:center;padding:5px 7px;border-bottom:1px solid var(--ln);font-size:.78rem}
+.rl-setup-row:last-child{border-bottom:0}
+.rl-setup-row input{min-height:28px;padding:3px 6px;font-size:.76rem;background:var(--bg);border:var(--bw) solid var(--ln);border-radius:5px;color:var(--fg);width:100%}
+.rl-cat-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--ln);cursor:pointer;font-size:.8rem}
+.rl-cat-row:hover{background:var(--hv)}
+.rl-cat-row .ic{width:32px;height:32px;flex:none}
+.rl-import-preview{max-height:34vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0}
+.rl-import-preview table{width:100%;border-collapse:collapse;font-size:.75rem}
+.rl-import-preview th,.rl-import-preview td{padding:4px 6px;border-bottom:1px solid var(--ln);text-align:left}
+.rl-import-preview th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--cd)}
+.rl-import-preview td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rl-warn{border:1px solid #ffa94d;color:#ffa94d;border-radius:8px;padding:8px 10px;font-size:.8rem;margin:0 0 12px}
 </style></head><body>
 <div id="splash"><div id="splash-box"><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
 
@@ -324,6 +380,7 @@ const ROSTER_GUILD_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.de
 const ROSTER_DEATH_DETAIL_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/deaths/detail';
 const ROSTER_CHANGES_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/changes';
 const RB_GUILD_ID = 'p9uAFij9ReO0BhIhHlVa8g';   // The-Fallen (EU)
+const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/regear';
 
 /* ============================================================
    SETTINGS
@@ -788,7 +845,7 @@ function initAdminEditor() {
             <label style="display:block; margin-bottom:8px; font-weight:600;">Welche Seite möchtest du bearbeiten?</label>
             <select id="editor-page-select" class="n" style="width:100%; padding:10px; margin-bottom:16px;">
                 <option value="">Bitte wählen...</option>
-                ${Object.keys(P).filter(k => k !== 'admin' && k !== 'settings' && k !== 'changelog' && k !== 'admin-feedback' && k !== 'admin-editor' && k !== 'admin-brainstorm' && k !== 'admin-roster' && k !== 'admin-guild' && k !== 'admin-stats').map(k => `<option value="${k}">${N.find(n=>n[0]===k)?.[1] || k}</option>`).join('')}
+                ${Object.keys(P).filter(k => k !== 'admin' && k !== 'settings' && k !== 'changelog' && k !== 'admin-feedback' && k !== 'admin-editor' && k !== 'admin-brainstorm' && k !== 'admin-roster' && k !== 'admin-guild' && k !== 'admin-stats' && k !== 'admin-regear').map(k => `<option value="${k}">${N.find(n=>n[0]===k)?.[1] || k}</option>`).join('')}
             </select>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="b" onclick="loadEditorContent('${modKey}')">Laden</button>
@@ -893,7 +950,7 @@ async function adminLogin(e){
     if (!location.hash.startsWith('#admin')) history.replaceState(null, '', '#admin');
     go();
 }
-function adminLogout(e){ e.preventDefault(); isAdmin = false; sessionStorage.removeItem('isAdmin'); sessionStorage.removeItem('feedbackModKey'); location.hash = '#start'; location.reload(); }
+function adminLogout(e){ e.preventDefault(); isAdmin = false; sessionStorage.removeItem('isAdmin'); sessionStorage.removeItem('feedbackModKey'); try{ localStorage.removeItem('tf-rl-lead'); }catch(_){} location.hash = '#start'; location.reload(); }
 
 const GL_CAT = {
     'Caller & Movement': [
@@ -1474,6 +1531,7 @@ function renderSidebar() {
         navHtml += `<a href="#admin-roster" data-p="admin-roster" class="${location.hash === '#admin-roster' ? 'on' : ''}">Roster-Brain</a>`;
         navHtml += `<a href="#admin-guild" data-p="admin-guild" class="${location.hash === '#admin-guild' ? 'on' : ''}">Gilde</a>`;
         navHtml += `<a href="#admin-stats" data-p="admin-stats" class="${location.hash === '#admin-stats' ? 'on' : ''}">Statistik</a>`;
+        navHtml += `<a href="#admin-regear" data-p="admin-regear" class="${location.hash === '#admin-regear' ? 'on' : ''}">Regear</a>`;
         navHtml += `<a href="#admin-brainstorm" data-p="admin-brainstorm" class="${location.hash === '#admin-brainstorm' ? 'on' : ''}">Brainstorm (Waffen & BMs)</a>`;
         navHtml += `<a href="#review" data-p="review" class="${location.hash === '#review' ? 'on' : ''}">Nachbesprechung</a>`;
         navHtml += `<a href="#changelog" data-p="changelog" class="${location.hash === '#changelog' ? 'on' : ''}">Changelog</a>`;
@@ -1506,7 +1564,7 @@ function go(){
     // CUSTOM CONTENT INJEKTION
     let pageHtml = customContent[id] || (P[id] ? P[id]() : '');
     m.innerHTML = pageHtml;
-    m.classList.toggle('rb-wide', id === 'admin-roster' || id === 'admin-guild' || id === 'admin-stats');
+    m.classList.toggle('rb-wide', id === 'admin-roster' || id === 'admin-guild' || id === 'admin-stats' || id === 'admin-regear');
     
     // Initialisierung (mit try/catch, falls durch den Editor Elemente fehlen)
     if (I[id]) {
@@ -3615,8 +3673,625 @@ const RS = (function(){
   return { page, init, setTab, setWindow, setFilter, setMinDeaths, sortBy, refresh };
 })();
 
+/* ============================================================
+   REGEAR-LAGER (Moderatoren-Ansicht)
+   Items frei konfigurierbar, Chestlog als Journal, Historie als Feed.
+   ============================================================ */
+const RL = (function(){
+  const ENDPOINT = REGEAR_ENDPOINT;
+  const AUTH_ENDPOINT = REGEAR_ENDPOINT + '/auth';
+  const LS_LEAD = 'tf-rl-lead';
+  const LS_CAT = 'tf-rl-catalog-v1';
+  const TABS = ['rekruten','abgabe'];
+  const TAB_LABEL = {rekruten:'ZvZ Rekruten', abgabe:'ZvZ Abgabe'};
+  const LEAD_NAMES = ['Relgok','Amayana','Takumoto'];
+
+  const S = {
+    loading: true, error: '', data: null,
+    tab: 'rekruten', filter: 'all', q: '', onlyDeficit: false,
+    lead: null, leadConfigured: false, leadNames: [],
+    catalog: null, _catMap: null, _catById: null,
+    setup: null, importText: '', importDateMode: 'auto',
+    bookKey: null, bookDir: -1, notice: ''
+  };
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const byId = id => document.getElementById(id);
+  const pad2 = n => String(n).padStart(2, '0');
+  const localIso = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+
+  function relTime(iso){
+    if(!iso) return '–';
+    const d = new Date(iso); if(isNaN(d)) return '–';
+    const diff = Date.now() - d.getTime();
+    if(diff < 60000) return 'gerade';
+    if(diff < 3600000) return 'vor ' + Math.floor(diff/60000) + ' Min.';
+    if(diff < 86400000) return 'vor ' + Math.floor(diff/3600000) + ' Std.';
+    if(diff < 7*86400000) return 'vor ' + Math.floor(diff/86400000) + ' T.';
+    return d.toLocaleDateString('de-DE');
+  }
+
+  function readLead(){
+    try { const raw = localStorage.getItem(LS_LEAD); if(raw){ const x = JSON.parse(raw); if(x && x.name && x.code) return x; } } catch(e){}
+    return null;
+  }
+  function canWrite(){ return !!S.lead || !S.leadConfigured; }
+
+  async function api(path, opts){
+    const key = (sessionStorage.getItem('feedbackModKey') || '').trim();
+    if(!key) throw new Error('Bitte über den Moderatoren-Login anmelden.');
+    const headers = {'Content-Type':'application/json'};
+    if(S.lead){ headers['X-Lead-Name'] = S.lead.name; headers['X-Lead-Code'] = S.lead.code; }
+    const url = path + (path.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key);
+    const res = await fetch(url, Object.assign({}, opts || {}, { headers, cache:'no-store' }));
+    const data = await res.json().catch(() => ({}));
+    if(res.status === 401){
+      sessionStorage.removeItem('feedbackModKey'); sessionStorage.removeItem('isAdmin'); isAdmin = false;
+      throw new Error('Mod-Key ungültig – bitte neu anmelden.');
+    }
+    if(!res.ok) throw new Error(data.hint || data.error || ('HTTP ' + res.status));
+    return data;
+  }
+  function post(action, payload){
+    return api(ENDPOINT, {method:'POST', body: JSON.stringify(Object.assign({action}, payload || {}))});
+  }
+  async function verifyLead(lead){
+    const key = (sessionStorage.getItem('feedbackModKey') || '').trim();
+    const res = await fetch(AUTH_ENDPOINT + '?key=' + encodeURIComponent(key), {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name: lead.name, code: lead.code})
+    });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.hint || data.error || 'Leitungscode ungültig.');
+    return data;
+  }
+
+  async function load(){
+    S.loading = true; S.error = ''; S.notice = ''; render();
+    try {
+      const data = await api(ENDPOINT, {method:'GET'});
+      S.data = data;
+      S.leadConfigured = !!data.leadConfigured;
+      S.leadNames = Array.isArray(data.leadNames) ? data.leadNames : [];
+      if(S.lead){
+        try { await verifyLead(S.lead); }
+        catch(e){ S.lead = null; try{ localStorage.removeItem(LS_LEAD); }catch(_){} }
+      }
+    } catch(e){ S.error = e.message; }
+    S.loading = false; render();
+    loadCatalog();
+  }
+
+  async function loadCatalog(){
+    if(S.catalog) return S.catalog;
+    try { const raw = localStorage.getItem(LS_CAT); if(raw){ S.catalog = JSON.parse(raw); return S.catalog; } } catch(e){}
+    try {
+      const res = await fetch('./regear-catalog.json', {cache:'force-cache'});
+      if(res.ok){ S.catalog = await res.json(); try{ localStorage.setItem(LS_CAT, JSON.stringify(S.catalog)); }catch(e){} }
+    } catch(e){}
+    return S.catalog || [];
+  }
+  function catMap(){
+    if(S._catMap) return S._catMap;
+    const m = new Map();
+    (S.catalog || []).forEach(x => { if(x.en) m.set(String(x.en).toLowerCase(), x); if(x.de) m.set(String(x.de).toLowerCase(), x); });
+    S._catMap = m; return m;
+  }
+  function catById(){
+    if(S._catById) return S._catById;
+    const m = new Map();
+    (S.catalog || []).forEach(x => m.set(x.id, x));
+    S._catById = m; return m;
+  }
+  function catSearch(q){
+    const s = String(q || '').trim().toLowerCase();
+    const all = S.catalog || [];
+    const base = s ? all.filter(x => (x.en + ' ' + x.de + ' ' + x.id).toLowerCase().includes(s))
+                   : all.filter(x => x.t === 8 && ['weapon','offhand','head','armor','shoes','cape'].includes(x.c)).slice(0, 80);
+    return base.slice(0, 60);
+  }
+
+  function parseKey(key){
+    const s = String(key || ''); const i = s.lastIndexOf('@');
+    if(i < 0) return {id:s, ench:0};
+    return {id:s.slice(0,i), ench: parseInt(s.slice(i+1),10) || 0};
+  }
+  function iconUrl(id, ench, quality){
+    const q = quality || 1;
+    const suffix = '@' + ench + '.png?size=64&quality=' + q;
+    if(String(id).startsWith('localized:')) return 'https://render.albiononline.com/v1/item/' + encodeURIComponent(String(id).slice(10)) + suffix + '&locale=en';
+    return 'https://render.albiononline.com/v1/item/' + encodeURIComponent(id) + suffix;
+  }
+  function iconHtml(key, quality){
+    const p = parseKey(key);
+    return `<img src="${esc(iconUrl(p.id, p.ench, quality))}" alt="" loading="lazy" onerror="this.style.display='none';var f=this.parentNode.querySelector('.fb');if(f)f.style.display='flex'">`;
+  }
+  function itemByKey(key){
+    for(const t of TABS){
+      const it = ((S.data.tabs[t] || {}).items || []).find(x => x.key === key);
+      if(it) return it;
+    }
+    return null;
+  }
+  function itemName(key){
+    const it = itemByKey(key); if(it) return it.name;
+    const p = parseKey(key); const c = catById().get(p.id); if(c) return c.en;
+    return String(p.id).replace(/^localized:/, '');
+  }
+  function qty(key){ return Number((S.data.stock[S.tab] || {})[key]) || 0; }
+
+  function chip(id, label){
+    return `<button class="rl-chip ${S.filter === id ? 'on' : ''}" onclick="RL.setFilter('${id}')">${label}</button>`;
+  }
+
+  function page(){
+    if(S.loading) return `<h1>Regear · Hideout</h1><p class="rb-msg">Lade Bestand…</p>`;
+    if(S.error) return `<h1>Regear · Hideout</h1><p class="rb-msg rb-red">${esc(S.error)}</p><button class="b" onclick="RL.refresh()">Erneut laden</button>`;
+    if(!S.data) return `<h1>Regear · Hideout</h1><p class="rb-msg">Keine Daten.</p>`;
+    const d = S.data;
+    const can = canWrite();
+    const tabs = d.tabs || {};
+    const rekruten = (tabs.rekruten || {}).items || [];
+    const abgabe = (tabs.abgabe || {}).items || [];
+    return `<h1>Regear · Hideout</h1>
+      <p class="s">Bestand der Hideout-Tabs. Chestlog einlesen, Soll prüfen, Lücken sehen.</p>
+      ${!S.leadConfigured ? `<div class="rl-warn">Leitungscodes sind noch nicht gesetzt. Schreiben ist aktuell mit dem Mod-Key möglich – siehe Worker-Secrets <code>LEAD_RELGOK</code>, <code>LEAD_AMAYANA</code>, <code>LEAD_TAKUMOTO</code>.</div>` : ''}
+      <div class="rb-bar">
+        <div class="rl-tabs">
+          <button class="${S.tab === 'rekruten' ? 'on' : ''}" onclick="RL.setTab('rekruten')">ZvZ Rekruten <span class="n">${rekruten.length}</span></button>
+          <button class="${S.tab === 'abgabe' ? 'on' : ''}" onclick="RL.setTab('abgabe')">ZvZ Abgabe <span class="n">${abgabe.length}</span></button>
+        </div>
+        <span style="margin-left:auto"></span>
+        ${can ? `<button class="b" onclick="RL.openImport()">Chestlog</button>` : ''}
+        ${can ? `<button class="b" onclick="RL.openBaseline()">Bestand erfassen</button>` : ''}
+        ${can ? `<button class="b" onclick="RL.openSetup()">Einrichten</button>` : ''}
+        <button class="b" onclick="RL.refresh()">Aktualisieren</button>
+        ${S.lead ? `<span class="mut" style="font-size:.78rem">Leitung: <b>${esc(S.lead.name)}</b> <button class="b small" onclick="RL.logoutLead()">×</button></span>` : `<button class="b small" onclick="RL.openLead()">Leitung entsperren</button>`}
+      </div>
+      <div class="rb-bar">
+        <div class="rl-chips">
+          ${chip('all','Alle Items')}${chip('melee-clap','Melee Clap')}${chip('loot','Loot')}${chip('healer','Heiler')}${chip('tank','Tank')}${chip('support','Support')}${chip('dps','DPS')}
+        </div>
+        <input id="rl-q" placeholder="Item suchen (Name, ID, Tier)" value="${esc(S.q)}" oninput="RL.setQ(this.value)">
+        <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--mut);white-space:nowrap"><input type="checkbox" ${S.onlyDeficit ? 'checked' : ''} onchange="RL.toggleDeficit(this.checked)"> nur unter Soll</label>
+      </div>
+      <div id="rl-notice" class="rb-msg rb-green">${esc(S.notice || '')}</div>
+      <div class="rl-kpis" id="rl-kpis"></div>
+      <div class="rl-wrap">
+        <div class="rb-panel"><div class="rb-body" style="max-height:none"><div id="rl-list"></div></div></div>
+        <div class="rb-panel"><h3>Historie <span class="rb-count" id="rl-log-count"></span></h3><div class="rb-body" id="rl-log"></div></div>
+      </div>
+      <div id="rl-modal"></div>`;
+  }
+
+  function render(){
+    const el = byId('m'); if(!el) return;
+    el.innerHTML = page();
+    if(!S.loading && !S.error) renderBody();
+  }
+
+  function renderBody(){
+    const kp = byId('rl-kpis'); if(kp) kp.innerHTML = kpis();
+    const list = byId('rl-list'); if(list) list.innerHTML = listHtml();
+    const log = byId('rl-log'); if(log) log.innerHTML = logHtml();
+    const cnt = byId('rl-log-count'); if(cnt) cnt.textContent = ((S.data.log || []).length);
+    const q = byId('rl-q'); if(q && document.activeElement !== q) q.value = S.q;
+  }
+
+  function itemsFiltered(){
+    let list = ((S.data.tabs[S.tab] || {}).items || []).slice();
+    if(S.filter !== 'all') list = list.filter(it => (it.groups || []).includes(S.filter));
+    if(S.q){
+      const q = S.q.toLowerCase();
+      list = list.filter(it => (it.name + ' ' + it.key + ' ' + it.tier).toLowerCase().includes(q));
+    }
+    if(S.onlyDeficit) list = list.filter(it => it.target != null && qty(it.key) < it.target);
+    list.sort((a,b) => {
+      const da = a.target != null && qty(a.key) < a.target;
+      const db = b.target != null && qty(b.key) < b.target;
+      if(da !== db) return da ? -1 : 1;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'de');
+    });
+    return list;
+  }
+
+  function listHtml(){
+    const list = itemsFiltered();
+    if(!list.length){
+      const can = canWrite();
+      return `<div class="rl-empty">Keine Positionen${S.filter !== 'all' || S.q ? ' für diesen Filter' : ''}.${can ? ' <button class="b small" onclick="RL.openSetup()">Einrichten</button>' : ''}</div>`;
+    }
+    return `<div class="rl-list">${list.map(itemRow).join('')}</div>`;
+  }
+
+  function itemRow(it){
+    const q = qty(it.key), t = it.target;
+    const pct = t ? Math.min(100, Math.round(q / t * 100)) : 0;
+    const bar = t != null ? (q >= t ? '' : q === 0 ? 'zero' : 'low') : '';
+    const badge = it.tier ? (it.tier + '.' + (it.ench || 0)) : ('@' + (it.ench || 0));
+    const groups = (it.groups || []).join(', ');
+    const can = canWrite();
+    return `<div class="rl-item">
+      <div class="rl-ico">${iconHtml(it.key, 1)}<span class="fb">${it.tier || '?'}</span><span class="rl-badge">${badge}</span></div>
+      <div class="rl-main">
+        <div class="rl-name" title="${esc(it.key)}">${esc(it.name)}</div>
+        <div class="rl-sub">${t != null ? `<span>${q >= t ? 'Soll erfüllt' : (t - q) + ' fehlen'}</span>` : '<span>kein Soll</span>'}${groups ? `<span>${esc(groups)}</span>` : ''}</div>
+        ${t != null ? `<div class="rl-bar ${bar}"><i style="width:${pct}%"></i></div>` : ''}
+      </div>
+      <div class="rl-num">
+        <span class="q ${t != null && q < t ? 'rb-orange' : ''}">${q}</span>
+        ${t != null ? `<span class="t">/ ${t}</span>` : ''}
+        ${can ? `<button class="rl-step" title="Ausgabe" data-key="${esc(it.key)}" onclick="RL.openBook(this.dataset.key,-1)">−</button><button class="rl-step" title="Einlage" data-key="${esc(it.key)}" onclick="RL.openBook(this.dataset.key,1)">+</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function kpis(){
+    const items = ((S.data.tabs[S.tab] || {}).items || []);
+    let target = 0, have = 0, under = 0, zero = 0;
+    items.forEach(it => {
+      if(it.target != null && it.target > 0){
+        target += it.target;
+        const q = qty(it.key);
+        have += Math.min(q, it.target);
+        if(q < it.target) under++;
+        if(q === 0) zero++;
+      }
+    });
+    const pct = target ? Math.round(have / target * 100) : 0;
+    const last = (S.data.log || []).slice(-1)[0];
+    return `<span><b>${target ? pct + ' %' : '–'}</b> gedeckt</span><span><b>${under}</b> unter Soll</span><span><b>${zero}</b> leer</span><span>Stand: ${last ? relTime(last.ts) : '–'}</span>`;
+  }
+
+  function logHtml(){
+    const log = (S.data.log || []).slice().reverse().slice(0, 80);
+    if(!log.length) return '<p class="rb-msg">Noch keine Buchungen.</p>';
+    const labels = {setup:'Einrichtung', baseline:'Bestand erfasst', import:'Chestlog', out:'Ausgabe', in:'Einlage', move:'Umbuchung', count:'Korrektur', undo:'Rückgängig'};
+    return `<div class="rl-log">${log.map(e => {
+      const label = labels[e.type] || e.type;
+      const cls = e.type === 'import' ? 'info' : (e.type === 'out' || e.type === 'move') ? 'warn' : e.type === 'undo' ? 'bad' : 'ok';
+      const changes = (e.changes || []).slice(0, 24).map(c => {
+        const d = Number(c.delta) || 0;
+        return `<span class="rl-delta ${d > 0 ? 'plus' : 'minus'}">${d > 0 ? '+' : ''}${d} ${esc(itemName(c.item))}</span>`;
+      }).join(' ');
+      const extra = e.type === 'import'
+        ? `<div class="rl-note">${e.read || 0} gelesen · ${e.new || 0} neu · ${e.duplicates || 0} Duplikate${e.beforeBaseline ? ` · ${e.beforeBaseline} vor Basis` : ''}${e.short ? ` · ${e.short} unter 0 geklemmt` : ''}</div>`
+        : '';
+      const more = (e.changes || []).length > 24 ? `<div class="rl-note">… ${e.changes.length - 24} weitere</div>` : '';
+      const undo = canWrite() && e.type !== 'undo' && e.changes && e.changes.length
+        ? `<button class="b small" style="margin-top:4px" onclick="RL.undo('${esc(e.id)}')">Rückgängig</button>` : '';
+      return `<div class="item ${cls}"><div class="h"><span class="by">${esc(e.by || '–')}</span><span>${label}</span><span class="when">${relTime(e.ts)}</span></div>${e.note ? `<div class="rl-note">${esc(e.note)}</div>` : ''}${e.player ? `<div class="rl-note">Spieler: ${esc(e.player)}</div>` : ''}${e.actors && e.actors.length ? `<div class="rl-note">Spieler: ${e.actors.map(x => esc(x)).join(', ')}</div>` : ''}${changes ? `<div class="d">${changes}</div>` : ''}${more}${extra}${undo}</div>`;
+    }).join('')}</div>`;
+  }
+
+  function setTab(t){ S.tab = t; S.filter = 'all'; render(); }
+  function setFilter(f){ S.filter = f; render(); }
+  function setQ(v){ S.q = v; renderBody(); }
+  function toggleDeficit(v){ S.onlyDeficit = !!v; renderBody(); }
+  function refresh(){ load(); }
+  function notice(msg){ S.notice = msg; const el = byId('rl-notice'); if(el) el.textContent = msg; }
+
+  function modal(html){
+    const el = byId('rl-modal'); if(!el) return;
+    el.innerHTML = `<div class="rb-overlay open" onclick="if(event.target===this)RL.closeModal()"><div class="rb-modal rl-modal">${html}</div></div>`;
+  }
+  function closeModal(){ const el = byId('rl-modal'); if(el) el.innerHTML = ''; }
+
+  function openLead(){
+    const names = S.leadNames.length ? S.leadNames : LEAD_NAMES;
+    modal(`<h3>Leitung entsperren</h3>
+      <p class="rb-msg">Nur Relgok, Amayana und Takumoto dürfen Bestände ändern.</p>
+      <div class="rb-add-row"><select id="rl-lead-name" class="n">${names.map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
+      <div class="rb-add-row"><input id="rl-lead-code" type="password" placeholder="Leitungscode" autocomplete="off"></div>
+      <p class="rl-note">Der Code bleibt lokal und wird bei jeder Änderung an den Worker gesendet.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="b" onclick="RL.closeModal()">Abbrechen</button><button class="b" onclick="RL.submitLead()">Entsperren</button></div>`);
+  }
+  async function submitLead(){
+    const name = (byId('rl-lead-name') || {}).value || '';
+    const code = ((byId('rl-lead-code') || {}).value || '').trim();
+    if(!code) return alert('Bitte Code eingeben.');
+    try {
+      await verifyLead({name, code});
+      S.lead = {name, code};
+      try{ localStorage.setItem(LS_LEAD, JSON.stringify(S.lead)); }catch(e){}
+      closeModal(); render();
+    } catch(e){ alert(e.message); }
+  }
+  function logoutLead(){ S.lead = null; try{ localStorage.removeItem(LS_LEAD); }catch(e){} render(); }
+
+  async function openSetup(){
+    await loadCatalog();
+    const tab = S.data.tabs[S.tab] || {items:[]};
+    S.setup = {q:'', items:(tab.items || []).map(x => ({key:x.key, name:x.name, tier:x.tier, ench:x.ench, target:x.target, groups:(x.groups || []).slice()}))};
+    renderSetup();
+  }
+  function setupRow(it, i){
+    return `<div class="rl-setup-row">
+      <span title="${esc(it.key)}">${esc(it.name)}</span>
+      <input type="number" min="0" step="1" value="${it.target == null ? '' : it.target}" placeholder="Soll" oninput="RL.setupSet(${i},'target',this.value)">
+      <input value="${esc((it.groups || []).join(', '))}" placeholder="melee-clap, healer" oninput="RL.setupSet(${i},'groups',this.value)">
+      <input type="number" min="0" max="4" step="1" value="${it.ench == null ? 1 : it.ench}" title="Enchantment" oninput="RL.setupSet(${i},'ench',this.value)">
+      <button class="rl-step" title="Entfernen" onclick="RL.setupRemove(${i})">×</button>
+    </div>`;
+  }
+  function renderSetup(){
+    const items = S.setup.items;
+    const results = catSearch(S.setup.q);
+    modal(`<h3>Regear einrichten · ${esc(TAB_LABEL[S.tab])}</h3>
+      <p class="rb-msg">Items suchen, Soll setzen, Gruppen zuweisen. Speichern nur als Leitung.</p>
+      <div class="rb-add-row"><input id="rl-cat-q" placeholder="Item suchen (EN/DE)" value="${esc(S.setup.q)}" oninput="RL.setupSearch(this.value)"></div>
+      <div class="rb-add-row"><input id="rl-cat-manual" placeholder="oder Item-ID, z. B. T8_2H_LONGBOW" onkeydown="if(event.key==='Enter')RL.setupAddManual()"><button class="b small" onclick="RL.setupAddManual()">Hinzufügen</button></div>
+      <div class="rl-setup-list">${items.length ? items.map(setupRow).join('') : '<div class="rl-empty">Noch keine Items.</div>'}</div>
+      <div style="max-height:28vh;overflow:auto;border:var(--bw) solid var(--ln);border-radius:8px;margin:8px 0">${results.map(x => `<div class="rl-cat-row" onclick="RL.setupAdd('${esc(x.id)}')"><span class="ic">${iconHtml(x.id + '@' + (x.c === 'mount' ? 0 : 1), 1)}</span><span>${esc(x.en)}</span><span class="mut" style="margin-left:auto">T${x.t || '?'}</span></div>`).join('') || '<div class="rl-empty">Kein Treffer.</div>'}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px">
+        <button class="b small" onclick="RL.setupSuggestion()">Melee-Clap-Vorschlag</button>
+        <button class="b" onclick="RL.closeModal()">Abbrechen</button>
+        <button class="b" onclick="RL.setupSave()">Speichern</button>
+      </div>`);
+  }
+  function setupSearch(v){
+    S.setup.q = v; renderSetup();
+    const el = byId('rl-cat-q'); if(el){ el.focus(); el.setSelectionRange(v.length, v.length); }
+  }
+  function setupSet(i, field, val){
+    const it = S.setup.items[i]; if(!it) return;
+    if(field === 'target') it.target = val === '' ? null : Math.max(0, parseInt(val, 10) || 0);
+    else if(field === 'ench') it.ench = Math.min(4, Math.max(0, parseInt(val, 10) || 0));
+    else if(field === 'groups') it.groups = String(val).split(',').map(s => s.trim()).filter(Boolean).slice(0, 6);
+  }
+  function setupAdd(id){
+    const c = catById().get(id); if(!c) return;
+    const ench = c.c === 'mount' || c.c === 'treasure' ? 0 : 1;
+    const key = id + '@' + ench;
+    if(S.setup.items.some(x => x.key === key)) return;
+    S.setup.items.push({key, name:c.en, tier:c.t, ench, target:1, groups:[]});
+    renderSetup();
+  }
+  function setupAddManual(){
+    const el = byId('rl-cat-manual'); const id = (el ? el.value : '').trim();
+    if(!id) return;
+    const c = catById().get(id);
+    if(c) return setupAdd(id);
+    const tier = (id.match(/^T(\d+)_/) || [])[1] || 0;
+    const key = id + '@1';
+    if(S.setup.items.some(x => x.key === key)) return;
+    S.setup.items.push({key, name:id, tier:Number(tier) || 0, ench:1, target:1, groups:[]});
+    renderSetup();
+  }
+  function setupRemove(i){ S.setup.items.splice(i, 1); renderSetup(); }
+
+  const MELEE_CLAP = [
+    ['T8_2H_LONGBOW',11],['T8_MAIN_DAGGER_HELL',11],['T8_MAIN_HOLYSTAFF_AVALON',9],['T8_2H_HOLYSTAFF_CRYSTAL',3],
+    ['T8_MAIN_MACE',6],['T8_MAIN_HAMMER',2],['T8_2H_ARCANESTAFF',2],['T8_MAIN_ARCANESTAFF',3],
+    ['T8_2H_ENIGMATICORB_MORGANA',3],['T8_2H_CLEAVER_HELL',2],['T8_2H_CURSEDSTAFF_MORGANA',2],['T8_MAIN_MACE_HELL',2],
+    ['T8_2H_AXE_AVALON',2],['T8_MAIN_CURSEDSTAFF_AVALON',2],['T8_2H_KNUCKLES_SET3',2],['T8_MAIN_MACE_CRYSTAL',2],
+    ['T8_2H_SHAPESHIFTER_KEEPER',2],['T8_2H_ROCKSTAFF_KEEPER',2],['T8_2H_SHAPESHIFTER_CRYSTAL',2],['T8_2H_FIRE_RINGPAIR_AVALON',2],
+    ['T8_2H_ICECRYSTAL_UNDEAD',2],['T8_MAIN_NATURESTAFF',2],['T8_2H_DUALMACE_AVALON',1],['T8_2H_DUALSCIMITAR_UNDEAD',3],
+    ['T8_2H_MACE',2],['T8_ARTEFACT_2H_ICEGAUNTLETS_HELL',1],['T8_MAIN_HOLYSTAFF',1],['T8_2H_RAM_KEEPER',1],
+    ['T7_MOUNT_ARMORED_SWAMPDRAGON_BATTLE',1]
+  ];
+  function setupSuggestion(){
+    MELEE_CLAP.forEach(([id, target]) => {
+      const c = catById().get(id);
+      if(!c) return;
+      const ench = c.c === 'mount' ? 0 : 1;
+      const key = id + '@' + ench;
+      if(S.setup.items.some(x => x.key === key)) return;
+      S.setup.items.push({key, name:c.en, tier:c.t, ench, target, groups:['melee-clap']});
+    });
+    renderSetup();
+  }
+  async function setupSave(){
+    if(!S.setup) return;
+    const items = S.setup.items.map(it => ({key:it.key, name:it.name, tier:it.tier || 0, ench:it.ench || 0, target:it.target == null ? null : it.target, groups:it.groups || []}));
+    try {
+      const data = await post('setup', {tab:S.tab, items});
+      S.data = data.state; closeModal(); render(); notice('Einrichtung gespeichert.');
+    } catch(e){ alert(e.message); }
+  }
+
+  function openBaseline(){
+    const tab = S.data.tabs[S.tab] || {items:[]};
+    if(!tab.items.length) return alert('Bitte zuerst Items einrichten.');
+    const counts = S.data.stock[S.tab] || {};
+    modal(`<h3>Bestand erfassen · ${esc(TAB_LABEL[S.tab])}</h3>
+      <p class="rb-msg">Einmalig den aktuellen Truheninhalt zählen. Danach wird nur noch über Chestlogs fortgeschrieben.</p>
+      <div class="rl-setup-list">${tab.items.map((it, i) => `<div class="rl-setup-row"><span>${esc(it.name)}</span><input id="rl-base-${i}" type="number" min="0" step="1" value="${Number(counts[it.key]) || 0}"><span></span><span></span><span></span></div>`).join('')}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="b" onclick="RL.closeModal()">Abbrechen</button><button class="b" onclick="RL.baselineSave()">Speichern</button></div>`);
+  }
+  async function baselineSave(){
+    const tab = S.data.tabs[S.tab] || {items:[]};
+    const counts = {};
+    tab.items.forEach((it, i) => {
+      const el = byId('rl-base-' + i);
+      counts[it.key] = Math.max(0, parseInt(el ? el.value : '0', 10) || 0);
+    });
+    try {
+      const data = await post('baseline', {tab:S.tab, counts, at:localIso(new Date())});
+      S.data = data.state; closeModal(); render(); notice('Bestand gespeichert.');
+    } catch(e){ alert(e.message); }
+  }
+
+  async function openImport(){
+    await loadCatalog();
+    if(!S.data.baseline[S.tab]){
+      if(confirm('Noch kein Bestand erfasst. Zuerst den aktuellen Truheninhalt zählen?')) openBaseline();
+      return;
+    }
+    S.importText = ''; S.importDateMode = 'auto';
+    modal(`<h3>Chestlog · ${esc(TAB_LABEL[S.tab])}</h3>
+      <p class="rb-msg">Truhe → Log → Copy. Bei öffentlichen Truhen Seite für Seite; wiederholte Kopfzeilen sind okay.</p>
+      <div class="rb-add-row"><input type="file" accept=".txt,.tsv,.csv" onchange="RL.importFile(this)"><select id="rl-date-mode" onchange="RL.setDateMode(this.value)"><option value="auto">Datum: automatisch</option><option value="us">MM/DD/YYYY</option><option value="eu">DD/MM/YYYY</option><option value="de">DD.MM.YYYY</option></select></div>
+      <textarea id="rl-import-text" class="n" rows="8" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:.76rem" placeholder="Hier einfügen…" oninput="RL.importTextChange(this.value)">${esc(S.importText)}</textarea>
+      <div id="rl-import-preview"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="b" onclick="RL.closeModal()">Abbrechen</button><button class="b" id="rl-import-apply" onclick="RL.importApply()" disabled>Übernehmen</button></div>`);
+    renderImportPreview();
+  }
+  function setDateMode(v){ S.importDateMode = v; renderImportPreview(); }
+  function importFile(input){
+    const f = input.files && input.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      S.importText = String(r.result || '');
+      const ta = byId('rl-import-text'); if(ta) ta.value = S.importText;
+      renderImportPreview();
+    };
+    r.readAsText(f, 'utf-8');
+  }
+  function importTextChange(v){ S.importText = v; renderImportPreview(); }
+
+  function parseLine(line, delim){
+    const out = []; let cur = '', q = false;
+    for(let i = 0; i < line.length; i++){
+      const c = line[i];
+      if(q){
+        if(c === '"'){ if(line[i+1] === '"'){ cur += '"'; i++; } else q = false; }
+        else cur += c;
+      } else {
+        if(c === '"') q = true;
+        else if(c === delim){ out.push(cur); cur = ''; }
+        else cur += c;
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+  function parseDate(s, mode){
+    const m = String(s || '').trim().match(/^(\d{1,2})[\/\.](\d{1,2})[\/\.](\d{4})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if(!m) return null;
+    let a = +m[1], b = +m[2], day, mon;
+    if(mode === 'de' || String(s).includes('.')){ day = a; mon = b; }
+    else if(mode === 'us'){ mon = a; day = b; }
+    else if(mode === 'eu'){ day = a; mon = b; }
+    else { if(a > 12){ day = a; mon = b; } else if(b > 12){ mon = a; day = b; } else { mon = a; day = b; } }
+    const y = +m[3], h = +m[4], mi = +m[5], se = +(m[6] || 0);
+    if(mon < 1 || mon > 12 || day < 1 || day > 31 || h > 23 || mi > 59 || se > 59) return null;
+    return `${y}-${pad2(mon)}-${pad2(day)}T${pad2(h)}:${pad2(mi)}:${pad2(se)}`;
+  }
+  function parseLog(text, mode){
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const rows = [], errors = [];
+    for(const raw of lines){
+      const line = raw.replace(/\s+$/, '');
+      if(!line.trim()) continue;
+      const trimmed = line.trim().replace(/^"|"$/g, '');
+      if(/^\d+$/.test(trimmed) || /^page\s*\d+$/i.test(trimmed)) continue;
+      if(/^transactions?:?$/i.test(trimmed)) continue;
+      const delim = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+      const cells = parseLine(line, delim).map(s => s.trim());
+      if(!cells.length) continue;
+      const low = cells.map(s => s.toLowerCase());
+      if(low.some(s => s === 'date' || s === 'datum' || s === 'time stamp' || s === 'timestamp' || s === 'zeit' || s === 'zeitstempel')) continue;
+      if(cells.length < 6){ errors.push('Zeile ohne 6 Spalten: ' + line.slice(0, 60)); continue; }
+      const ts = parseDate(cells[0], mode);
+      if(!ts){ errors.push('Datum unlesbar: ' + cells[0]); continue; }
+      const amount = parseInt(String(cells[5]).replace(/[^\d-]/g, ''), 10) || 0;
+      if(!amount) continue;
+      rows.push({
+        ts,
+        player: cells[1],
+        itemName: cells[2],
+        ench: parseInt(cells[3], 10) || 0,
+        quality: parseInt(cells[4], 10) || 1,
+        amount
+      });
+    }
+    return {rows, errors};
+  }
+  function analyzeImport(){
+    const parsed = parseLog(S.importText, S.importDateMode);
+    const out = [], unknown = [], unknownSet = new Set();
+    parsed.rows.forEach(r => {
+      const c = catMap().get(String(r.itemName).toLowerCase());
+      const id = c ? c.id : 'localized:' + r.itemName;
+      const key = id + '@' + r.ench;
+      out.push({ts:r.ts, player:r.player, item:key, name:c ? c.en : r.itemName, tier:c ? c.t : 0, ench:r.ench, quality:r.quality, amount:r.amount});
+      if(!c && !unknownSet.has(r.itemName)){ unknownSet.add(r.itemName); unknown.push(r.itemName); }
+    });
+    const baseAt = S.data.baseline[S.tab] ? S.data.baseline[S.tab].at : null;
+    let before = 0, after = 0, dup = 0;
+    const seen = new Set(), map = new Map();
+    out.forEach(r => {
+      const h = [r.ts, r.player, r.item, r.quality, r.amount].join('|');
+      if(seen.has(h)){ dup++; return; }
+      seen.add(h);
+      if(baseAt && r.ts <= baseAt){ before++; return; }
+      after++;
+      const c = map.get(r.item) || {key:r.item, name:r.name, delta:0, rows:0};
+      c.delta += r.amount; c.rows++; map.set(r.item, c);
+    });
+    return {rows:out, errors:parsed.errors, changes:[...map.values()], before, after, dup, unknown};
+  }
+  function renderImportPreview(){
+    const el = byId('rl-import-preview'); if(!el) return;
+    if(!S.importText.trim()){ el.innerHTML = ''; const b = byId('rl-import-apply'); if(b) b.disabled = true; return; }
+    const p = analyzeImport();
+    const rows = p.changes.slice(0, 40);
+    const btn = byId('rl-import-apply');
+    if(btn) btn.disabled = !(p.after > 0 && p.errors.length === 0);
+    el.innerHTML = `<p class="rb-msg">${p.rows.length} Zeilen · ${p.after} nach Basis · ${p.dup} Duplikate im Paste · ${p.before} vor Basis · ${p.unknown.length} unbekannt${p.errors.length ? ` · <span class="rb-red">${p.errors.length} Fehler</span>` : ''}</p>
+      ${p.errors.length ? `<div class="rl-warn">${p.errors.slice(0, 5).map(esc).join('<br>')}</div>` : ''}
+      ${rows.length ? `<div class="rl-import-preview"><table><tr><th>Item</th><th>Alt</th><th>Δ</th><th>Neu</th></tr>${rows.map(c => {
+        const old = Number((S.data.stock[S.tab] || {})[c.key]) || 0;
+        const nw = Math.max(0, old + c.delta);
+        return `<tr><td>${esc(c.name)}</td><td class="n">${old}</td><td class="n ${c.delta > 0 ? 'rb-green' : 'rb-red'}">${c.delta > 0 ? '+' : ''}${c.delta}</td><td class="n">${nw}</td></tr>`;
+      }).join('')}</table></div>` : ''}
+      ${p.unknown.length ? `<p class="rl-note">Unbekannt und werden als Loot angelegt: ${p.unknown.slice(0, 8).map(esc).join(', ')}${p.unknown.length > 8 ? '…' : ''}</p>` : ''}`;
+  }
+  async function importApply(){
+    const p = analyzeImport();
+    if(!p.rows.length) return;
+    const baseAt = S.data.baseline[S.tab] ? S.data.baseline[S.tab].at : null;
+    const rows = p.rows.filter(r => !baseAt || r.ts > baseAt);
+    const items = [...new Map(rows.map(r => [r.item, {key:r.item, name:r.name, tier:r.tier, ench:r.ench}])).values()];
+    try {
+      const data = await post('import', {tab:S.tab, rows:rows.map(r => ({ts:r.ts, player:r.player, item:r.item, ench:r.ench, quality:r.quality, amount:r.amount})), items});
+      S.data = data.state; closeModal(); render();
+      const r = data.result || {};
+      notice(`Chestlog: ${r.new || 0} neu, ${r.duplicates || 0} Duplikate, ${r.beforeBaseline || 0} vor Basis.`);
+    } catch(e){ alert(e.message); }
+  }
+
+  function openBook(key, dir){
+    if(!canWrite()) return;
+    S.bookKey = key; S.bookDir = dir;
+    modal(`<h3>${dir < 0 ? 'Ausgabe' : 'Einlage'} · ${esc(itemName(key))}</h3>
+      <div class="rb-add-row"><label>Menge</label><input id="rl-book-qty" type="number" min="1" step="1" value="1" style="max-width:100px"></div>
+      <div class="rb-add-row"><label>Spieler</label><input id="rl-book-player" placeholder="Name (optional)"></div>
+      <div class="rb-add-row"><label>Notiz</label><input id="rl-book-note" placeholder="optional"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="b" onclick="RL.closeModal()">Abbrechen</button><button class="b" onclick="RL.bookSave()">Buchen</button></div>`);
+  }
+  async function bookSave(){
+    if(!S.bookKey) return;
+    const qty = Math.max(1, parseInt((byId('rl-book-qty') || {}).value, 10) || 1);
+    const player = ((byId('rl-book-player') || {}).value || '').trim();
+    const note = ((byId('rl-book-note') || {}).value || '').trim();
+    try {
+      const data = await post(S.bookDir < 0 ? 'out' : 'in', {tab:S.tab, item:S.bookKey, qty, player, note});
+      S.data = data.state; closeModal(); render(); notice(`${S.bookDir < 0 ? 'Ausgabe' : 'Einlage'} gebucht.`);
+    } catch(e){ alert(e.message); }
+  }
+  async function undo(id){
+    if(!canWrite()) return;
+    if(!confirm('Diesen Vorgang rückgängig machen?')) return;
+    try {
+      const data = await post('undo', {id});
+      S.data = data.state; render(); notice('Rückgängig gebucht.');
+    } catch(e){ alert(e.message); }
+  }
+
+  function init(){
+    S.lead = readLead();
+    load();
+  }
+
+  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAdd, setupAddManual, setupRemove, setupSet, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, importTextChange, setDateMode, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+})();
+
 P['admin-stats'] = () => RS.page();
 I['admin-stats'] = () => RS.init();
+P['admin-regear'] = () => RL.page();
+I['admin-regear'] = () => RL.init();
 
 // Initial Load
 loadCustomContent().then(() => {

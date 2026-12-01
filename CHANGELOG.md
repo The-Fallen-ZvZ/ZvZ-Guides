@@ -12,6 +12,28 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-01 – Regear-Lager im Moderatorenbereich
+
+- **Neue Seite `#admin-regear`** mit zwei Tabs (ZvZ Rekruten, ZvZ Abgabe), Ist/Soll je Item, Deckungsquote, Filterchips (Alle Items, Melee Clap, Loot, Heiler, Tank, Support, DPS), Suche und „nur unter Soll".
+- **Item-Katalog** `Anwendung/regear-catalog.json` aus dem offiziellen Dump (4.992 Einträge, EN/DE-Namen). Icons live über `render.albiononline.com/v1/item/<ID>@<Ench>.png`; Tier/Enchant als Badge.
+- **Setup-Assistent:** Items suchen oder per ID hinzufügen, Soll, Enchant und Gruppen setzen; Melee-Clap-Vorschlag mit 29 Waffen und Sollwerten.
+- **Chestlog-Import:** TSV/CSV, Mehrseiten-Paste, Datumsformate US/EU/DE, Item-Mapping über EN/DE-Namen, Vorschau mit Deltas, Dedupe über Zeilen-Hash, einmalige Baseline davor.
+- **Historie-Feed** mit Autor, Spielern, Item-Deltas und Undo als Gegenbuchung; Undo entfernt die Import-Hashes, damit derselbe Log erneut eingelesen werden kann.
+- **Worker:** `GET/POST /regear`, `POST /regear/auth`; Zustand in `FEEDBACK_TF` (`regear:state:v1`), max. 200 Log-Einträge und 5.000 Hashes.
+- **Leitungs-Codes:** `LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO` als SHA-256-Hex. Ohne Secrets schreibt der Mod-Key (Übergang); sobald mindestens eines gesetzt ist, nur noch die Leitung.
+- **Tests:** `node --check` (HTML-JS und Worker), Worker-Integration (Setup, Baseline, Import, Duplikat, Undo/Reimport, Auth, Loot-Gruppe), Headless-Chrome (Filter, Tabwechsel, Import-Vorschau mit 100 Zeilen, Import-POST mit 100 Zeilen/48 Item-Varianten).
+
+### 2026-11-21 – Finale AlbionZvZ-Zuweisung überschreibt den Vorschlag im Discord
+
+- **Neu im Worker (`Worker/worker.js`, Version `2026-11-21-1`):** Sobald auf AlbionZvZ Spieler auf Slots gesetzt sind (Relgok), wird genau diese finale Zuweisung in die eine Comp-Nachricht geschrieben – der Vorschlag der Seite wird dabei überschrieben.
+- **Zwei Wege, ein Ergebnis:** (1) beim `/roster`-Abruf der Seite sofort, (2) im stündlichen Cron (`scheduled`) auch ohne offene Seite. Beide nutzen dieselbe Logik, es entsteht keine zweite Nachricht.
+- **Event-Register:** Jedes über die Seite verbundene Event wird 14 Tage in KV gemerkt (`rb:event:<token>`), damit der Cron es ohne geöffnete Seite weiterpflegen kann. Geprüft werden maximal 6 Events pro Lauf; 2 Tage nach Eventstart wird nicht mehr nachgezogen.
+- **Vorschlag blockiert:** `POST /comp` wird abgelehnt (Antwort `skipped:"final_active"`), solange eine finale Zuweisung aktiv ist. Die Änderungen landen trotzdem im Änderungs-Spiegel (`/changes`, dort als `aktualisiert` bzw. `Sperre` sichtbar). Wird die Zuweisung auf AlbionZvZ geleert, fällt der Merker (`rb:final:…`) weg und der Vorschlag darf wieder.
+- **Neue Route** `GET /final?key=…[&event=<64-hex>][&force=1]` für einen sofortigen Abgleich; `/health` zeigt jetzt `events` und `finals` (Titel, Anzahl gesetzter Slots, Nachrichten-ID).
+- **Nachricht:** Kopf `**THE-FALLEN · <Titel>**`, darunter `**Final aus AlbionZvZ** · Stand … · N angemeldet · M gesetzt`; Party 1 + 2 nebeneinander, ab Party 3 eigene Blöcke, `Offen` als Rollen-Zählung, `Bank` mit den Angemeldeten ohne Slot. Text wird bei 1950 Zeichen gekürzt.
+- **Kein Edit-Spam:** Geändert wird nur, wenn sich der Fingerabdruck aus Slots, Waffen und Anmeldungen ändert. Der Zeitstempel bleibt dabei auf dem Zeitpunkt der letzten echten Änderung stehen.
+- Getestet: `node --check` (ESM), Fixture-Test der Nachricht (Party 1–3, 0 gesetzt → `null`, 60 Spieler → 1.190 Zeichen), Integrationstest mit gemocktem Discord/KV (`final_active` blockt ohne Discord-Aufruf, erster `/comp` postet, zweiter editiert, `/health` und Cron laufen).
+
 ### 2026-11-16 – Comp-Nachricht zeigt jetzt die komplette Comp
 
 - **Alle Slots** von Party 1 und Party 2 werden gelistet – belegt oder leer. Der Filter `inQuota` gilt nur noch für die Zuweisung, nicht mehr für die Nachricht.

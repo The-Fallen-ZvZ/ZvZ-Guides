@@ -10,7 +10,7 @@ Stand: 13.11.2026 · **in `Anwendung/index.html` eingebaut** · Worker-Erweiteru
 | Gilde-Tab `#admin-guild` | eingebaut: alle Mitglieder, Klick zeigt die letzten Tode |
 | AlbionZvZ | **bleibt verbindlich** – das Brain liefert nur den Vorschlag und eine Kopiervorlage |
 | Worker-Route `/roster` | Code fertig (`Worker/roster.js`), muss noch deployt werden |
-| Discord | eine Comp-Nachricht (Party 1 + 2), die bei jeder Änderung aktualisiert wird, Todes-Erinnerung per Cron, optional angepinnter Roster-Link |
+| Discord | eine Comp-Nachricht (Party 1 + 2), die bei jeder Änderung aktualisiert wird; die **finale AlbionZvZ-Zuweisung überschreibt den Vorschlag** (stündlich + beim Abgleich), Todes-Erinnerung per Cron, optional angepinnter Roster-Link |
 | Historie | lokal im Browser (später optional KV) |
 | Live-Aktualisierung | Polling jede Stunde (24/Tag), startet beim Öffnen automatisch; Knopf **Aktualisieren** jederzeit |
 | Auto-Zuweisung | standardmäßig an: bei Änderungen sofort, sonst höchstens einmal pro Stunde |
@@ -26,6 +26,8 @@ Stand: 13.11.2026 · **in `Anwendung/index.html` eingebaut** · Worker-Erweiteru
 6. **Kopieren** und das Ergebnis in AlbionZvZ übertragen – dort bleibt die verbindliche Zuweisung.
 7. **Historie +1** zählt die aktuelle Zuweisung als einen gespielten Einsatz; die Zahlen wachsen damit.
 
+Sobald in AlbionZvZ Spieler auf Slots stehen, übernimmt der Worker diese finale Zuweisung in die Discord-Nachricht (siehe unten „Finale Zuweisung von AlbionZvZ").
+
 ## Auto-Modus
 
 Der Schalter **Auto** sitzt neben „Build the Group" und merkt sich seinen Zustand.
@@ -36,7 +38,7 @@ Der Schalter **Auto** sitzt neben „Build the Group" und merkt sich seinen Zust
 | **Auto: aus** | Nichts wird automatisch verändert. „Build the Group" bleibt als einmaliger Vorschlag verfügbar. |
 | **Manueller Eingriff** | Ziehen, × oder Picker setzt Auto automatisch auf aus und meldet „Auto aus – manuelle Zuweisung". So wird eine korrigierte Gruppe nicht beim nächsten Poll überschrieben. |
 
-Damit ist der Ablauf: Moderatoren-Login → Seite öffnen (Live + Auto laufen) → Ergebnis in AlbionZvZ übertragen. Ohne offene Seite wird nichts zugewiesen – es gibt keinen Server-Job, der im Hintergrund arbeitet.
+Damit ist der Ablauf: Moderatoren-Login → Seite öffnen (Live + Auto laufen) → Ergebnis in AlbionZvZ übertragen. Die dortige **finale** Zuweisung holt der Worker im Hintergrund ab (stündlicher Cron) und schreibt sie in die Discord-Nachricht – auch wenn danach niemand die Seite offen hat.
 
 ## Rollen-Ziele (Party-Aufbau)
 
@@ -106,6 +108,48 @@ Neu: **Boerse**
 - **Entfernt am 2026-11-16:** `type:"flush"`, `type:"reset"`, `?demo=1` bei `/alerts`, `?send=1` bei `/health`, der Discord-Test-Knopf, der Knopf „Wartende senden" und die separate „Neue Anmeldung"-Nachricht.
 
 **Link anpinnen:** Der Button „Link anpinnen" postet den Roster-Link in `DISCORD_CHANNEL_ID` und pinnt die Nachricht. Dafür braucht der Bot `MANAGE_MESSAGES` im Kanal. Ohne die Variable meldet die Seite „DISCORD_CHANNEL_ID fehlt".
+
+## Finale Zuweisung von AlbionZvZ (seit 2026-11-21)
+
+AlbionZvZ bleibt verbindlich – und seit dem 21.11. zieht der Worker die dortige Zuweisung selbst in den Discord. Sobald Relgok (oder ein anderer Caller) auf AlbionZvZ Spieler auf Slots setzt, ersetzt diese finale Comp den Vorschlag aus dem Roster-Brain in **derselben** Nachricht.
+
+| Punkt | Verhalten |
+| --- | --- |
+| Auslöser | `GET /roster` (beim Abgleich der Seite, sofort) **und** der stündliche Cron – der Cron auch ohne offene Seite |
+| Quelle | `assignedPlayerId` je Slot der Event-Seite `/e/<token>` |
+| Nachricht | dieselbe ID wie der Vorschlag (`rb:compmsg:<kanal>:ev-<token>`) – kein zweiter Post |
+| Überschreiben | `POST /comp` antwortet `skipped:"final_active"`; ein Vorschlag kann die finale Zuweisung nicht ersetzen |
+| Zurück zum Vorschlag | fällt weg, sobald auf AlbionZvZ **kein** Spieler mehr auf einem Slot steht |
+| Nachweis | `/health` → `finals[]` (Titel, `assigned`, Nachrichten-ID) und `events[]` (registrierte Events) |
+| Sofort-Test | `GET /final?event=<64-hex>&key=<mod-key>`, mit `&force=1` auch ohne Änderung neu schreiben |
+
+Aufbau der finalen Nachricht:
+
+````
+**THE-FALLEN · ZVZ Test Event**
+**Final aus AlbionZvZ** · 21.11., 20:00 · 18 angemeldet · 20 gesetzt
+```
+Party 1                        │ Party 2
+Call 1H Mace          DerJoker │ Tank Dreadstorm
+...
+```
+
+**Party 3**
+```
+...
+```
+
+**Offen (4):** Tank 1 · Heal 2 · DPS 1
+
+**Bank (2):** Bank1, Bank2
+````
+
+- Beim ersten Abgleich wird die vorhandene Vorschlags-Nachricht editiert; existiert keine, wird sie angelegt.
+- Ein Event wird beim ersten `/roster`- oder `/comp`-Aufruf **14 Tage** registriert (`rb:event:<token>`). Ohne diesen Aufruf kennt der Cron das Event nicht – einmal mit der Seite verbinden genügt.
+- Pro Cron-Lauf höchstens **6 Events**; **2 Tage nach Eventstart** wird nicht mehr abgeglichen (alte Events kosten keine Abfragen).
+- Geändert wird nur, wenn sich Slots, Waffen oder Anmeldungen ändern. Der `Stand` in der Nachricht bleibt deshalb auf dem Zeitpunkt der letzten echten Änderung stehen.
+- Solange die finale Zuweisung aktiv ist, sperrt der Worker Vorschläge. Die dabei erkannten An-/Abmeldungen stehen weiterhin im Panel **Änderungen** (als `Sperre`; übernommene Final-Änderungen als `aktualisiert`).
+- Der Discord-Bot braucht wie bisher `SEND_MESSAGES` und `MANAGE_MESSAGES`.
 
 ## Spieler manuell eintragen
 
@@ -273,6 +317,8 @@ Datenquelle: `/guildstats` (Players-Tabelle) und `/guildrecent` (Battle-Aggregat
    GET /guildstats?guild=<id>&window=30d&key=<mod-key>   → alle Spieler
    GET /guildrecent?guild=<id>&key=<mod-key>             → Tode der letzten 3 Tage
    GET /alerts?guild=<id>&key=<mod-key>                  → Todes-Erinnerung prüfen
+   GET /final?event=<64-hex>&key=<mod-key>               → finale AlbionZvZ-Zuweisung in Discord
+   GET /health?key=<mod-key>                             → Version, cron, events, finals
    ```
 
    Ohne `key` muss überall `401 unauthorized` kommen. `&force=1` umgeht den 12-h-Cache (Button „Daten aktualisieren" im Statistik-Tab).
@@ -299,7 +345,7 @@ export default {
 
 </details>
 
-**Bindings:** `MOD_KEY`, `DISCORD_TOKEN` und `FEEDBACK_TF` sind vorhanden. `DISCORD_CHANNEL_ID` muss auf den Zielkanal gesetzt sein (Feedback, Anmeldungen, Todes-Erinnerung und Pin). `DISCORD_USER_ID` bleibt optional als DM-Fallback. `ALERT_GUILD` ist optional. Zusätzlich im Dashboard unter **Triggers** einen Cron-Trigger `0 * * * *` anlegen (stündlich), damit die Todes-Erinnerung ohne offene Seite läuft. Der Worker selbst bremst zusätzlich auf einen Lauf pro Stunde (`CRON_MIN_GAP_MS`), ein versehentlicher 5-Minuten-Trigger ist damit unschädlich.
+**Bindings:** `MOD_KEY`, `DISCORD_TOKEN` und `FEEDBACK_TF` sind vorhanden. `DISCORD_CHANNEL_ID` muss auf den Zielkanal gesetzt sein (Feedback, Anmeldungen, Todes-Erinnerung und Pin). `DISCORD_USER_ID` bleibt optional als DM-Fallback. `ALERT_GUILD` ist optional. Zusätzlich im Dashboard unter **Triggers** einen Cron-Trigger `0 * * * *` anlegen (stündlich), damit Todes-Erinnerung **und** finale AlbionZvZ-Zuweisung ohne offene Seite laufen. Der Worker selbst bremst zusätzlich auf einen Lauf pro Stunde (`CRON_MIN_GAP_MS`), ein versehentlicher 5-Minuten-Trigger ist damit unschädlich.
 
 **CORS:** Der Worker antwortet mit `Access-Control-Allow-Origin: *` wie der bisherige Code; der Mod-Key bleibt der Riegel. Dadurch funktioniert die Seite auch von `file://` und localhost.
 
@@ -373,8 +419,8 @@ Die Engine arbeitet zweistufig (erst Party 1 + 2, dann Reserve), setzt den Calle
 ## Grenzen / offen
 
 1. **Historie liegt im Browser** (`localStorage`). Zwei Moderatoren haben getrennte Zahlen; für gemeinsame Historie später ein KV-Binding.
-2. **Kein Multi-Moderator-Sync** – die Live-Abfrage liest AlbionZvZ, nicht die Änderungen eines zweiten Callers.
-3. **Kein Zurückschreiben** nach AlbionZvZ: Das ginge nur mit deiner Login-Session und ist bewusst nicht eingebaut. Übertragung per Kopiervorlage.
+2. **Kein Multi-Moderator-Sync:** Die Seite zeigt nach wie vor ihren lokalen Vorschlag; die **finale** Zuweisung von AlbionZvZ wird aber serverseitig gelesen und in Discord übertragen (seit 2026-11-21).
+3. **Kein Zurückschreiben** nach AlbionZvZ: Das ginge nur mit deiner Login-Session und ist bewusst nicht eingebaut. Übertragung per Kopiervorlage – die Rückrichtung (AlbionZvZ → Discord) läuft automatisch.
 4. **Token manuell** – kein Event-Picker; der Link wird eingefügt.
 5. **Polling-Intervall 1 Stunde** (`LIVE_MS` im Modul) – Auto-Build höchstens 1x pro Stunde. Ein Verlassen **und** Wiederkommen innerhalb eines Intervalls ist nicht erkennbar; der Tab-Wechsel fragt erst nach 10 Minuten neu ab.
 

@@ -4,9 +4,19 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 
 > Nach größeren Änderungen verschieben sich die Zeilen. Die Karte wird dann neu erzeugt.
 
-## Roster-Brain (neu, 13.11.2026)
+## Regear-Lager (neu, 01.12.2026)
 
-Die Datei ist dadurch auf **2.205 Zeilen** gewachsen. Die Zeilenangaben in den Tabellen unten stammen aus v1.71.02 und verschieben sich entsprechend.
+| Bereich | Ort |
+| --- | --- |
+| CSS `.rl-*` | `<style>`-Block, direkt nach den `.rg-*`-Regeln |
+| Modul `RL` | vor `P['admin-stats']`, am Ende des Hauptskripts |
+| Seite | `#admin-regear`; `P`/`I` direkt nach `admin-stats` registriert |
+| Katalog | `Anwendung/regear-catalog.json` (4.992 Items, EN/DE) |
+| Worker | `/regear`, `/regear/auth`; Zustand `regear:state:v1` in `FEEDBACK_TF` |
+
+Die Datei ist durch Roster-Brain, Gilde, Statistik und Regear deutlich gewachsen. Die Zeilenangaben unten stammen aus v1.71.02 und verschieben sich entsprechend.
+
+## Roster-Brain (neu, 13.11.2026)
 
 | Zeile     | Element                                             |
 | --------- | --------------------------------------------------- |

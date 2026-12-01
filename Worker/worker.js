@@ -10,13 +10,21 @@
          POST /comp     { key, eventKey, content, changes } -> Comp-Nachricht anlegen/aktualisieren
          POST /notify   { key, type:'pin', link }
          GET  /changes?event=<64-hex>&limit=40&key=<mod-key>   (Spiegel der Discord-Meldungen)
+         GET  /final?event=<64-hex>&force=1&key=<mod-key>      (finale AlbionZvZ-Zuweisung jetzt uebertragen)
          GET  /deaths?guild=<id>&names=A,B,C&days=30&key=<mod-key>
          GET  /guild?guild=<id>&key=<mod-key>
          GET  /guildstats?guild=<id>&window=7d|30d|90d|all&force=1&key=<mod-key>
          GET  /guildrecent?guild=<id>&force=1&key=<mod-key>
          GET  /alerts?guild=<id>&notify=0|1&force=1&key=<mod-key>
          GET  /deaths/detail?guild=<id>&name=<name>&key=<mod-key>
-       - Cron (scheduled): prüft die letzten 3 Battles auf Mehrfach-Tode, höchstens 1x pro Stunde
+        - Regear-Lager:
+             GET  /regear?key=<mod-key>
+             POST /regear?key=<mod-key>   (X-Lead-Name, X-Lead-Code)
+             POST /regear/auth?key=<mod-key>  { name, code }
+       - Cron (scheduled), hoechstens 1x pro Stunde:
+           1. letzte 3 Battles auf Mehrfach-Tode pruefen
+           2. finale Zuweisung von AlbionZvZ in die Comp-Nachricht uebernehmen
+              (ueberschreibt dabei den Vorschlag der Seite)
 
    Bindings:
      MOD_KEY            (Pflicht, Moderatoren-Key)
@@ -25,6 +33,11 @@
      DISCORD_USER_ID    (optional, nur Fallback-DM wenn keine Kanal-ID gesetzt ist)
      ALERT_GUILD        (optional, Gilden-ID für den Cron; Standard ist The-Fallen)
      FEEDBACK_TF        (Pflicht, KV; dient auch als Cache für Tode)
+     LEAD_RELGOK        (optional, SHA-256-Hex des Leitungscodes)
+     LEAD_AMAYANA       (optional, SHA-256-Hex des Leitungscodes)
+     LEAD_TAKUMOTO      (optional, SHA-256-Hex des Leitungscodes)
+     Hinweis: Sind keine LEAD_*-Secrets gesetzt, darf der Mod-Key schreiben.
+              Sobald mindestens eines gesetzt ist, gilt nur noch der Leitungs-Code.
    ========================================================================== */
 
 /* ============================================================
@@ -365,6 +378,10 @@ async function handleRoster(request, env, url) {
   try { roster = await loadEventRoster(token); }
   catch (e) { return rosterJson({ error: 'roster_unreachable', detail: String(e && e.message || e) }, 502); }
 
+  /* Fuer den Cron merken – so laeuft die finale Uebernahme auch, wenn
+     niemand die Seite offen hat (14 Tage, pro Event). */
+  await rememberEvent(env, token, (meta.event || {}).title, (meta.event || {}).status);
+
   const players = (roster.players || [])
     .filter(p => p && p.signedUp)
     .map(p => ({
@@ -374,11 +391,24 @@ async function handleRoster(request, env, url) {
       note: p.comment || ''
     }));
 
+  /* Finale Zuweisung von AlbionZvZ sofort in Discord nachziehen – der Cron
+     macht dasselbe zusaetzlich jede Stunde, auch ohne offene Seite. */
+  let final = null;
+  try { final = await syncOneFinal(env, token, false, { meta, roster }); }
+  catch (e) { final = null; }
+
   return rosterJson({
     event: meta.event,
     parties: meta.parties,
     playstyles: meta.playstyles,
     players,
+    final: final ? {
+      assigned: final.assigned || 0,
+      updated: !!final.updated,
+      created: !!final.created,
+      skipped: final.skipped || null,
+      message: final.message || null
+    } : null,
     fetchedAt: new Date().toISOString()
   });
 }
@@ -387,7 +417,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-11-16-2';       // erscheint in /health – zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-11-21-1';       // erscheint in /health – zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -637,6 +667,35 @@ async function handleComp(request, env){
   if (!content) return rosterJson({ error: 'no_content' }, 400);
 
   const scope = eventScope(body);
+
+  /* Event registrieren, damit der Cron die finale Zuweisung auch ohne
+     geoeffnete Seite weiterpflegen kann. */
+  const eventToken = String(body.eventKey || '').trim().toLowerCase();
+  if (isEventToken(eventToken)) await rememberEvent(env, eventToken, body.event, '');
+
+  const changes = Array.isArray(body.changes)
+    ? body.changes.slice(0, 25).map(c => ({
+        name: String(c.name || '').slice(0, 40),
+        role: String(c.role || '').slice(0, 60)
+      }))
+    : [];
+
+  /* Finale Zuweisung von AlbionZvZ gewinnt: ein Vorschlag ueberschreibt sie nicht. */
+  const finalState = await kvGet(env, finalKey(env, scope));
+  if (finalState && finalState.sig && body.final !== true) {
+    if (changes.length) {
+      await logNotify(env, scope, {
+        event: String(body.event || '').slice(0, 80),
+        changes, count: changes.length,
+        result: 'cooldown'          /* im Spiegel als "Sperre" sichtbar */
+      });
+    }
+    return rosterJson({
+      ok: true, updated: false, created: false,
+      id: finalState.id || null, final: true, skipped: 'final_active'
+    });
+  }
+
   const out = await upsertCompMessage(env, scope, content);
   if (out.error === 'no_channel') {
     return rosterJson({ error: 'no_channel', hint: 'DISCORD_CHANNEL_ID fehlt (Variable im Worker anlegen)' }, 400);
@@ -645,12 +704,6 @@ async function handleComp(request, env){
     return rosterJson({ error: out.error, detail: out.detail || null, hint: 'Bot braucht SEND_MESSAGES und MANAGE_MESSAGES (fuer Edits)' }, 502);
   }
 
-  const changes = Array.isArray(body.changes)
-    ? body.changes.slice(0, 25).map(c => ({
-        name: String(c.name || '').slice(0, 40),
-        role: String(c.role || '').slice(0, 60)
-      }))
-    : [];
   if (changes.length) {
     await logNotify(env, scope, {
       event: String(body.event || '').slice(0, 80),
@@ -692,6 +745,344 @@ async function handleChanges(request, env, url) {
 
   entries.sort((a, b) => b.at - a.at);
   return rosterJson({ entries: entries.slice(0, limit), version: WORKER_VERSION, now: new Date().toISOString() });
+}
+
+/* ---------- Event-Register (damit der Cron ohne offene Seite arbeitet) ----- */
+
+const EVENT_TTL = 14 * 86400;               // so lange bleibt ein verbundenes Event bekannt
+const FINAL_MAX_EVENTS = 6;                 // pro Cron-Lauf hoechstens so viele Events pruefen
+const FINAL_END_GRACE_MS = 2 * 86400000;    // 2 Tage nach Eventstart nicht mehr pruefen
+
+function isEventToken(s) {
+  return /^[0-9a-f]{64}$/.test(String(s || '').trim().toLowerCase());
+}
+
+/** Event merken, damit der Cron es auch ohne geoeffnete Seite weiterpflegt. */
+async function rememberEvent(env, token, title, status) {
+  const tok = String(token || '').trim().toLowerCase();
+  if (!isEventToken(tok)) return;
+  await kvPut(env, 'rb:event:' + tok, {
+    token: tok,
+    title: String(title || '').slice(0, 120),
+    status: status ? String(status).slice(0, 24) : null,
+    at: Date.now()
+  }, EVENT_TTL);
+}
+
+/** Zuletzt verbundene Events, neueste zuerst. */
+async function knownEvents(env) {
+  const out = [];
+  try {
+    const list = await env.FEEDBACK_TF.list({ prefix: 'rb:event:' });
+    for (const k of list.keys) {
+      const v = await kvGet(env, k.name);
+      if (v && isEventToken(v.token)) out.push(v);
+    }
+  } catch (e) { /* KV nicht verfuegbar */ }
+  out.sort((a, b) => (b.at || 0) - (a.at || 0));
+  return out.slice(0, FINAL_MAX_EVENTS);
+}
+
+/* ---------- Finale Zuweisung von AlbionZvZ -------------------------------- */
+
+const PLAYSTYLE_SHORT = {
+  caller:'Call', offtank:'Tank', dtank:'Tank', tank:'Tank',
+  support:'Supp', dps:'DPS', healer:'Heal', battlemount:'BM'
+};
+
+function padCell(s, n) {
+  const t = String(s == null ? '' : s);
+  return t.length > n ? t.slice(0, Math.max(0, n - 1)) + '…' : t + ' '.repeat(n - t.length);
+}
+
+/** Wie in der Seite: Klammerzusatz weg, lange Namen kuerzen. */
+function shortWeaponName(w) {
+  const s = String(w || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  if (s.length <= 18) return s;
+  const first = s.split(' ')[0];
+  return first.length >= 5 ? first : s.slice(0, 17) + '…';
+}
+
+/** Kurzrolle eines Slots aus dem Playstyle der AlbionZvZ-Rolle. */
+function slotRoleShort(meta, slot) {
+  const w = ((slot && slot.weapons) || [])[0] || '';
+  if (!w) return '';
+  const ps = (meta.playstyles || {})[w];
+  return PLAYSTYLE_SHORT[ps] || 'DPS';
+}
+
+/** Name -> "Rolle Waffe" aus der finalen Zuweisung (Relgok auf AlbionZvZ). */
+function finalRoleMap(meta) {
+  const map = {};
+  (meta.parties || []).forEach(pt => (pt.slots || []).forEach(sl => {
+    if (!sl.player) return;
+    const w = (sl.weapons || [])[0] || '';
+    map[sl.player] = (slotRoleShort(meta, sl) + ' ' + shortWeaponName(w)).trim();
+  }));
+  return map;
+}
+
+/** Fingerabdruck der finalen Zuweisung + Anmeldungen ("nichts geaendert"). */
+function finalSignature(meta, roster) {
+  const slots = [];
+  (meta.parties || []).forEach((pt, pi) => (pt.slots || []).forEach((sl, si) => {
+    if (!sl.player) return;
+    slots.push(pi + ':' + si + '=' + (sl.weapons || []).join('/') + ':' + String(sl.player).toLowerCase());
+  }));
+  const names = (roster.players || []).filter(p => p && p.signedUp)
+    .map(p => String(p.displayName || '').toLowerCase()).filter(Boolean).sort();
+  return hashText(slots.join('|') + '#' + names.join(','));
+}
+
+function finalStamp(ms) {
+  const d = new Date(ms);
+  try {
+    return d.toLocaleString('de-DE', {
+      timeZone: 'Europe/Berlin',
+      day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+  } catch (e) {
+    return d.toISOString().slice(5, 16).replace('T', ' ');
+  }
+}
+
+/**
+ * Text der finalen Comp-Nachricht direkt aus AlbionZvZ.
+ * null = noch nichts zugewiesen (dann bleibt der Vorschlag stehen).
+ */
+function finalCompText(meta, roster, stamp) {
+  const parties = (meta.parties || []).map((pt, pi) => ({
+    name: pt.title || ('Party ' + (pi + 1)),
+    rows: (pt.slots || []).map(sl => {
+      const weapons = sl.weapons || [];
+      if (!weapons.length) return null;
+      return {
+        role: slotRoleShort(meta, sl),
+        weapon: shortWeaponName(weapons[0]),
+        name: sl.player || ''
+      };
+    }).filter(Boolean)
+  })).filter(pt => pt.rows.length);
+  if (!parties.length) return null;
+
+  const signed = (roster.players || []).filter(p => p && p.signedUp);
+  const placed = new Set();
+  parties.forEach(pt => pt.rows.forEach(r => { if (r.name) placed.add(r.name); }));
+
+  const assigned = parties.reduce((n, pt) => n + pt.rows.filter(r => r.name).length, 0);
+  if (!assigned) return null;
+
+  const title = (meta.event && meta.event.title) || 'ZvZ-Event';
+  const out = [
+    '**THE-FALLEN · ' + title + '**',
+    '**Final aus AlbionZvZ** · ' + stamp + ' · ' + signed.length + ' angemeldet · ' + assigned + ' gesetzt'
+  ];
+
+  const p1 = parties[0], p2 = parties[1] || null;
+  const wRole1 = Math.max(4, ...p1.rows.map(r => r.role.length));
+  const wWeap1 = Math.max(6, ...p1.rows.map(r => r.weapon.length));
+  const wRole2 = p2 ? Math.max(4, ...p2.rows.map(r => r.role.length)) : 4;
+  const wWeap2 = p2 ? Math.max(6, ...p2.rows.map(r => r.weapon.length)) : 6;
+  const nameLens = [];
+  parties.forEach(pt => pt.rows.forEach(r => nameLens.push(r.name.length)));
+  const wName = Math.min(14, Math.max(8, ...nameLens));
+  const sep = ' │ ';
+  const width1 = wRole1 + wWeap1 + wName + 2;
+
+  const cell1 = r => padCell(r.role, wRole1) + ' ' + padCell(r.weapon, wWeap1) + ' ' + padCell(r.name, wName);
+  const cell2 = r => padCell(r.role, wRole2) + ' ' + padCell(r.weapon, wWeap2) + ' ' + r.name;
+  const blank = ' '.repeat(width1);
+
+  /* Party 1 und Party 2 nebeneinander (Code-Block = feste Spalten) */
+  out.push('```');
+  out.push(padCell(p1.name, width1) + sep + (p2 ? p2.name : ''));
+  const lines = Math.max(p1.rows.length, p2 ? p2.rows.length : 0);
+  for (let i = 0; i < lines; i++) {
+    const a = p1.rows[i] ? cell1(p1.rows[i]) : blank;
+    const b = p2 && p2.rows[i] ? cell2(p2.rows[i]) : '';
+    out.push((b ? a + sep + b : a).replace(/[ ]+$/, ''));
+  }
+  out.push('```');
+
+  /* Weitere Parties (ab Party 3) darunter */
+  parties.slice(2).forEach(pt => {
+    out.push('');
+    out.push('**' + pt.name + '**');
+    out.push('```');
+    pt.rows.forEach(r => out.push(padCell(r.role, wRole1) + ' ' + padCell(r.weapon, wWeap1) + ' ' + r.name));
+    out.push('```');
+  });
+
+  /* Noch nicht besetzte Slots und angemeldete Spieler ohne Slot */
+  const openBy = {};
+  let openCount = 0;
+  parties.forEach(pt => pt.rows.forEach(r => {
+    if (r.name) return;
+    openCount++;
+    openBy[r.role] = (openBy[r.role] || 0) + 1;
+  }));
+  if (openCount) {
+    out.push('');
+    out.push('**Offen (' + openCount + '):** '
+      + Object.entries(openBy).map(([r, n]) => r + ' ' + n).join(' · '));
+  }
+
+  const bank = signed.map(p => p.displayName).filter(n => n && !placed.has(n));
+  if (bank.length) {
+    out.push('');
+    out.push('**Bank (' + bank.length + '):** '
+      + bank.slice(0, 20).join(', ')
+      + (bank.length > 20 ? ' … und ' + (bank.length - 20) + ' weitere' : ''));
+  }
+
+  let text = out.join('\n');
+  if (text.length > 1950) text = text.slice(0, 1900) + '\n… (gekuerzt)';
+  return text;
+}
+
+function finalKey(env, scope) {
+  return 'rb:final:' + (env.DISCORD_CHANNEL_ID || 'dm') + ':' + scope;
+}
+
+/** Ein Event pruefen: steht dort eine finale Zuweisung, geht sie in die Comp-Nachricht. */
+async function syncOneFinal(env, token, force, pre) {
+  const scope = 'ev-' + token.slice(0, 24);
+  const stateKey = finalKey(env, scope);
+  const label = token.slice(0, 8);
+
+  let meta = (pre && pre.meta) || null;
+  let roster = (pre && pre.roster) || null;
+
+  if (!meta) {
+    try { meta = await loadEventMeta(token); }
+    catch (e) { return { event: label, ok: false, error: 'event_unreachable', detail: String(e && e.message || e) }; }
+  }
+
+  const title = String((meta.event && meta.event.title) || '').slice(0, 80);
+  const startsAt = meta.event && meta.event.startsAt ? new Date(meta.event.startsAt).getTime() : 0;
+  if (startsAt && Date.now() - startsAt > FINAL_END_GRACE_MS) {
+    return { event: label, title, ok: true, final: null, skipped: 'ended' };
+  }
+
+  if (!roster) {
+    try { roster = await loadEventRoster(token); }
+    catch (e) { return { event: label, title, ok: false, error: 'roster_unreachable', detail: String(e && e.message || e) }; }
+  }
+
+  const roleMap = finalRoleMap(meta);
+  const assigned = Object.keys(roleMap).length;
+  const prev = await kvGet(env, stateKey);
+
+  /* (Noch) nichts zugewiesen bzw. alles geleert -> Vorschlag darf wieder ran */
+  if (!assigned) {
+    if (prev) {
+      await kvDelete(env, stateKey);
+      return { event: label, title, ok: true, final: false, cleared: true };
+    }
+    return { event: label, title, ok: true, final: false, skipped: 'no_assignment' };
+  }
+
+  const sig = finalSignature(meta, roster);
+  const same = !!(prev && prev.sig === sig);
+  /* Unveraendert: nur einmal pro Tag wirklich nachfassen, damit eine im
+     Discord geloeschte Nachricht spaetestens dann neu angelegt wird. */
+  const VERIFY_MS = 24 * 60 * 60 * 1000;
+  if (same && !force && prev.verifiedAt && Date.now() - prev.verifiedAt < VERIFY_MS) {
+    return { event: label, title, ok: true, final: true, skipped: 'unchanged', assigned, message: prev.id || null };
+  }
+
+  const at = same && prev && prev.at ? prev.at : Date.now();
+  const text = finalCompText(meta, roster, finalStamp(at));
+  if (!text) return { event: label, title, ok: true, final: false, skipped: 'no_content' };
+
+  const out = await upsertCompMessage(env, scope, text);
+  if (out.error) {
+    return { event: label, title, ok: false, error: out.error, detail: out.detail || null, assigned };
+  }
+
+  const changes = [];
+  if (prev && prev.map) {
+    Object.entries(roleMap).forEach(([name, role]) => {
+      if (prev.map[name] !== role) changes.push({ name, role });
+    });
+    Object.keys(prev.map).forEach(name => {
+      if (!(name in roleMap)) changes.push({ name, role: '—' });
+    });
+  }
+
+  await kvPut(env, stateKey, {
+    sig, at, id: out.id || (prev && prev.id) || null,
+    title, assigned, map: roleMap, scope, verifiedAt: Date.now()
+  }, 30 * 86400);
+
+  if (changes.length) {
+    await logNotify(env, scope, {
+      event: title,
+      changes: changes.slice(0, 25),
+      count: changes.length,
+      result: 'updated'
+    });
+  }
+
+  return {
+    event: label, title, ok: true, final: true,
+    updated: !!out.updated, created: !!out.created,
+    assigned, changes: changes.length, message: out.id || null
+  };
+}
+
+/** Alle bekannten Events pruefen (Cron). */
+async function syncFinalAssignments(env) {
+  const events = await knownEvents(env);
+  const results = [];
+  for (const ev of events) {
+    try { results.push(await syncOneFinal(env, ev.token, false)); }
+    catch (e) { results.push({ event: String(ev.token || '').slice(0, 8), ok: false, error: String(e && e.message || e) }); }
+  }
+  return results;
+}
+
+/**
+ * GET /final?key=…[&event=<64-hex>][&force=1]
+ * Uebertraegt die finale AlbionZvZ-Zuweisung sofort in die Comp-Nachricht.
+ * Ohne event werden alle zuletzt verbundenen Events geprueft.
+ */
+async function handleFinal(request, env, url) {
+  if (request.method !== 'GET') return rosterJson({ error: 'method_not_allowed' }, 405);
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
+    return rosterJson({ error: 'unauthorized' }, 401);
+  }
+
+  const raw = (url.searchParams.get('event') || '').trim().toLowerCase();
+  if (raw && !isEventToken(raw)) {
+    return rosterJson({ error: 'bad_event', hint: 'Token = die 64 Zeichen aus /e/...' }, 400);
+  }
+  const force = url.searchParams.get('force') === '1';
+
+  let events;
+  try {
+    if (raw) {
+      const one = await syncOneFinal(env, raw, force);
+      events = [one];
+      if (one.title) await rememberEvent(env, raw, one.title, '');
+    } else {
+      events = await syncFinalAssignments(env);
+    }
+  } catch (e) {
+    return rosterJson({ error: 'final_failed', detail: String(e && e.message || e) }, 502);
+  }
+
+  return rosterJson({
+    ok: true,
+    events,
+    known: (await knownEvents(env)).map(e => ({
+      token: String(e.token || '').slice(0, 8) + '…',
+      title: e.title || null,
+      at: e.at ? new Date(e.at).toISOString() : null
+    })),
+    checkedAt: new Date().toISOString(),
+    version: WORKER_VERSION
+  });
 }
 
 /* ---------- Tode / Aktivität (offizielle Albion-API) ---------------------- */
@@ -1016,6 +1407,32 @@ async function handleHealth(request, env, url) {
   }
 
   out.lastDiscord = LAST_DISCORD;
+
+  try {
+    const fList = await env.FEEDBACK_TF.list({ prefix: 'rb:final:' });
+    out.finals = [];
+    for (const k of fList.keys) {
+      const v = await kvGet(env, k.name);
+      if (!v) continue;
+      out.finals.push({
+        key: k.name,
+        title: v.title || null,
+        assigned: v.assigned || 0,
+        message: v.id || null,
+        at: v.at ? new Date(v.at).toISOString() : null
+      });
+    }
+  } catch (e) { out.finalsError = String(e && e.message || e); }
+
+  try {
+    const evList = await env.FEEDBACK_TF.list({ prefix: 'rb:event:' });
+    out.events = [];
+    for (const k of evList.keys) {
+      const v = await kvGet(env, k.name);
+      if (!v || !v.token) continue;
+      out.events.push({ token: String(v.token).slice(0, 8) + '…', title: v.title || null, at: v.at ? new Date(v.at).toISOString() : null });
+    }
+  } catch (e) { out.eventsError = String(e && e.message || e); }
 
   try {
     const raw = await env.FEEDBACK_TF.get('rb:cron');
@@ -1346,6 +1763,395 @@ async function handleDeathDetail(request, env, url) {
 
 
 /* ============================================================
+   REGEAR-LAGER
+   ============================================================ */
+const RG_TABS = ['rekruten', 'abgabe'];
+const RG_MAX_ITEMS = 500;
+const RG_MAX_ROWS = 2000;
+const RG_MAX_LOG = 200;
+const RG_MAX_SEEN = 5000;
+const RG_LEAD_NAMES = ['Relgok', 'Amayana', 'Takumoto'];
+
+const RG_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Lead-Name, X-Lead-Code',
+  'Cache-Control': 'no-store',
+  'Content-Type': 'application/json'
+};
+
+function rgJson(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: RG_HEADERS });
+}
+
+function rgInt(v, min, max, def) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return def;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+function rgStr(v, max) {
+  return String(v == null ? '' : v).slice(0, max);
+}
+function rgTab(v) {
+  return RG_TABS.includes(v) ? v : null;
+}
+function rgItem(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const key = rgStr(raw.key, 160).trim();
+  if (!key) return null;
+  const groups = Array.isArray(raw.groups)
+    ? raw.groups.map(g => rgStr(g, 30).trim()).filter(Boolean).slice(0, 6)
+    : [];
+  return {
+    key,
+    name: rgStr(raw.name, 120) || key,
+    tier: rgInt(raw.tier, 0, 8, 0),
+    ench: rgInt(raw.ench, 0, 4, 0),
+    target: raw.target == null || raw.target === '' ? null : rgInt(raw.target, 0, 100000, 0),
+    groups
+  };
+}
+
+async function rgSha256(value) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(value)));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function rgEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+function rgLeadSecret(env, name) {
+  const n = String(name || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return n ? (env['LEAD_' + n] || null) : null;
+}
+function rgLeadConfigured(env) {
+  return RG_LEAD_NAMES.some(n => !!rgLeadSecret(env, n));
+}
+async function rgLeadFrom(request, env) {
+  const name = request.headers.get('X-Lead-Name') || '';
+  const code = request.headers.get('X-Lead-Code') || '';
+  const secret = rgLeadSecret(env, name);
+  if (!secret || !code) return null;
+  const hash = await rgSha256(code);
+  return rgEqual(hash.toLowerCase(), String(secret).toLowerCase()) ? name : null;
+}
+
+function rgDefaultState() {
+  return {
+    version: 0,
+    tabs: {
+      rekruten: { label: 'ZvZ Rekruten', items: [] },
+      abgabe: { label: 'ZvZ Abgabe (Mitglieder)', items: [] }
+    },
+    stock: { rekruten: {}, abgabe: {} },
+    baseline: { rekruten: null, abgabe: null },
+    filters: [],
+    log: [],
+    seen: []
+  };
+}
+
+async function rgLoad(env) {
+  const raw = await env.FEEDBACK_TF.get('regear:state:v1');
+  let st = null;
+  try { st = raw ? JSON.parse(raw) : null; } catch (e) { st = null; }
+  const d = rgDefaultState();
+  if (!st || typeof st !== 'object') st = d;
+
+  st.version = Number(st.version) || 0;
+  st.tabs = st.tabs && typeof st.tabs === 'object' ? st.tabs : d.tabs;
+  RG_TABS.forEach(t => {
+    if (!st.tabs[t] || typeof st.tabs[t] !== 'object') st.tabs[t] = d.tabs[t];
+    if (!Array.isArray(st.tabs[t].items)) st.tabs[t].items = [];
+    if (!st.stock) st.stock = {};
+    if (!st.stock[t] || typeof st.stock[t] !== 'object') st.stock[t] = {};
+  });
+  st.baseline = st.baseline && typeof st.baseline === 'object' ? st.baseline : d.baseline;
+  st.filters = Array.isArray(st.filters) ? st.filters : [];
+  st.log = Array.isArray(st.log) ? st.log : [];
+  st.seen = Array.isArray(st.seen) ? st.seen : [];
+  return st;
+}
+
+async function rgSave(env, st) {
+  st.version = (Number(st.version) || 0) + 1;
+  if (st.log.length > RG_MAX_LOG) st.log = st.log.slice(-RG_MAX_LOG);
+  if (st.seen.length > RG_MAX_SEEN) st.seen = st.seen.slice(-RG_MAX_SEEN);
+  await env.FEEDBACK_TF.put('regear:state:v1', JSON.stringify(st));
+  return st;
+}
+
+function rgPublicState(st) {
+  const copy = Object.assign({}, st);
+  delete copy.seen;
+  copy.log = (st.log || []).map(e => {
+    const x = Object.assign({}, e);
+    delete x.hashes;
+    return x;
+  });
+  return copy;
+}
+
+function rgPushLog(st, entry) {
+  const e = Object.assign({
+    id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+    ts: new Date().toISOString()
+  }, entry);
+  st.log.push(e);
+  return e;
+}
+
+function rgHash(value) {
+  let h = 0x811c9dc5;
+  const s = String(value);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function rgApplyDelta(st, tab, key, delta) {
+  const old = Number(st.stock[tab][key]) || 0;
+  let next = old + delta;
+  let short = false;
+  if (next < 0) { next = 0; short = true; }
+  st.stock[tab][key] = next;
+  return { old, new: next, short };
+}
+
+function rgApplySetup(st, body, by) {
+  const tab = rgTab(body.tab);
+  if (!tab) throw new Error('Unbekannter Tab.');
+  if (!Array.isArray(body.items)) throw new Error('items fehlt.');
+  const items = [];
+  const seen = new Set();
+  body.items.slice(0, RG_MAX_ITEMS).forEach(raw => {
+    const it = rgItem(raw);
+    if (!it || seen.has(it.key)) return;
+    seen.add(it.key);
+    items.push(it);
+  });
+  st.tabs[tab].items = items;
+  items.forEach(i => { if (st.stock[tab][i.key] == null) st.stock[tab][i.key] = 0; });
+  const keep = new Set(items.map(i => i.key));
+  Object.keys(st.stock[tab] || {}).forEach(k => { if (!keep.has(k)) delete st.stock[tab][k]; });
+  rgPushLog(st, { tab, type: 'setup', by, count: items.length });
+  return { count: items.length };
+}
+
+function rgApplyBaseline(st, body, by) {
+  const tab = rgTab(body.tab);
+  if (!tab) throw new Error('Unbekannter Tab.');
+  const counts = body.counts && typeof body.counts === 'object' ? body.counts : {};
+  const clean = {};
+  st.tabs[tab].items.forEach(it => {
+    clean[it.key] = rgInt(counts[it.key], 0, 1000000, 0);
+  });
+  st.stock[tab] = clean;
+  st.baseline[tab] = {
+    at: rgStr(body.at, 19) || new Date().toISOString().slice(0, 19),
+    by
+  };
+  rgPushLog(st, { tab, type: 'baseline', by, count: Object.keys(clean).length });
+  return { count: Object.keys(clean).length };
+}
+
+function rgApplyBook(st, body, by, direction, type) {
+  const tab = rgTab(body.tab);
+  if (!tab) throw new Error('Unbekannter Tab.');
+  const key = rgStr(body.item, 160);
+  if (!key) throw new Error('Item fehlt.');
+  if (!st.tabs[tab].items.some(i => i.key === key)) throw new Error('Item ist nicht eingerichtet.');
+  const qty = rgInt(body.qty, 1, 100000, 1);
+  const delta = direction * qty;
+  const r = rgApplyDelta(st, tab, key, delta);
+  const player = rgStr(body.player, 80);
+  const note = rgStr(body.note, 200);
+  rgPushLog(st, {
+    tab,
+    type: type || (direction < 0 ? 'out' : 'in'),
+    by, item: key, qty, player, note, short: r.short,
+    changes: [{ item: key, delta }]
+  });
+  return { old: r.old, new: r.new, short: r.short };
+}
+
+function rgApplyCount(st, body, by) {
+  const tab = rgTab(body.tab);
+  if (!tab) throw new Error('Unbekannter Tab.');
+  const key = rgStr(body.item, 160);
+  if (!key) throw new Error('Item fehlt.');
+  if (!st.tabs[tab].items.some(i => i.key === key)) throw new Error('Item ist nicht eingerichtet.');
+  const qty = rgInt(body.qty, 0, 1000000, 0);
+  const old = Number(st.stock[tab][key]) || 0;
+  st.stock[tab][key] = qty;
+  rgPushLog(st, { tab, type: 'count', by, item: key, qty, changes: [{ item: key, delta: qty - old }] });
+  return { old, new: qty };
+}
+
+function rgApplyImport(st, body, by) {
+  const tab = rgTab(body.tab);
+  if (!tab) throw new Error('Unbekannter Tab.');
+  const rows = Array.isArray(body.rows) ? body.rows.slice(0, RG_MAX_ROWS) : [];
+  const baseAt = st.baseline[tab] && st.baseline[tab].at ? String(st.baseline[tab].at).slice(0, 19) : null;
+  const meta = new Map(st.tabs[tab].items.map(i => [i.key, i]));
+
+  (Array.isArray(body.items) ? body.items : []).forEach(raw => {
+    const it = rgItem(raw);
+    if (!it || meta.has(it.key)) return;
+    if (!it.groups.length && tab === 'abgabe') it.groups = ['loot'];
+    if (st.tabs[tab].items.length < RG_MAX_ITEMS) st.tabs[tab].items.push(it);
+    meta.set(it.key, it);
+  });
+
+  const seen = new Set(st.seen);
+  const hashes = [];
+  const actors = new Set();
+  const changes = new Map();
+  let read = 0, before = 0, dup = 0, applied = 0, short = 0;
+
+  rows.forEach(raw => {
+    read++;
+    const ts = rgStr(raw.ts, 19);
+    const key = rgStr(raw.item, 160);
+    if (!ts || !key) return;
+    if (baseAt && ts <= baseAt) { before++; return; }
+    const amount = rgInt(raw.amount, -1000000, 1000000, 0);
+    if (!amount) return;
+    const player = rgStr(raw.player, 80);
+    if (player) actors.add(player);
+
+    const h = rgHash([tab, ts, rgStr(raw.player, 80), key, rgInt(raw.quality, 1, 5, 1), amount].join('|'));
+    if (seen.has(h)) { dup++; return; }
+    seen.add(h);
+    st.seen.push(h);
+    hashes.push(h);
+
+    if (!meta.has(key)) {
+      const p = key.lastIndexOf('@');
+      const id = p > 0 ? key.slice(0, p) : key;
+      const ench = p > 0 ? rgInt(key.slice(p + 1), 0, 4, 0) : 0;
+      const fallback = {
+        key,
+        name: id.replace(/^localized:/, ''),
+        tier: 0,
+        ench,
+        target: null,
+        groups: tab === 'abgabe' ? ['loot'] : []
+      };
+      if (st.tabs[tab].items.length < RG_MAX_ITEMS) st.tabs[tab].items.push(fallback);
+      meta.set(key, fallback);
+    }
+
+    const old = Number(st.stock[tab][key]) || 0;
+    let next = old + amount;
+    if (next < 0) { short++; next = 0; }
+    st.stock[tab][key] = next;
+
+    const c = changes.get(key) || { item: key, delta: 0 };
+    c.delta += amount;
+    changes.set(key, c);
+    applied++;
+  });
+
+  const ch = [...changes.values()].slice(0, 500);
+  rgPushLog(st, {
+    tab, type: 'import', by, read,
+    new: applied, duplicates: dup, beforeBaseline: before, short,
+    changes: ch, hashes, actors: [...actors].slice(0, 20), note: rgStr(body.note, 200)
+  });
+  return { read, new: applied, duplicates: dup, beforeBaseline: before, short, changes: ch };
+}
+
+function rgApplyUndo(st, body, by) {
+  const id = rgStr(body.id, 80);
+  const entry = st.log.find(e => e.id === id);
+  if (!entry) throw new Error('Eintrag nicht gefunden.');
+  if (!Array.isArray(entry.changes) || !entry.changes.length) throw new Error('Dieser Eintrag hat keine Buchungen.');
+  const changes = [];
+  entry.changes.forEach(c => {
+    const key = rgStr(c.item, 160);
+    const delta = -(Number(c.delta) || 0);
+    if (!key || !delta) return;
+    rgApplyDelta(st, entry.tab, key, delta);
+    changes.push({ item: key, delta });
+  });
+  if (Array.isArray(entry.hashes) && entry.hashes.length) {
+    const drop = new Set(entry.hashes);
+    st.seen = st.seen.filter(h => !drop.has(h));
+  }
+  rgPushLog(st, { tab: entry.tab, type: 'undo', by, ref: id, changes });
+  return { count: changes.length };
+}
+
+async function handleRegearAuth(request, env, url) {
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
+    return rgJson({ error: 'unauthorized' }, 401);
+  }
+  if (request.method !== 'POST') return rgJson({ error: 'method_not_allowed' }, 405);
+  const body = await request.json().catch(() => ({}));
+  const name = rgStr(body.name, 40);
+  const code = rgStr(body.code, 200);
+  const secret = rgLeadSecret(env, name);
+  if (!secret) {
+    return rgJson({ error: 'lead_not_configured', hint: 'Für diesen Namen ist kein Leitungscode hinterlegt.' }, 403);
+  }
+  const hash = await rgSha256(code);
+  if (!rgEqual(hash.toLowerCase(), String(secret).toLowerCase())) {
+    return rgJson({ error: 'invalid_code', hint: 'Leitungscode falsch.' }, 403);
+  }
+  return rgJson({ ok: true, name, role: 'lead' });
+}
+
+async function handleRegear(request, env, url) {
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
+    return rgJson({ error: 'unauthorized' }, 401);
+  }
+  if (!env.FEEDBACK_TF) return rgJson({ error: 'kv_missing' }, 500);
+
+  if (request.method === 'GET') {
+    const st = await rgLoad(env);
+    return rgJson(Object.assign({}, rgPublicState(st), {
+      leadConfigured: rgLeadConfigured(env),
+      leadNames: RG_LEAD_NAMES.filter(n => !!rgLeadSecret(env, n)),
+      serverTime: new Date().toISOString()
+    }));
+  }
+  if (request.method !== 'POST') return rgJson({ error: 'method_not_allowed' }, 405);
+
+  const by = await rgLeadFrom(request, env);
+  if (rgLeadConfigured(env) && !by) {
+    return rgJson({ error: 'lead_required', hint: 'Nur die Gildenleitung darf ändern.' }, 403);
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const action = rgStr(body.action, 30);
+  const actor = by || rgStr(body.by, 40) || 'Mod';
+  const st = await rgLoad(env);
+  let result;
+
+  try {
+    if (action === 'setup') result = rgApplySetup(st, body, actor);
+    else if (action === 'baseline') result = rgApplyBaseline(st, body, actor);
+    else if (action === 'in') result = rgApplyBook(st, body, actor, 1, 'in');
+    else if (action === 'out') result = rgApplyBook(st, body, actor, -1, 'out');
+    else if (action === 'move') result = rgApplyBook(st, body, actor, -1, 'move');
+    else if (action === 'count') result = rgApplyCount(st, body, actor);
+    else if (action === 'import') result = rgApplyImport(st, body, actor);
+    else if (action === 'undo') result = rgApplyUndo(st, body, actor);
+    else return rgJson({ error: 'unknown_action' }, 400);
+  } catch (e) {
+    return rgJson({ error: 'invalid', hint: String(e && e.message || e) }, 400);
+  }
+
+  await rgSave(env, st);
+  return rgJson({ ok: true, state: rgPublicState(st), result, leadConfigured: rgLeadConfigured(env) });
+}
+
+/* ============================================================
    FETCH-HANDLER
    ============================================================ */
 export default {
@@ -1353,7 +2159,7 @@ export default {
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, DELETE',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Lead-Name, X-Lead-Code',
     };
 
     if (request.method === 'OPTIONS') {
@@ -1361,6 +2167,19 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // ==========================================
+    // 0. REGEAR-LAGER
+    // ==========================================
+    if (url.pathname === '/regear/auth') {
+      try { return await handleRegearAuth(request, env, url); }
+      catch (e) { return rgJson({ error: 'regear_auth_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    if (url.pathname === '/regear') {
+      try { return await handleRegear(request, env, url); }
+      catch (e) { return rgJson({ error: 'regear_failed', detail: String(e && e.message || e) }, 500); }
+    }
 
     // ==========================================
     // 0. ROSTER-BRAIN
@@ -1383,6 +2202,11 @@ export default {
     if (url.pathname === '/changes') {
       try { return await handleChanges(request, env, url); }
       catch (e) { return rosterJson({ error: 'changes_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    if (url.pathname === '/final') {
+      try { return await handleFinal(request, env, url); }
+      catch (e) { return rosterJson({ error: 'final_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     if (url.pathname === '/deaths') {
@@ -1539,7 +2363,9 @@ export default {
   /* Cron (in Cloudflare auf 0 * * * *) :
      - Sperre im Code: arbeitet hoechstens einmal pro Stunde, egal wie oft der
        Trigger feuert (CRON_MIN_GAP_MS). Das sind max. 24 Laeufe pro Tag.
-     - Aufgabe: letzte 3 ZvZ-Battles auf Mehrfach-Tode pruefen.
+     - Aufgabe 1: letzte 3 ZvZ-Battles auf Mehrfach-Tode pruefen.
+     - Aufgabe 2: finale Zuweisung von AlbionZvZ (Relgok) in die eine
+       Comp-Nachricht uebernehmen und den eigenen Vorschlag damit ueberschreiben.
      - Keine Warteschlange mehr, keine Testnachrichten. */
   async scheduled(event, env, ctx) {
     const guild = env.ALERT_GUILD || 'p9uAFij9ReO0BhIhHlVa8g';
@@ -1552,6 +2378,9 @@ export default {
     catch (e) { /* egal */ }
     console.log('[cron] ' + new Date(now).toISOString());
 
-    ctx.waitUntil(checkDeathAlerts(env, guild).catch(() => {}));
+    ctx.waitUntil(Promise.all([
+      checkDeathAlerts(env, guild).catch(e => console.log('[cron] alerts: ' + String(e && e.message || e))),
+      syncFinalAssignments(env).catch(e => console.log('[cron] final: ' + String(e && e.message || e)))
+    ]));
   }
 };
