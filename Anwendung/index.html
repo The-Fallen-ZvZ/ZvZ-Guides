@@ -3940,7 +3940,10 @@ const RL = (function(){
     });
     const pct = target ? Math.round(have / target * 100) : 0;
     const last = (S.data.log || []).slice(-1)[0];
-    return `<span><b>${target ? pct + ' %' : '–'}</b> gedeckt</span><span><b>${under}</b> unter Soll</span><span><b>${zero}</b> leer</span><span>Stand: ${last ? relTime(last.ts) : '–'}</span>`;
+    const lastImport = (S.data.log || []).filter(e => e.type === 'import').slice(-1)[0];
+    const importDays = lastImport ? Math.floor((Date.now() - new Date(lastImport.ts).getTime()) / 86400000) : null;
+    const importCls = importDays == null ? '' : importDays >= 7 ? 'rb-orange' : 'rb-green';
+    return `<span><b>${target ? pct + ' %' : '–'}</b> gedeckt</span><span><b>${under}</b> unter Soll</span><span><b>${zero}</b> leer</span><span>Stand: ${last ? relTime(last.ts) : '–'}</span><span class="${importCls}">Letzter Import: ${lastImport ? relTime(lastImport.ts) : '–'}</span>`;
   }
 
   function logHtml(){
@@ -4121,7 +4124,8 @@ const RL = (function(){
     S.importText = ''; S.importDateMode = 'auto'; S.importForce = false;
     modal(`<h3>Chestlog · ${esc(TAB_LABEL[S.tab])}</h3>
       <p class="rb-msg">Truhe → Log → Copy. Bei öffentlichen Truhen Seite für Seite; wiederholte Kopfzeilen sind okay.</p>
-      <div class="rb-add-row"><input type="file" accept=".txt,.tsv,.csv" onchange="RL.importFile(this)"><select id="rl-date-mode" onchange="RL.setDateMode(this.value)"><option value="auto">Datum: automatisch</option><option value="us">MM/DD/YYYY</option><option value="eu">DD/MM/YYYY</option><option value="de">DD.MM.YYYY</option></select></div>
+      <div class="rb-add-row"><input type="file" accept=".txt,.tsv,.csv" multiple onchange="RL.importFile(this)"><select id="rl-date-mode" onchange="RL.setDateMode(this.value)"><option value="auto">Datum: automatisch</option><option value="us">MM/DD/YYYY</option><option value="eu">DD/MM/YYYY</option><option value="de">DD.MM.YYYY</option></select></div>
+      <div class="rb-add-row" style="margin:2px 0 8px"><button class="b small" onclick="RL.appendClipboard()">Aus Zwischenablage anhängen</button><button class="b small" onclick="RL.clearImport()">Leeren</button><span class="rl-note" style="margin:0">Seite kopieren → anhängen → wiederholen</span></div>
       <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;color:var(--mut);margin:2px 0 8px"><input type="checkbox" id="rl-import-force" onchange="RL.setImportForce(this.checked)"> Zeilen vor der Basis trotzdem anwenden (nur wenn die Basis falsch ist)</label>
       <textarea id="rl-import-text" class="n" rows="8" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:.76rem" placeholder="Hier einfügen…" oninput="RL.importTextChange(this.value)">${esc(S.importText)}</textarea>
       <div id="rl-import-preview"></div>
@@ -4130,15 +4134,38 @@ const RL = (function(){
   }
   function setDateMode(v){ S.importDateMode = v; renderImportPreview(); }
   function setImportForce(v){ S.importForce = !!v; renderImportPreview(); }
-  function importFile(input){
-    const f = input.files && input.files[0]; if(!f) return;
-    const r = new FileReader();
-    r.onload = () => {
-      S.importText = String(r.result || '');
+  async function importFile(input){
+    const files = Array.from(input.files || []);
+    if(!files.length) return;
+    const texts = await Promise.all(files.map(f => new Promise(res => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result || ''));
+      r.onerror = () => res('');
+      r.readAsText(f, 'utf-8');
+    })));
+    const text = texts.filter(Boolean).join('\n');
+    if(!text) return;
+    S.importText = (S.importText ? S.importText.replace(/\s+$/, '') + '\n' : '') + text;
+    const ta = byId('rl-import-text'); if(ta) ta.value = S.importText;
+    renderImportPreview();
+    input.value = '';
+  }
+  async function appendClipboard(){
+    try {
+      if(!navigator.clipboard || !navigator.clipboard.readText) throw new Error('kein Clipboard');
+      const text = await navigator.clipboard.readText();
+      if(!text || !text.trim()) return alert('Die Zwischenablage ist leer.');
+      S.importText = (S.importText ? S.importText.replace(/\s+$/, '') + '\n' : '') + text;
       const ta = byId('rl-import-text'); if(ta) ta.value = S.importText;
       renderImportPreview();
-    };
-    r.readAsText(f, 'utf-8');
+    } catch(e){
+      alert('Zwischenablage konnte nicht gelesen werden. Bitte den Text manuell einfügen.');
+    }
+  }
+  function clearImport(){
+    S.importText = '';
+    const ta = byId('rl-import-text'); if(ta) ta.value = '';
+    renderImportPreview();
   }
   function importTextChange(v){ S.importText = v; renderImportPreview(); }
 
@@ -4173,6 +4200,7 @@ const RL = (function(){
   function parseLog(text, mode){
     const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
     const rows = [], errors = [];
+    let pages = 0;
     for(const raw of lines){
       const line = raw.replace(/\s+$/, '');
       if(!line.trim()) continue;
@@ -4183,7 +4211,7 @@ const RL = (function(){
       const cells = parseLine(line, delim).map(s => s.trim());
       if(!cells.length) continue;
       const low = cells.map(s => s.toLowerCase());
-      if(low.some(s => s === 'date' || s === 'datum' || s === 'time stamp' || s === 'timestamp' || s === 'zeit' || s === 'zeitstempel')) continue;
+      if(low.some(s => s === 'date' || s === 'datum' || s === 'time stamp' || s === 'timestamp' || s === 'zeit' || s === 'zeitstempel')){ pages++; continue; }
       if(cells.length < 6){ errors.push('Zeile ohne 6 Spalten: ' + line.slice(0, 60)); continue; }
       const ts = parseDate(cells[0], mode);
       if(!ts){ errors.push('Datum unlesbar: ' + cells[0]); continue; }
@@ -4198,7 +4226,7 @@ const RL = (function(){
         amount
       });
     }
-    return {rows, errors};
+    return {rows, errors, pages: Math.max(1, pages)};
   }
   function analyzeImport(){
     const parsed = parseLog(S.importText, S.importDateMode);
@@ -4223,7 +4251,7 @@ const RL = (function(){
       const c = map.get(r.item) || {key:r.item, name:r.name, delta:0, rows:0};
       c.delta += r.amount; c.rows++; map.set(r.item, c);
     });
-    return {rows:out, errors:parsed.errors, changes:[...map.values()], before, after, dup, unknown};
+    return {rows:out, errors:parsed.errors, pages:parsed.pages, changes:[...map.values()], before, after, dup, unknown};
   }
   function renderImportPreview(){
     const el = byId('rl-import-preview'); if(!el) return;
@@ -4235,7 +4263,7 @@ const RL = (function(){
     const baseWarn = p.before > 0
       ? `<div class="rl-warn">${p.before} Zeilen liegen vor der Basis${S.importForce ? ' – die Basis wird ignoriert.' : '. Die Basis ist der Zeitpunkt der Zählung; ältere Buchungen sind im gezählten Bestand schon enthalten. Kopiere ein Log nach der Basis oder aktiviere die Ausnahme unten, wenn die Basis falsch ist.'}</div>`
       : '';
-    el.innerHTML = `<p class="rb-msg">${p.rows.length} Zeilen · ${p.after} nach Basis · ${p.dup} Duplikate im Paste · ${p.before} vor Basis · ${p.unknown.length} unbekannt${p.errors.length ? ` · <span class="rb-red">${p.errors.length} Fehler</span>` : ''}</p>
+    el.innerHTML = `<p class="rb-msg">${p.rows.length} Zeilen · ${p.pages} Seite(n) · ${p.after} nach Basis · ${p.dup} Duplikate im Paste · ${p.before} vor Basis · ${p.unknown.length} unbekannt${p.errors.length ? ` · <span class="rb-red">${p.errors.length} Fehler</span>` : ''}</p>
       ${baseWarn}
       ${p.errors.length ? `<div class="rl-warn">${p.errors.slice(0, 5).map(esc).join('<br>')}</div>` : ''}
       ${rows.length ? `<div class="rl-import-preview"><table><tr><th>Item</th><th>Alt</th><th>Δ</th><th>Neu</th></tr>${rows.map(c => {
@@ -4292,7 +4320,7 @@ const RL = (function(){
     load();
   }
 
-  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAdd, setupAddManual, setupRemove, setupSet, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
+  return {page, init, refresh, setTab, setFilter, setQ, toggleDeficit, openLead, submitLead, logoutLead, openSetup, setupSearch, setupAdd, setupAddManual, setupRemove, setupSet, setupSave, setupSuggestion, openBaseline, baselineSave, openImport, importFile, appendClipboard, clearImport, importTextChange, setDateMode, setImportForce, importApply, openBook, bookSave, undo, closeModal, _parse: parseLog};
 })();
 
 P['admin-stats'] = () => RS.page();

@@ -12,7 +12,7 @@ Neue Moderatoren-Seite `#admin-regear`: Bestand der Hideout-Tabs **ZvZ Rekruten*
 >
 > [!warning] Noch offen
 > - Worker deployen und `LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO` als SHA-256-Hex setzen
-> - Test mit einer echten Gildentruhen-TSV (Rechtsklick → Export log)
+> - Wochenlauf mit 7 Tagen und Mehrseiten-Paste an einer echten Gildentruhe testen
 > - Sollwerte und Rüstungsteile von der Leitung bestätigen lassen
 
 ## Ziel
@@ -259,21 +259,15 @@ Wichtig: Das Albion-Chestlog ist ein **Journal aus Einlagen und Entnahmen**, kei
 
 ### So kommt es aus dem Spiel
 
-**Gildentruhe (die beiden Regear-Tabs):**
-
-1. Truhe öffnen, **Rechtsklick** auf die Truhe bzw. das Tab → **Export log**.
-2. Albion schreibt eine **TSV-Datei** mit dem Log – die kann direkt hochgeladen werden, ohne seitenweises Kopieren.
-3. Fehlt der Eintrag: `Save chest logs for this container` aktivieren und `View Chest Logs` bzw. Manage-Rechte prüfen.
-
-**Öffentliche Truhe (z. B. die Loot-Kiste):**
+**Gildentruhe / Gildeninsel / öffentliche Truhe:**
 
 1. Truhe öffnen → **Log**.
-2. Filter auf `ANY`, Timeframe auf `4 weeks` (Maximum) oder `7 days` für den Wochenlauf.
+2. Filter auf `ANY`, Timeframe auf `7 days` für den Wochenlauf (oder `4 weeks`, wenn du die Vergangenheit nachtragen willst).
 3. Das **Kopier-Symbol** rechts neben `Amount` kopiert **nur die aktuelle Seite** (etwa 100 Zeilen).
-4. Seite 1 kopieren → in Notepad einfügen → mit `>` zur nächsten Seite → wieder kopieren und **unten anhängen** → bis der Pfeil grau ist.
-5. Als `.txt` speichern oder alles auf einmal in die Seite einfügen.
+4. Seite 1 kopieren → im Chestlog-Dialog **„Aus Zwischenablage anhängen"** → mit `>` zur nächsten Seite → wieder kopieren und anhängen → bis der Pfeil grau ist.
+5. Alternativ alle Seiten untereinander in das Textfeld einfügen oder mehrere `.txt`-Dateien auswählen.
 
-Die Website akzeptiert **beide Wege**: die TSV-Datei der Gildentruhe oder die zusammengefügte Mehrseiten-Paste der öffentlichen Truhe.
+**Kein Komplett-Export:** Der in Drittanbieter-Dokus genannte „Export log"-Eintrag hat sich am Gildeninsel-Chest nicht bestätigt (Test 01.12.2026). Auch die Gildentruhe liefert nur die seitenweise Kopie. Verlass dich nicht auf einen Ein-Klick-Export.
 
 Filter und Timeframe zwischen den Seiten **nicht ändern**. Von neu nach alt kopieren (Seite 1 → 2 → …), dann entstehen höchstens Doppelungen, keine Lücken. Die Seite entfernt doppelte Zeilen und wiederholte Kopfzeilen automatisch.
 
@@ -418,7 +412,7 @@ Vorher Sicherung nach `Backups/`.
 ### Phase 0 – Festlegen (½ Tag)
 
 - [x] Testlog auswerten – Format, Item-Mapping und Seitenlimit sind verifiziert ([[02_Projekte/HTML-App/Dokumentation/Regear-Chestlog-Format|Chestlog-Format]])
-- [ ] Echte TSV aus einer **Gildentruhe** besorgen (Rechtsklick → Export log)
+- [ ] Gildeninsel/Gildentruhe: seitenweise Kopie + „Aus Zwischenablage anhängen" testen (kein Komplett-Export)
 - [ ] Prüfen, ob Relgok das Gildenrecht **`View Chest Logs`** hat (sonst Co-Owner des Tabs)
 - [ ] Bestätigen: Delta-Import mit Dedupe, davor eine einmalige Bestandsaufnahme
 - [ ] Startliste und Sollmengen von Relgok/Takumoto/Amayana bestätigen lassen

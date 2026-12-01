@@ -8,6 +8,7 @@ Stand: 27.11.2026 · Quelle: `message222.txt` (100 Zeilen, Testlog einer anderen
 - **6 Spalten:** `Date`, `Player`, `Item`, `Enchantment`, `Quality`, `Amount`.
 - Zeilen stehen **neueste zuerst**.
 - 100 Zeilen = genau **eine Seite** (bestätigt das Seitenlimit).
+- **Kein Komplett-Export:** Gildeninsel- und Gildentruhen liefern den Log nur seitenweise über „Copy" (~100 Zeilen). Mehrere Seiten aneinanderhängen; die Seite erkennt Kopfzeilen und dedupliziert. Der „Export log"-Eintrag aus Drittanbieter-Dokus hat sich am Gildeninsel-Chest nicht bestätigt (Test 01.12.2026).
 
 ```text
 "Date"	"Player"	"Item"	"Enchantment"	"Quality"	"Amount"
