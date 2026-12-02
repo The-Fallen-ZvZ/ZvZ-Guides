@@ -190,16 +190,23 @@ Unter der Comp sitzt das Panel **Änderungen** (volle Breite). Es zeigt dieselbe
 Der Cron-Trigger (`0 * * * *`) prüft die **letzten 3 ZvZ-Battles**. Wer in einem dieser Battles **mindestens 2 Tode** hat, löst eine Nachricht aus:
 
 ```
-**☠️ Todes-Erinnerung · ZvZ**
-Battle 13.11., 21:34 · Masse 21
-• **Relgok** — 3 Tode, 1 Kill
-• **PDragonyx** — 2 Tode, 4 Kills
+**Todes-Warnung**
+Mehrfach-Tode im jeweiligen Battle (keine Summe über mehrere Fights):
+
+**01.12., 19:49 Uhr · 22 Mann**
+Gegner: D Y N A M O, The Last Laugh
+- **DerBerg**: 3 Tode, 1 Kills
+- **PDragonyx**: 2 Tode, 1 Kills
 ```
 
-- Eine Nachricht pro Battle, sortiert nach Toden.
-- Merker `rb:alert:<guild>:<battleId>:<name>` im KV (30 Tage): jede Warnung kommt genau einmal, auch wenn Cron und manueller Aufruf parallel laufen.
-- Battle-Daten werden erst 2 Stunden nach dem Battle-Ende aus dem 30-Tage-Cache bedient; während des Fights gespeicherte Zwischenstände können so nicht dauerhaft falsche Tode zeigen.
+- **Exakt pro Battle:** Die Zahl ist immer der Tod in genau diesem Fight – keine Summe über mehrere Battles. Das war die Ursache der scheinbaren Doppelmeldungen (4 → 6 Tode).
+- **Eine Nachricht pro Battle**, gruppiert und nach Toden sortiert; mehrere neue Battles stehen als getrennte Blöcke in einer Discord-Nachricht.
+- **Merker** `rb:alert:<guild>:<battleId>:<name>` im KV (30 Tage): jede Warnung kommt genau einmal, auch wenn Cron und manueller Aufruf parallel laufen.
+- **Erst nach dem Kampfende:** gemeldet wird frühestens 45 Minuten nach `endTime`, und nur wenn `playerStats`-Tode und Killfeed-Einträge **1:1 übereinstimmen**. Weicht beides ab, wird der Fight übersprungen und nach 10 Minuten erneut geprüft.
+- **Battle-Liste 15 Minuten gecacht** (vorher 12 h). Ein Fight, der nach dem Cache geschrieben wurde, erscheint damit spätestens beim nächsten Cron-Lauf und nicht erst 12 Stunden später.
+- **Cache:** vollständige Battle-Daten frühestens 4 Stunden nach Ende endgültig für 30 Tage; unvollständige Daten nur 10 Minuten.
 - Gilden-ID für den Cron: `ALERT_GUILD`, Standard `p9uAFij9ReO0BhIhHlVa8g` (The-Fallen).
+- **Massenfilter 15–60** (vorher 15–29): Die Comp hat 34 Slots; Fights mit 30+ eigenen Spielern fehlten sonst komplett in Statistik und Meldung.
 
 **Prüfen:**
 
@@ -294,12 +301,15 @@ Grenzen: Die API kennt nur Tode/Kills, keine Heilung oder Assistenz; `KillArea` 
 
 ## Statistik-Tab (`#admin-stats`)
 
-Zwei Ansichten, beide mit Textfilter und Tode-Filter (mind. 1/2/3/5):
+Drei Ansichten; die beiden Spieler-Ansichten haben Textfilter und Tode-Filter (mind. 1/2/3/5):
 
 - **Übersicht** – alle Spieler aus der Players-Tabelle für 7/30/90/Alles: Battles, Kills, Tode, K/D, Fame, zuletzt gesehen. Klick auf den Spaltenkopf sortiert, standardmäßig Tode absteigend.
-- **Letzte 3 Tage** – Tode je Spieler aus den ZvZ-Battles der letzten 72 Stunden. Markierung: `erhöht` ab 2 Toden, `häufig gestorben` ab 4 Toden.
+- **Letzte 3 Tage** – Tode je Spieler aus den ZvZ-Battles der letzten 72 Stunden (Summe der Einzel-Battles). Markierung: `erhöht` ab 2 Toden, `häufig gestorben` ab 4 Toden.
+- **Battles** – jeder Fight mit Datum, Gegnern, eigener Masse, Kills, Toden und Ergebnis (`Sieg`/`Niederlage`/`Unentschieden`). Oben ein **Gegner-Dropdown** (aus den tatsächlichen Gegnern der Liste) und ein Zeitraum (3/7/14/30/90 Tage). Klick auf eine Zeile öffnet die Detail-Abfrage mit allen beteiligten Gilden und dem Knopf **Battleboard auf AlbionZvZ öffnen** (`https://www.albionzvz.com/battles/<id>`).
 
-Datenquelle: `/guildstats` (Players-Tabelle) und `/guildrecent` (Battle-Aggregation). Beides liegt 12 h im KV; „Daten aktualisieren" sendet `force=1` und holt sofort neu. Die 3-Tage-Auswertung verarbeitet höchstens 40 Battles pro Aufruf, um das Subrequest-Limit der Free-Instanz (50) nicht zu reißen; die Battle-Daten selbst bleiben 30 Tage im Cache.
+Datenquelle: `/guildstats` (Players-Tabelle), `/guildrecent` (Battle-Aggregation) und `/battles` (Battle-Liste mit `guildMasses`). Players-Tabelle und 3-Tage-Auswertung liegen 12 h im KV, die Battle-Liste 15 Minuten; „Daten aktualisieren" sendet `force=1` und holt sofort neu. Die 3-Tage-Auswertung verarbeitet höchstens 40 Battles pro Aufruf, um das Subrequest-Limit der Free-Instanz (50) nicht zu reißen; die Battle-Daten selbst bleiben 30 Tage im Cache.
+
+Gezählt wird nur, was die API selbst als Tod im Killfeed führt (`playerStats.deaths` = Anzahl der Killfeed-Einträge). Fights zählen ab Masse 15 bis 60; die Allianz (ROID) wird im Gegner-Filter nicht als Gegner geführt.
 
 ## Worker: was du ändern musst
 
@@ -316,6 +326,7 @@ Datenquelle: `/guildstats` (Players-Tabelle) und `/guildrecent` (Battle-Aggregat
    GET /deaths/detail?guild=<id>&name=<name>&key=<mod-key>
    GET /guildstats?guild=<id>&window=30d&key=<mod-key>   → alle Spieler
    GET /guildrecent?guild=<id>&key=<mod-key>             → Tode der letzten 3 Tage
+   GET /battles?guild=<id>&days=14&key=<mod-key>          → Fights mit Gegnern + Battleboard-Link
    GET /alerts?guild=<id>&key=<mod-key>                  → Todes-Erinnerung prüfen
    GET /final?event=<64-hex>&key=<mod-key>               → finale AlbionZvZ-Zuweisung in Discord
    GET /health?key=<mod-key>                             → Version, cron, events, finals

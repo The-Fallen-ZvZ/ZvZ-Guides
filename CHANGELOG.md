@@ -12,6 +12,18 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-02 – Todeszahlen 1:1, keine Doppelmeldung, Battles-Tab
+
+- **Doppelmeldung erklärt:** Die Todeswarnung hat die Summe über die letzten 3 Battles gezeigt, nicht den Tod im jeweiligen Fight. Dadurch wurde PDragonyx um 20:01 mit 4 Toden und um 08:01 mit 6 Toden gemeldet – es war dieselbe Person, nur eine neue Summe. Zusätzlich war die Battle-Liste **12 Stunden** gecacht; ein Fight nach dem Cache-Schreiben tauchte erst 12 h später auf.
+- **Meldung pro Battle:** Jede Warnung nennt jetzt Datum, Masse, Gegner und die Tode **dieses** Fights. Mehrere neue Battles stehen als getrennte Blöcke in einer Nachricht. Merker bleiben pro `battleId`+Spieler, es wird nichts doppelt gesendet.
+- **Massenfilter 15–29 → 15–60:** Die Comp hat 34 Slots; ein echter Fight mit Masse 32 (03.11.) fehlte komplett in Statistik und Meldung. Jetzt zählen alle eigenen ZvZ-Fights bis 60.
+- **Battle-Liste 15 Minuten gecacht** (vorher 12 h). Neue Fights erscheinen spätestens beim nächsten Cron-Lauf.
+- **1:1-Prüfung:** `playerStats.deaths` muss der Anzahl der Killfeed-Einträge entsprechen. Weicht es ab, gilt der Fight als unvollständig: keine Meldung, Cache nur 10 Minuten statt 30 Tage. Endgültig gecacht wird frühestens 4 h nach `endTime`.
+- **Neu: `GET /battles?guild=<id>&days=14&key=…`** liefert pro Fight Datum, eigene Masse, Kills, Tode, Ergebnis, Gegner (ohne eigene Allianz) und Battleboard-Link.
+- **Statistik-Seite:** Dritter Tab **Battles** mit Gegner-Dropdown, Zeitraum (3/7/14/30/90 Tage) und Tabelle. Klick auf eine Zeile öffnet die Detail-Abfrage mit allen beteiligten Gilden und dem Knopf **Battleboard auf AlbionZvZ öffnen** (`albionzvz.com/battles/<id>`).
+- **Worker-Version `2026-12-02-2`.**
+- **Tests:** `node --check`, Worker-Integration (Gegner-/Allianzfilter, Sieg/Niederlage, per-Battle-Meldung, kein Duplikat, unvollständiger Killfeed wird übersprungen), Live-Abgleich mit der AlbionZvZ-API (18 Fights in 30 Tagen, Masse-32-Fight enthalten), Headless-Chrome (Tab, Zeilen, Modal-Link, Gegnerfilter, Zeitraum).
+
 ### 2026-12-01 – Regear-Lager im Moderatorenbereich
 
 - **Neue Seite `#admin-regear`** mit zwei Tabs (ZvZ Rekruten, ZvZ Abgabe), Ist/Soll je Item, Deckungsquote, Filterchips (Alle Items, Melee Clap, Loot, Heiler, Tank, Support, DPS), Suche und „nur unter Soll".

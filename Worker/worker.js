@@ -328,6 +328,59 @@ async function handleGuildRecent(request, env, url) {
   return rosterJson(out);
 }
 
+/** Battles der letzten Tage: Gegner, Ergebnis und Battleboard-Link. */
+async function handleBattles(request, env, url) {
+  if (request.method !== 'GET') return rosterJson({ error: 'method_not_allowed' }, 405);
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
+    return rosterJson({ error: 'unauthorized' }, 401);
+  }
+
+  const guild = (url.searchParams.get('guild') || '').trim();
+  if (!/^[A-Za-z0-9_-]{10,30}$/.test(guild)) {
+    return rosterJson({ error: 'bad_guild' }, 400);
+  }
+
+  const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get('days'), 10) || 14));
+  const force = url.searchParams.get('force') === '1';
+
+  let list;
+  try { list = await guildZvzBattles(env, guild, force); }
+  catch (e) { return rosterJson({ error: 'battles_unreachable', detail: String(e && e.message || e) }, 502); }
+
+  const cutoff = Date.now() - days * 86400000;
+  const battles = (list.rows || [])
+    .filter(r => r.t >= cutoff)
+    .map(r => {
+      const gs = r.guilds || [];
+      const us = gs.find(g => g.id === guild) || { mass: r.mass, kills: r.kills, deaths: r.deaths, alliance: null };
+      const others = gs.filter(g => g.id !== guild);
+      const enemies = others.filter(g => !us.alliance || g.alliance !== us.alliance);
+      const opp = (enemies.length ? enemies : others).slice().sort((a, b) => (b.mass || 0) - (a.mass || 0));
+      const kills = us.kills != null ? us.kills : r.kills;
+      const deaths = us.deaths != null ? us.deaths : r.deaths;
+      return {
+        id: r.id,
+        start: new Date(r.t).toISOString(),
+        end: r.end ? new Date(r.end).toISOString() : null,
+        mass: us.mass || r.mass || 0,
+        kills: kills || 0,
+        deaths: deaths || 0,
+        result: (kills || 0) > (deaths || 0) ? 'win' : (kills || 0) < (deaths || 0) ? 'loss' : 'even',
+        opponents: opp.map(g => ({ name: g.name, mass: g.mass, kills: g.kills, deaths: g.deaths, alliance: g.alliance })),
+        allGuilds: others.map(g => g.name),
+        url: 'https://www.albionzvz.com/battles/' + r.id
+      };
+    })
+    .sort((a, b) => new Date(b.start) - new Date(a.start));
+
+  return rosterJson({
+    guild,
+    days,
+    fetchedAt: new Date(list.at).toISOString(),
+    battles
+  });
+}
+
 async function loadEventMeta(token) {
   const hit = META_CACHE.get(token);
   if (hit && Date.now() - hit.at < META_TTL_MS) return hit.data;
@@ -417,7 +470,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-1';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-2';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -1091,12 +1144,14 @@ const ALBION_BASE = 'https://gameinfo-ams.albiononline.com/api/gameinfo';
 const DEATH_TTL_MS = 12 * 60 * 60 * 1000;
 const ZVZ_MIN_GROUP = 10;   // Fallback, falls die Battle-Liste nicht erreichbar ist
 const ZVZ_MASS_MIN = 15;    // unsere typische ZvZ-Größe
-const ZVZ_MASS_MAX = 29;
+const ZVZ_MASS_MAX = 60;    // Comp hat 34 Slots – 29 hat echte Fights (z. B. Masse 32) verschluckt
+const ZVZ_LIST_TTL_MS = 15 * 60 * 1000; // neue Battles max. 15 Min. später sichtbar (vorher 12 h)
 const ZVZ_AGG_MAX = 40;     // Subrequest-Limit der Free-Instanz (max. 50 pro Aufruf) schonen
 const ALERT_MIN_DEATHS = 2; // ab 2 Toden in einem Battle -> Erinnerung
 const ALERT_BATTLES = 3;    // die letzten 3 ZvZ-Battles prüfen
+const ALERT_SETTLE_MS = 45 * 60 * 1000; // erst melden, wenn der Killfeed final ist
 const ALERT_TTL = 30 * 86400; // Merker 30 Tage (Battles sind unveränderlich)
-const BATTLE_SETTLE_MS = 2 * 60 * 60 * 1000; // Battle-Daten erst 2 h nach Ende aus dem Cache
+const BATTLE_SETTLE_MS = 4 * 60 * 60 * 1000; // Battle-Daten erst 4 h nach Ende endgültig cachen
 const ALBION_UA = 'The-Fallen-Roster/1.0 (+https://the-fallen-zvz.github.io/)';
 
 /**
@@ -1110,11 +1165,11 @@ function isZvzEvent(d, zvzSet) {
       || (d.numberOfParticipants || 0) >= ZVZ_MIN_GROUP;
 }
 
-/** Battle-IDs der ZvZ-Fights unserer Gilde (Masse 15–29), 12 h gecacht. */
-async function guildZvzBattles(env, guildId) {
+/** Battle-IDs der ZvZ-Fights unserer Gilde (Masse 15–60), 15 Min. gecacht. */
+async function guildZvzBattles(env, guildId, force) {
   const key = 'rb:zvz:' + guildId;
   const cached = await kvGet(env, key);
-  if (cached && cached.at && Date.now() - cached.at < DEATH_TTL_MS) return cached;
+  if (!force && cached && cached.at && Date.now() - cached.at < ZVZ_LIST_TTL_MS) return cached;
 
   const now = Date.now();
   const from = now - 90 * 86400000;
@@ -1140,7 +1195,16 @@ async function guildZvzBattles(env, guildId) {
     mass: r.mass,
     kills: r.kills,
     deaths: r.deaths,
-    participants: r.totalParticipants
+    participants: r.totalParticipants,
+    guilds: (r.guildMasses || []).map(g => ({
+      id: g.guildId,
+      name: g.name,
+      mass: g.mass,
+      kills: g.kills,
+      deaths: g.deaths,
+      alliance: g.allianceName || null
+    })),
+    url: r.killboardUrl || ('https://www.albionzvz.com/battles/' + r.id)
   }));
 
   const out = { at: Date.now(), ids, rows: slim, count: ids.length };
@@ -1153,10 +1217,10 @@ async function battleData(env, battleId) {
   const key = 'rb:battle2:' + battleId;
   const cached = await kvGet(env, key);
   if (cached) {
-    /* Frisch beendete Battles nicht aus dem Cache bedienen: sonst bleiben
-       unvollständige Zahlen (Battle lief noch) 30 Tage stehen. */
+    /* Nur vollständige, abgesetzte Battles aus dem Cache bedienen. Unvollständige
+       Daten (Killfeed noch nicht final) würden sonst 30 Tage falsch stehen. */
     const ended = cached.end ? new Date(cached.end).getTime() : 0;
-    if (ended && Date.now() - ended > BATTLE_SETTLE_MS) return cached;
+    if (cached.complete !== false && ended && Date.now() - ended > BATTLE_SETTLE_MS) return cached;
   }
 
   const url = AZ_BASE + '/api/dev/battle-board/battle/events?server=europe&battleId=' + battleId;
@@ -1186,14 +1250,23 @@ async function battleData(env, battleId) {
     ip: Math.round((k.killer && k.killer.averageItemPower) || 0)
   }));
 
-  const out = { at: Date.now(), start: d.startTime, end: d.endTime, players, kills };
-  await kvPut(env, key, out, 2592000);
+  /* 1:1-Prüfung: Summe der Spieler-Tode muss dem Killfeed entsprechen.
+     Weicht es ab, ist der Killfeed noch nicht final -> nur kurz cachen. */
+  const statDeaths = players.reduce((s, p) => s + (p.deaths || 0), 0);
+  const complete = kills.length === statDeaths;
+  const end = d.endTime || null;
+  const ended = end ? new Date(end).getTime() : 0;
+  const age = ended ? Date.now() - ended : 0;
+  const ttl = complete && age > BATTLE_SETTLE_MS ? 2592000 : (age > 7 * 86400000 ? 86400 : 600);
+
+  const out = { at: Date.now(), start: d.startTime, end, players, kills, complete, statDeaths, feedDeaths: kills.length };
+  await kvPut(env, key, out, ttl);
   return out;
 }
 
 /** Alle ZvZ-Battles der letzten Tage mit Spieler- und Killdaten. */
-async function zvzAggregate(env, guildId, days, limit) {
-  const b = await guildZvzBattles(env, guildId);
+async function zvzAggregate(env, guildId, days, limit, force) {
+  const b = await guildZvzBattles(env, guildId, force);
   const cutoff = Date.now() - days * 86400000;
   let rows = (b.rows || []).filter(r => r.t >= cutoff).sort((a, b) => b.t - a.t);
   if (limit && rows.length > limit) rows = rows.slice(0, limit);
@@ -1205,9 +1278,13 @@ async function zvzAggregate(env, guildId, days, limit) {
       battles.push({
         id: r.id,
         t: new Date(bd.start).getTime(),
+        end: bd.end,
         mass: r.mass,
+        guilds: r.guilds || [],
+        url: r.url || ('https://www.albionzvz.com/battles/' + r.id),
         players: bd.players,
-        kills: bd.kills
+        kills: bd.kills,
+        complete: bd.complete !== false
       });
     } catch (e) { /* Battle überspringen */ }
     await sleep(250);
@@ -1223,13 +1300,23 @@ function alertKey(guild, a) {
   return 'rb:alert:' + guild + ':' + a.battleId + ':' + String(a.name || '').toLowerCase();
 }
 
-/** Spieler mit mindestens 2 Toden in den letzten 3 ZvZ-Battles. */
+/** Spieler mit mindestens 2 Toden in den letzten 3 ZvZ-Battles (pro Battle, nicht kumuliert). */
 async function collectDeathAlerts(env, guild) {
   const battles = await zvzAggregate(env, guild, 90, ALERT_BATTLES);
   const alerts = [];
   const totals = new Map();
+  const now = Date.now();
 
   battles.forEach(bt => {
+    /* Noch nicht final: weder melden noch mitzählen. */
+    const ended = bt.end ? new Date(bt.end).getTime() : bt.t;
+    if (now - ended < ALERT_SETTLE_MS) return;
+    if (bt.complete === false) return;
+
+    const others = (bt.guilds || []).filter(g => g.id !== guild)
+      .sort((a, b) => (b.mass || 0) - (a.mass || 0));
+    const opp = others.slice(0, 3).map(g => g.name).join(', ');
+
     (bt.players || []).forEach(p => {
       if (p.guildId !== guild) return;
 
@@ -1246,7 +1333,8 @@ async function collectDeathAlerts(env, guild) {
         kills: p.kills || 0,
         battleId: bt.id,
         t: bt.t,
-        mass: bt.mass
+        mass: bt.mass,
+        opp
       });
     });
   });
@@ -1254,24 +1342,34 @@ async function collectDeathAlerts(env, guild) {
   return { alerts, totals, battles: battles.length };
 }
 
-/** Eine gemeinsame Nachricht fuer alle neuen Faelle (ASCII, damit nichts kaputtgeht). */
-async function sendDeathAlerts(env, fresh, totals) {
-  const seen = new Set();
-  const lines = [];
+/** Eine gemeinsame Nachricht, gruppiert nach Battle – exakte Werte des jeweiligen Fights. */
+async function sendDeathAlerts(env, fresh) {
+  if (!fresh.length) return 0;
 
+  const byBattle = new Map();
   for (const a of fresh) {
-    if (seen.has(a.name)) continue;
-    seen.add(a.name);
-    const t = totals.get(a.name) || { deaths: a.deaths, kills: a.kills };
-    lines.push({ name: a.name, deaths: t.deaths, kills: t.kills });
+    const key = String(a.battleId);
+    if (!byBattle.has(key)) byBattle.set(key, { t: a.t, mass: a.mass, opp: a.opp, rows: [] });
+    byBattle.get(key).rows.push(a);
   }
 
-  if (!lines.length) return 0;
-  lines.sort((x, y) => y.deaths - x.deaths || y.kills - x.kills);
+  const blocks = [...byBattle.values()]
+    .sort((x, y) => y.t - x.t)
+    .map(b => {
+      const when = new Date(b.t).toLocaleString('de-DE', {
+        timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+      const head = '**' + when + ' Uhr' + (b.mass ? ' · ' + b.mass + ' Mann' : '') + '**'
+        + (b.opp ? '\nGegner: ' + b.opp : '');
+      const lines = b.rows
+        .sort((x, y) => y.deaths - x.deaths || y.kills - x.kills)
+        .map(a => '- **' + a.name + '**: ' + a.deaths + ' Tode, ' + a.kills + ' Kills');
+      return head + '\n' + lines.join('\n');
+    });
 
-  const content = '**3-ZvZs-Todes-Warnungen**\n'
-    + 'In den letzten 3-ZvZs gestorben:\n'
-    + lines.map(x => '- **' + x.name + '**: ' + x.deaths + ' Tode, ' + x.kills + ' Kills').join('\n');
+  const content = '**Todes-Warnung**\n'
+    + 'Mehrfach-Tode im jeweiligen Battle (keine Summe über mehrere Fights):\n\n'
+    + blocks.join('\n\n');
 
   /* Cron und manuelle Abfrage koennen gleichzeitig laufen – nur einer sendet */
   const out = await sendOnce(env, content);
@@ -1293,7 +1391,7 @@ async function checkDeathAlerts(env, guild, opts = {}) {
 
   let sent = 0;
   if (fresh.length && opts.notify !== false) {
-    sent = await sendDeathAlerts(env, fresh, totals);
+    sent = await sendDeathAlerts(env, fresh);
     if (sent > 0) {
       for (const a of fresh) await kvPut(env, alertKey(guild, a), 1, ALERT_TTL);
     }
@@ -2293,6 +2391,11 @@ export default {
     if (url.pathname === '/guildrecent') {
       try { return await handleGuildRecent(request, env, url); }
       catch (e) { return rosterJson({ error: 'guildrecent_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    if (url.pathname === '/battles') {
+      try { return await handleBattles(request, env, url); }
+      catch (e) { return rosterJson({ error: 'battles_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     if (url.pathname === '/alerts') {
