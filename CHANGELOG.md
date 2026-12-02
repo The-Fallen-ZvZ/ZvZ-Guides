@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-02 – Mehrere Discord-Zielkanäle
+
+- **Zusätzlicher Kanal:** Comp-, Todes- und Feedback-Meldungen gehen jetzt an `DISCORD_CHANNEL_ID` **und** an `DISCORD_EXTRA_CHANNELS` (Komma/Leerzeichen). Ohne Variable ist `1577630434454536265` als zusätzlicher Kanal gesetzt.
+- **Pro Kanal eigene Nachricht:** Die Comp-Nachricht wird je Kanal gepostet und per eigener Message-ID aktualisiert (`rb:compmsg:<channel>:<scope>`). Schlägt ein Kanal fehl, laufen die anderen weiter; `/comp` meldet `partial:true` und `channels[]`.
+- **Pin-Link** wird in allen Zielkanälen gepostet und angepinnt.
+- **Rechte-Check** prüft alle Kanäle (`channels[]` mit `missing[]`), optional `?channel=<id>` für einen einzelnen.
+- **Worker-Version `2026-12-02-7`.**
+- **Tests:** Zwei Kanäle (Post + Patch je Kanal, eigene KV-Keys), Rechte-Check pro Kanal mit unterschiedlichen Overwrites.
+
 ### 2026-12-02 – Discord-Optik: Embed-Karten für Comp und Tode
 
 - **Comp-Nachricht als Embed:** Die stündlich aktualisierte Roster-Nachricht ist jetzt eine Karte mit Titel `⚔️ THE-FALLEN · <Event>`, lila Accent-Rand, Tabelle/Alternativen als Beschreibung und Footer „The-Fallen · automatisch aktualisiert" samt Zeitstempel. Der Text bleibt die Quelle; Seite und Cron erzeugen dieselbe Karte.

@@ -62,7 +62,9 @@ Der Build setzt **pro Rolle nur so viele Slots**, wie die Vorgabe für die aktue
 
 Der Schalter **Discord** (neben „Historie +1") steuert, ob die Comp-Nachricht gepflegt wird; Standard ist an.
 
-Alle Meldungen gehen in den Kanal aus `DISCORD_CHANNEL_ID` (Feedback, Comp, Todes-Erinnerung). Ist keine Kanal-ID gesetzt, fällt der Worker auf DMs an `DISCORD_USER_ID` zurück.
+Alle Meldungen gehen an **alle Zielkanäle**: `DISCORD_CHANNEL_ID` (Hauptkanal) plus `DISCORD_EXTRA_CHANNELS` (Komma/Leerzeichen). Ohne die Variable geht es zusätzlich an `1577630434454536265`. Ist keine Kanal-ID gesetzt, fällt der Worker auf DMs an `DISCORD_USER_ID` zurück.
+
+Comp- und Todesmeldungen werden **pro Kanal** gepostet und aktualisiert (eigene Message-ID je Kanal). Schlägt ein Kanal fehl, gehen die anderen trotzdem raus; `/comp` meldet das als `partial:true` mit `channels[]`.
 
 ### Bot-Rechte
 
@@ -81,9 +83,9 @@ Einzustellen an zwei Stellen: **Servereinstellungen → Rollen → Bot-Rolle** (
 Prüfen:
 
 ```text
-GET /discord/check?key=<MOD-KEY>
-# → permissions { viewChannel, sendMessages, embedLinks, readMessageHistory, manageMessages }
-#   missing[] nennt genau die fehlenden Rechte; ok:true = alles gesetzt
+GET /discord/check?key=<MOD-KEY>[&channel=<id>]
+# → ok, channels[] mit permissions { viewChannel, sendMessages, embedLinks, readMessageHistory, manageMessages }
+#   und missing[] pro Kanal; bei genau einem Kanal zusätzlich oben channel/permissions/missing
 ```
 
 

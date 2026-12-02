@@ -23,9 +23,9 @@
 - [ ] [[Bedienungsanleitung]] und [[Fehler]] mit Inhalten füllen
 - [x] [[02_Projekte/HTML-App/Dokumentation/Regear-Lager|Regear-Lager]] umsetzen (HTML + Worker; Deploy/Secrets offen)
 - [ ] Cloudflare-Worker deployen und Leitungs-Codes setzen (`LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO`)
-- [ ] Worker-Version `2026-12-02-6` deployen (Embed-Karten, Rechte-Check, Todeszahlen pro Battle, Einmal-Bericht, `/battles`, Multi-Killboard, Massenfilter 15–60)
-- [ ] Nach dem Deploy prüfen: `/health` zeigt `2026-12-02-6`; `GET /discord/check?key=…` zeigt `ok:true`
-- [ ] `GET /alerts?guild=…&report=1&force=1` postet die korrigierten Todeskarten
+- [ ] Worker-Version `2026-12-02-7` deployen (mehrere Discord-Kanäle, Embed-Karten, Rechte-Check, Todeszahlen pro Battle, Einmal-Bericht, `/battles`, Multi-Killboard, Massenfilter 15–60)
+- [ ] Nach dem Deploy prüfen: `/health` zeigt `2026-12-02-7`; `GET /discord/check?key=…` zeigt `ok:true` für beide Kanäle
+- [ ] `GET /alerts?guild=…&report=1&force=1` postet die korrigierten Todeskarten in beide Kanäle
 - [ ] Regear-Sollwerte und Rüstungsteile mit Relgok/Takumoto/Amayana abstimmen
 
 ## Hinweise

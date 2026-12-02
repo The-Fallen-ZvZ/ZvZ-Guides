@@ -29,7 +29,9 @@
    Bindings:
      MOD_KEY            (Pflicht, Moderatoren-Key)
      DISCORD_TOKEN      (Pflicht für Meldungen)
-     DISCORD_CHANNEL_ID (Pflicht, Zielkanal für Feedback/Anmeldungen/Todeswarnungen)
+     DISCORD_CHANNEL_ID (Pflicht, Haupt-Zielkanal für Feedback/Anmeldungen/Todeswarnungen)
+     DISCORD_EXTRA_CHANNELS (optional, weitere Kanal-IDs, getrennt durch Komma/Leerzeichen)
+                            Comp- und Todesmeldungen gehen an ALLE Kanäle.
      DISCORD_USER_ID    (optional, nur Fallback-DM wenn keine Kanal-ID gesetzt ist)
      ALERT_GUILD        (optional, Gilden-ID für den Cron; Standard ist The-Fallen)
      FEEDBACK_TF        (Pflicht, KV; dient auch als Cache für Tode)
@@ -483,7 +485,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-6';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-7';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -503,6 +505,14 @@ function discordAuth(env) {
     'Authorization': 'Bot ' + env.DISCORD_TOKEN,
     'Content-Type': 'application/json'
   };
+}
+
+/** Alle Zielkanaele: DISCORD_CHANNEL_ID plus weitere IDs (Komma/Leerzeichen). */
+const DEFAULT_EXTRA_CHANNELS = '1577630434454536265'; // zusätzlicher Zielkanal, falls DISCORD_EXTRA_CHANNELS fehlt
+function channelIds(env) {
+  const extra = env.DISCORD_EXTRA_CHANNELS || DEFAULT_EXTRA_CHANNELS;
+  const raw = [env.DISCORD_CHANNEL_ID, extra].filter(Boolean).join(',');
+  return [...new Set(raw.split(/[,\s;]+/).map(s => s.trim()).filter(s => /^\d{5,25}$/.test(s)))];
 }
 
 /** Eine Nachricht in einen Kanal posten (Text und/oder Embeds). 1 = ok, 0 = fehlgeschlagen. */
@@ -552,16 +562,19 @@ async function dmMods(env, content, embeds) {
   return sent;
 }
 
-/** Alle Meldungen gehen in den Moderations-Kanal; ohne Kanal-ID als DM. */
+/** Alle Meldungen gehen in alle Zielkanaele; ohne Kanal-ID als DM. */
 async function notifyMods(env, content, embeds) {
   if (!env.DISCORD_TOKEN) return 0;
-  if (env.DISCORD_CHANNEL_ID) return postChannel(env, env.DISCORD_CHANNEL_ID, content, embeds);
-  return dmMods(env, content, embeds);
+  const ids = channelIds(env);
+  if (!ids.length) return dmMods(env, content, embeds);
+  let sent = 0;
+  for (const id of ids) sent += await postChannel(env, id, content, embeds);
+  return sent;
 }
 
-/** Merker "dieser Text ist raus" (pro Kanal und Text-Hash). */
+/** Merker "dieser Text ist raus" (pro Kanal-Set und Text-Hash). */
 function sentKey(env, hash) {
-  return 'rb:sent:' + (env.DISCORD_CHANNEL_ID || 'dm') + ':' + hash;
+  return 'rb:sent:' + (channelIds(env).join(',') || 'dm') + ':' + hash;
 }
 
 /**
@@ -638,31 +651,42 @@ async function handleNotify(request, env) {
 
   const auth = discordAuth(env);
 
-  /* Link in einen Kanal posten und anpinnen */
+  /* Link in alle Zielkanaele posten und anpinnen */
   if (body.type === 'pin') {
-    if (!env.DISCORD_CHANNEL_ID) {
+    const ids = channelIds(env);
+    if (!ids.length) {
       return rosterJson({ error: 'no_channel', hint: 'DISCORD_CHANNEL_ID fehlt (Variable im Worker anlegen)' }, 400);
     }
-    const send = await fetch('https://discord.com/api/v10/channels/' + env.DISCORD_CHANNEL_ID + '/messages', {
-      method: 'POST',
-      headers: auth,
-      body: JSON.stringify({ content: '**Roster-Brain**\nManuelle Anpassung: ' + link })
-    });
-    if (!send.ok) {
-      return rosterJson({ error: 'discord_send_failed', detail: await send.text() }, 502);
+    const results = [];
+    for (const ch of ids) {
+      const send = await fetch('https://discord.com/api/v10/channels/' + ch + '/messages', {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ content: '**Roster-Brain**\nManuelle Anpassung: ' + link })
+      });
+      if (!send.ok) {
+        results.push({ channel: ch, error: 'send_failed', detail: (await send.text()).slice(0, 200) });
+        continue;
+      }
+      const msg = await send.json();
+      if (!msg || !msg.id) {
+        results.push({ channel: ch, error: 'no_message_id' });
+        continue;
+      }
+      const pin = await fetch('https://discord.com/api/v10/channels/' + ch + '/pins/' + msg.id, {
+        method: 'PUT',
+        headers: { 'Authorization': 'Bot ' + env.DISCORD_TOKEN }
+      });
+      if (!pin.ok) {
+        results.push({ channel: ch, error: 'pin_failed', detail: (await pin.text()).slice(0, 200), id: msg.id });
+        continue;
+      }
+      results.push({ channel: ch, ok: true, id: msg.id });
     }
-    const msg = await send.json();
-    if (!msg || !msg.id) {
-      return rosterJson({ error: 'no_message_id', detail: JSON.stringify(msg).slice(0, 200) }, 502);
+    if (!results.some(r => r.ok)) {
+      return rosterJson({ error: 'pin_failed', detail: results, hint: 'Bot braucht SEND_MESSAGES und MANAGE_MESSAGES' }, 502);
     }
-    const pin = await fetch('https://discord.com/api/v10/channels/' + env.DISCORD_CHANNEL_ID + '/pins/' + msg.id, {
-      method: 'PUT',
-      headers: { 'Authorization': 'Bot ' + env.DISCORD_TOKEN }
-    });
-    if (!pin.ok) {
-      return rosterJson({ error: 'pin_failed', detail: await pin.text(), hint: 'Bot braucht MANAGE_MESSAGES' }, 502);
-    }
-    return rosterJson({ ok: true, pinned: true });
+    return rosterJson({ ok: true, pinned: true, channels: results });
   }
 
   return rosterJson({ error: 'unknown_type', hint: "type:'pin' oder POST /comp" }, 400);
@@ -678,25 +702,16 @@ function eventScope(body){
   return title.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'default';
 }
 
-function compMsgKey(env, scope){
-  return 'rb:compmsg:' + (env.DISCORD_CHANNEL_ID || 'dm') + ':' + scope;
+function compMsgKey(channel, scope){
+  return 'rb:compmsg:' + (channel || 'dm') + ':' + scope;
 }
 
-/** Legt die Comp-Nachricht an oder aktualisiert sie (PATCH) – eine Nachricht pro Event. */
-async function upsertCompMessage(env, scope, content){
-  const channel = env.DISCORD_CHANNEL_ID;
-  if (!env.DISCORD_TOKEN || !channel) return { error: 'no_channel' };
-
-  const key = compMsgKey(env, scope);
-  const prev = await kvGet(env, key);
-
-  /* Optik: als Embed-Karte mit Titel, Accent-Rand und Footer. Der Text bleibt
-     die Quelle; die erste fette Zeile wird der Embed-Titel. */
+/** Discord-Payload der Comp: Embed-Karte, erste fette Zeile wird der Titel. */
+function compPayload(content){
   const text = String(content || '');
   const head = text.match(/^\*\*([^*\n]+)\*\*\s*\n?/);
-  let payload;
   if (head) {
-    payload = {
+    return {
       allowed_mentions: { parse: [] },
       embeds: [{
         title: ('⚔️ ' + head[1]).slice(0, 250),
@@ -706,10 +721,14 @@ async function upsertCompMessage(env, scope, content){
         timestamp: new Date().toISOString()
       }]
     };
-  } else {
-    payload = { content: text.slice(0, 1990), allowed_mentions: { parse: [] } };
   }
-  const body = JSON.stringify(payload);
+  return { content: text.slice(0, 1990), allowed_mentions: { parse: [] } };
+}
+
+/** Eine Comp-Nachricht in genau einem Kanal anlegen/aktualisieren. */
+async function upsertOneComp(env, channel, scope, body){
+  const key = compMsgKey(channel, scope);
+  const prev = await kvGet(env, key);
 
   if (prev && prev.id) {
     const res = await fetch(DISCORD_API + '/channels/' + channel + '/messages/' + prev.id, {
@@ -731,13 +750,41 @@ async function upsertCompMessage(env, scope, content){
     method: 'POST', headers: discordAuth(env), body
   });
   if (!send.ok) {
-    LAST_DISCORD = { at: new Date().toISOString(), status: send.status, body: (await send.text()).slice(0, 300), channel };
-    return { error: 'send_failed' };
+    const detail = (await send.text()).slice(0, 300);
+    LAST_DISCORD = { at: new Date().toISOString(), status: send.status, body: detail, channel };
+    return { error: 'send_failed', detail };
   }
   const msg = await send.json();
   if (!msg || !msg.id) return { error: 'no_message_id' };
   await kvPut(env, key, { id: msg.id, at: Date.now() }, 30 * 86400);
   return { ok: true, created: true, id: msg.id };
+}
+
+/** Eine Comp-Nachricht pro Event und Zielkanal. */
+async function upsertCompMessage(env, scope, content){
+  const channels = channelIds(env);
+  if (!env.DISCORD_TOKEN || !channels.length) return { error: 'no_channel' };
+
+  const body = JSON.stringify(compPayload(content));
+  const results = [];
+  for (const channel of channels) {
+    const r = await upsertOneComp(env, channel, scope, body);
+    results.push(Object.assign({ channel }, r));
+  }
+
+  const okOnes = results.filter(r => r.ok);
+  if (!okOnes.length) {
+    const bad = results.find(r => r.error) || {};
+    return { error: bad.error || 'send_failed', detail: bad.detail || null, channels: results };
+  }
+  return {
+    ok: true,
+    updated: okOnes.some(r => r.updated),
+    created: okOnes.some(r => r.created),
+    id: okOnes[0].id,
+    channels: results,
+    partial: okOnes.length !== results.length
+  };
 }
 
 /**
@@ -803,7 +850,14 @@ async function handleComp(request, env){
     });
   }
 
-  return rosterJson({ ok: true, updated: !!out.updated, created: !!out.created, id: out.id });
+  return rosterJson({
+    ok: true,
+    updated: !!out.updated,
+    created: !!out.created,
+    id: out.id,
+    channels: out.channels || null,
+    partial: !!out.partial
+  });
 }
 
 /**
@@ -1545,6 +1599,7 @@ async function handleHealth(request, env, url) {
   const out = {
     version: WORKER_VERSION,
     channel: env.DISCORD_CHANNEL_ID || null,
+    channels: channelIds(env),
     token: !!env.DISCORD_TOKEN,
     alertGuild: env.ALERT_GUILD || 'p9uAFij9ReO0BhIhHlVa8g',
     locks: [],
@@ -1635,67 +1690,87 @@ async function discordApiGet(env, path) {
   return data;
 }
 
-/** GET /discord/check?key=… – effektive Bot-Rechte im Zielkanal (inkl. Overwrites). */
+/** Effektive Rechte des Bots in einem Kanal (Server-Rollen + Kanal-Overwrites). */
+async function checkChannelPerms(env, channelId, me) {
+  const channel = await discordApiGet(env, '/channels/' + channelId);
+  const guildId = channel.guild_id;
+  if (!guildId) {
+    return { ok: false, channel: { id: channelId, name: channel.name || null }, error: 'not_guild_channel' };
+  }
+
+  const [member, roles] = await Promise.all([
+    discordApiGet(env, '/guilds/' + guildId + '/members/' + me.id),
+    discordApiGet(env, '/guilds/' + guildId + '/roles')
+  ]);
+
+  const everyone = roles.find(r => r.id === guildId);
+  let base = everyone ? BigInt(everyone.permissions) : 0n;
+  const memberRoles = new Set(member.roles || []);
+  for (const r of roles) {
+    if (r.id !== guildId && memberRoles.has(r.id)) base |= BigInt(r.permissions);
+  }
+  if (base & DISCORD_PERM.ADMINISTRATOR) base = ~0n;
+
+  const over = channel.permission_overwrites || [];
+  const apply = (bits, ow) => (bits & ~BigInt(ow.deny || 0)) | BigInt(ow.allow || 0);
+  const everyoneOw = over.find(o => o.id === guildId && o.type === 0);
+  if (everyoneOw) base = apply(base, everyoneOw);
+  for (const ow of over) {
+    if (ow.type === 0 && memberRoles.has(ow.id)) base = apply(base, ow);
+  }
+  const memberOw = over.find(o => o.id === me.id && o.type === 1);
+  if (memberOw) base = apply(base, memberOw);
+
+  const permissions = {
+    viewChannel: !!(base & DISCORD_PERM.VIEW_CHANNEL),
+    sendMessages: !!(base & DISCORD_PERM.SEND_MESSAGES),
+    embedLinks: !!(base & DISCORD_PERM.EMBED_LINKS),
+    readMessageHistory: !!(base & DISCORD_PERM.READ_MESSAGE_HISTORY),
+    manageMessages: !!(base & DISCORD_PERM.MANAGE_MESSAGES)
+  };
+  const missing = Object.entries(permissions).filter(([, v]) => !v).map(([k]) => k);
+
+  return {
+    ok: missing.length === 0,
+    channel: { id: channelId, name: channel.name || null },
+    guild: { id: guildId },
+    permissions,
+    missing
+  };
+}
+
+/** GET /discord/check?key=…[&channel=<id>] – Rechte in allen Zielkanälen. */
 async function handleDiscordCheck(request, env, url) {
   if (request.method !== 'GET') return rosterJson({ error: 'method_not_allowed' }, 405);
   if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
     return rosterJson({ error: 'unauthorized' }, 401);
   }
   if (!env.DISCORD_TOKEN) return rosterJson({ error: 'no_token', hint: 'DISCORD_TOKEN fehlt' }, 400);
-  const channelId = env.DISCORD_CHANNEL_ID;
-  if (!channelId) return rosterJson({ error: 'no_channel', hint: 'DISCORD_CHANNEL_ID fehlt' }, 400);
+
+  let ids = channelIds(env);
+  const only = (url.searchParams.get('channel') || '').trim();
+  if (/^\d{5,25}$/.test(only)) ids = [only];
+  if (!ids.length) return rosterJson({ error: 'no_channel', hint: 'DISCORD_CHANNEL_ID fehlt' }, 400);
 
   try {
-    const [channel, me] = await Promise.all([
-      discordApiGet(env, '/channels/' + channelId),
-      discordApiGet(env, '/users/@me')
-    ]);
-    const guildId = channel.guild_id;
-    if (!guildId) return rosterJson({ error: 'not_guild_channel', channel: channelId }, 400);
-
-    const [member, roles] = await Promise.all([
-      discordApiGet(env, '/guilds/' + guildId + '/members/' + me.id),
-      discordApiGet(env, '/guilds/' + guildId + '/roles')
-    ]);
-
-    const everyone = roles.find(r => r.id === guildId);
-    let base = everyone ? BigInt(everyone.permissions) : 0n;
-    const memberRoles = new Set(member.roles || []);
-    for (const r of roles) {
-      if (r.id !== guildId && memberRoles.has(r.id)) base |= BigInt(r.permissions);
+    const me = await discordApiGet(env, '/users/@me');
+    const channels = [];
+    for (const id of ids) {
+      try { channels.push(await checkChannelPerms(env, id, me)); }
+      catch (e) { channels.push({ ok: false, channel: { id, name: null }, error: String(e && e.message || e) }); }
     }
-    if (base & DISCORD_PERM.ADMINISTRATOR) base = ~0n;
 
-    const over = channel.permission_overwrites || [];
-    const apply = (bits, ow) => (bits & ~BigInt(ow.deny || 0)) | BigInt(ow.allow || 0);
-    const everyoneOw = over.find(o => o.id === guildId && o.type === 0);
-    if (everyoneOw) base = apply(base, everyoneOw);
-    for (const ow of over) {
-      if (ow.type === 0 && memberRoles.has(ow.id)) base = apply(base, ow);
+    const ok = channels.every(c => c.ok);
+    const out = { ok, bot: { id: me.id, name: me.username || null }, channels };
+    if (channels.length === 1) {
+      out.channel = channels[0].channel;
+      out.permissions = channels[0].permissions;
+      out.missing = channels[0].missing;
     }
-    const memberOw = over.find(o => o.id === me.id && o.type === 1);
-    if (memberOw) base = apply(base, memberOw);
-
-    const permissions = {
-      viewChannel: !!(base & DISCORD_PERM.VIEW_CHANNEL),
-      sendMessages: !!(base & DISCORD_PERM.SEND_MESSAGES),
-      embedLinks: !!(base & DISCORD_PERM.EMBED_LINKS),
-      readMessageHistory: !!(base & DISCORD_PERM.READ_MESSAGE_HISTORY),
-      manageMessages: !!(base & DISCORD_PERM.MANAGE_MESSAGES)
-    };
-    const missing = Object.entries(permissions).filter(([, v]) => !v).map(([k]) => k);
-
-    return rosterJson({
-      ok: missing.length === 0,
-      channel: { id: channelId, name: channel.name || null },
-      guild: { id: guildId },
-      bot: { id: me.id, name: me.username || null },
-      permissions,
-      missing,
-      hint: missing.length
-        ? 'Discord: Servereinstellungen → Rollen → Bot-Rolle, oder Kanaleinstellungen → Berechtigungen. "embedLinks" = Links einbetten.'
-        : 'Alle noetigen Rechte vorhanden.'
-    });
+    out.hint = ok
+      ? 'Alle noetigen Rechte vorhanden.'
+      : 'Fehlende Rechte stehen pro Kanal unter channels[].missing (embedLinks = Links einbetten).';
+    return rosterJson(out);
   } catch (e) {
     return rosterJson({ error: 'discord_check_failed', detail: String(e && e.message || e) }, 502);
   }
