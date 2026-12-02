@@ -18,7 +18,8 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 - **Todesmeldung als Embed:** Pro Fight eine Karte mit Titel (Datum · Masse), verlinkt auf das Battleboard, Gegnerzeile, einem Feld pro Spieler (Tode/Kills), Footer mit Anzahl. Bis zu 10 Karten pro Nachricht.
 - **Technik:** `postChannel`/`notifyMods`/`sendOnce` können Embeds; der Dedupe-Hash schließt sie ein. `upsertCompMessage` wandelt die erste fette Zeile in den Embed-Titel.
 - **Kein Echtzeit-Schreiben nach AlbionZvZ:** Bench-Zuweisung im Discord bleibt außen vor (keine öffentliche Schreib-API). Die Comp wird weiterhin stündlich gespiegelt.
-- **Worker-Version `2026-12-02-5`.**
+- **Rechte-Check:** `GET /discord/check?key=…` berechnet die effektiven Bot-Rechte im Zielkanal inklusive Kanal-Overwrites und nennt fehlende Rechte (`missing[]`).
+- **Worker-Version `2026-12-02-6`.**
 - **Tests:** Worker-Integration (eine Karte pro Fight, Felder mit exakten Toden, Battle-Link, keine Summe), Comp-POST erzeugt Embed mit Titel/Beschreibung/Footer.
 
 ### 2026-12-02 – Multi-Killboard und Gilden mit Allianz-Tag

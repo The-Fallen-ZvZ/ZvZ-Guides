@@ -483,7 +483,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-5';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-6';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -1617,6 +1617,90 @@ async function handleHealth(request, env, url) {
   return rosterJson(out);
 }
 
+/* ---------- Discord-Rechte prüfen ---------------------------------------- */
+
+const DISCORD_PERM = {
+  ADMINISTRATOR: 1n << 3n,
+  VIEW_CHANNEL: 1n << 10n,
+  SEND_MESSAGES: 1n << 11n,
+  MANAGE_MESSAGES: 1n << 13n,
+  EMBED_LINKS: 1n << 14n,
+  READ_MESSAGE_HISTORY: 1n << 16n
+};
+
+async function discordApiGet(env, path) {
+  const res = await fetch(DISCORD_API + path, { headers: discordAuth(env) });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error('discord HTTP ' + res.status + (data && data.message ? ' ' + data.message : ''));
+  return data;
+}
+
+/** GET /discord/check?key=… – effektive Bot-Rechte im Zielkanal (inkl. Overwrites). */
+async function handleDiscordCheck(request, env, url) {
+  if (request.method !== 'GET') return rosterJson({ error: 'method_not_allowed' }, 405);
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
+    return rosterJson({ error: 'unauthorized' }, 401);
+  }
+  if (!env.DISCORD_TOKEN) return rosterJson({ error: 'no_token', hint: 'DISCORD_TOKEN fehlt' }, 400);
+  const channelId = env.DISCORD_CHANNEL_ID;
+  if (!channelId) return rosterJson({ error: 'no_channel', hint: 'DISCORD_CHANNEL_ID fehlt' }, 400);
+
+  try {
+    const [channel, me] = await Promise.all([
+      discordApiGet(env, '/channels/' + channelId),
+      discordApiGet(env, '/users/@me')
+    ]);
+    const guildId = channel.guild_id;
+    if (!guildId) return rosterJson({ error: 'not_guild_channel', channel: channelId }, 400);
+
+    const [member, roles] = await Promise.all([
+      discordApiGet(env, '/guilds/' + guildId + '/members/' + me.id),
+      discordApiGet(env, '/guilds/' + guildId + '/roles')
+    ]);
+
+    const everyone = roles.find(r => r.id === guildId);
+    let base = everyone ? BigInt(everyone.permissions) : 0n;
+    const memberRoles = new Set(member.roles || []);
+    for (const r of roles) {
+      if (r.id !== guildId && memberRoles.has(r.id)) base |= BigInt(r.permissions);
+    }
+    if (base & DISCORD_PERM.ADMINISTRATOR) base = ~0n;
+
+    const over = channel.permission_overwrites || [];
+    const apply = (bits, ow) => (bits & ~BigInt(ow.deny || 0)) | BigInt(ow.allow || 0);
+    const everyoneOw = over.find(o => o.id === guildId && o.type === 0);
+    if (everyoneOw) base = apply(base, everyoneOw);
+    for (const ow of over) {
+      if (ow.type === 0 && memberRoles.has(ow.id)) base = apply(base, ow);
+    }
+    const memberOw = over.find(o => o.id === me.id && o.type === 1);
+    if (memberOw) base = apply(base, memberOw);
+
+    const permissions = {
+      viewChannel: !!(base & DISCORD_PERM.VIEW_CHANNEL),
+      sendMessages: !!(base & DISCORD_PERM.SEND_MESSAGES),
+      embedLinks: !!(base & DISCORD_PERM.EMBED_LINKS),
+      readMessageHistory: !!(base & DISCORD_PERM.READ_MESSAGE_HISTORY),
+      manageMessages: !!(base & DISCORD_PERM.MANAGE_MESSAGES)
+    };
+    const missing = Object.entries(permissions).filter(([, v]) => !v).map(([k]) => k);
+
+    return rosterJson({
+      ok: missing.length === 0,
+      channel: { id: channelId, name: channel.name || null },
+      guild: { id: guildId },
+      bot: { id: me.id, name: me.username || null },
+      permissions,
+      missing,
+      hint: missing.length
+        ? 'Discord: Servereinstellungen → Rollen → Bot-Rolle, oder Kanaleinstellungen → Berechtigungen. "embedLinks" = Links einbetten.'
+        : 'Alle noetigen Rechte vorhanden.'
+    });
+  } catch (e) {
+    return rosterJson({ error: 'discord_check_failed', detail: String(e && e.message || e) }, 502);
+  }
+}
+
 async function kvGet(env, key) {
   try {
     const v = await env.FEEDBACK_TF.get(key);
@@ -2479,6 +2563,11 @@ export default {
     if (url.pathname === '/health') {
       try { return await handleHealth(request, env, url); }
       catch (e) { return rosterJson({ error: 'health_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    if (url.pathname === '/discord/check') {
+      try { return await handleDiscordCheck(request, env, url); }
+      catch (e) { return rosterJson({ error: 'discord_check_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     if (url.pathname === '/deaths/detail') {

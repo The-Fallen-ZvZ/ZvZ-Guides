@@ -64,6 +64,29 @@ Der Schalter **Discord** (neben „Historie +1") steuert, ob die Comp-Nachricht 
 
 Alle Meldungen gehen in den Kanal aus `DISCORD_CHANNEL_ID` (Feedback, Comp, Todes-Erinnerung). Ist keine Kanal-ID gesetzt, fällt der Worker auf DMs an `DISCORD_USER_ID` zurück.
 
+### Bot-Rechte
+
+Für Comp- und Todeskarten braucht der Bot in dem Kanal:
+
+| Recht | Wofür |
+| --- | --- |
+| **Kanal ansehen** (`VIEW_CHANNEL`) | Kanal überhaupt sehen |
+| **Nachrichten senden** (`SEND_MESSAGES`) | posten und eigene Nachrichten bearbeiten |
+| **Links einbetten** (`EMBED_LINKS`) | Embed-Karten überhaupt anzeigen |
+| **Nachrichtenverlauf lesen** (`READ_MESSAGE_HISTORY`) | eigene Nachricht beim Aktualisieren finden |
+| **Nachrichten verwalten** (`MANAGE_MESSAGES`) | nur für den angepinnten Roster-Link |
+
+Einzustellen an zwei Stellen: **Servereinstellungen → Rollen → Bot-Rolle** (gilt serverweit) und – falls der Kanal eigene Rechte hat – **Kanaleinstellungen → Berechtigungen → Bot**. Beim Einladen des Bots müssen `bot` + `applications.commands` und dieselben Rechte im OAuth-Link stehen; fehlt „Links einbetten" beim Invite, reicht ein Rollen-Update.
+
+Prüfen:
+
+```text
+GET /discord/check?key=<MOD-KEY>
+# → permissions { viewChannel, sendMessages, embedLinks, readMessageHistory, manageMessages }
+#   missing[] nennt genau die fehlenden Rechte; ok:true = alles gesetzt
+```
+
+
 **Eine Nachricht pro Event, die aktualisiert wird** (seit 2026-11-16):
 
 Seit `2026-12-02-5` wird der Text als **Embed-Karte** gepostet: oben der Titel `⚔️ THE-FALLEN · <Event>`, darunter die Tabelle/Alternativen als Beschreibung, unten der Footer „The-Fallen · automatisch aktualisiert" mit Zeitstempel. Der Accent-Rand ist lila (`#c4a1ff`). Der Text bleibt die Quelle – beide Wege (Seite und Cron) erzeugen dieselbe Karte.
