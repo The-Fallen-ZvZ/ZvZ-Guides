@@ -91,44 +91,44 @@ GET /discord/check?key=<MOD-KEY>[&channel=<id>]
 
 **Eine Nachricht pro Event, die aktualisiert wird** (seit 2026-11-16):
 
-Seit `2026-12-02-5` wird der Text als **Embed-Karte** gepostet: oben der Titel `⚔️ THE-FALLEN · <Event>`, darunter die Tabelle/Alternativen als Beschreibung, unten der Footer „The-Fallen · automatisch aktualisiert" mit Zeitstempel. Der Accent-Rand ist lila (`#c4a1ff`). Der Text bleibt die Quelle – beide Wege (Seite und Cron) erzeugen dieselbe Karte.
+Seit `2026-12-02-8` wird der Text als **Embed-Karte** gepostet: oben der Titel `⚔️ THE-FALLEN · <Event>`, darunter **pro Slot eine Zeile mit Rollen-Icon**, unten der Footer „The-Fallen · automatisch aktualisiert" mit Zeitstempel. Der Accent-Rand ist lila (`#c4a1ff`). Der Text bleibt die Quelle – beide Wege (Seite und Cron) erzeugen dieselbe Karte.
 
 ````
 **THE-FALLEN · ZVZ Test Event**
-Stand 16.11., 14:32 · 18 angemeldet
-```
-Party 1                        │ Party 2
-Call 1H Mace          DerJoker │ Tank Dreadstorm
-Tank HeavyMace        Pinsel   │ Tank Stillgaze
-Tank Earthrune                 │ Heal Exalted
-Heal Exalted          Boerse   │ Heal Tank Hallowfall
-Heal 1H Holy                   │ Supp Grovekeeper
-Heal 1H Nature                 │ DPS  Carving
-Supp Locus            Relgok   │ DPS  Damnation
-Supp Rootbound                 │ DPS  Shadowcaller
-Supp Oathkeepers               │ DPS  Demonfang
-DPS  Spiked Gauntlets Amayana  │ DPS  Galatine Pair
-DPS  Permafrost                │ DPS  Riftglaive
-DPS  Longbow                   │ Tank Heron
-DPS  Dawnsong
-```
+🗓 16.11., 14:32 · 👥 18 angemeldet
 
-**Alternativen**
-```
-Heal Exalted          Gast1
-DPS  Longbow          Bank1
-```
+👥 **Party 1**
+📣 Call · **DerJoker** · 1H Mace
+🛡️ Tank · **Pinsel** · HeavyMace
+🛡️ Tank · *frei* · Earthrune
+❤️ Heal · **Boerse** · Exalted
+❤️ Heal · *frei* · 1H Holy
+🔮 Supp · **Relgok** · Locus
+⚔️ DPS · **Amayana** · Spiked Gauntlets
+⚔️ DPS · *frei* · Longbow
 
-Besetzt: Heiler 4 · Tanks 4 · Support 3 · DPS 6 · Caller 1
-Neu: **Boerse**
+👥 **Party 2**
+🛡️ Tank · **Gast1** · Dreadstorm
+❤️ Heal · *frei* · Hallowfall
+🔮 Supp · **Gast2** · Grovekeeper
+⚔️ DPS · *frei* · Carving
+
+🪑 **Alternativen / Bank**
+❤️ Heal · **Gast3** · Exalted
+⚔️ DPS · **Bank1** · Longbow
+
+📊 **Besetzt:** Heiler 4 · Tanks 4 · Support 3 · DPS 6 · Caller 1
+🆕 **Neu:** **Boerse**
 ````
 
 - **Beim ersten Mal wird gepostet**, danach ausschließlich dieselbe Nachricht editiert (`PATCH /channels/{id}/messages/{msg}`). Die Nachrichten-ID liegt im KV unter `rb:compmsg:<kanal>:ev-<token>`.
 - **Beim Verbinden eines neuen Events** wird die Nachricht sofort angelegt – auch mit **0 Anmeldungen**. Dann stehen alle Rollen ohne Namen da, und man sieht beim Auffüllen, welche Rolle noch fehlt.
-- **Komplette Comp:** Es werden **alle Slots** von Party 1 und Party 2 gelistet, belegt oder nicht. Freie Plätze bleiben einfach in der Namensspalte leer (kein „offen", kein Platzhalter).
+- **Komplette Comp:** Alle Main-Parties werden gelistet, **jeder Slot eine Zeile** – belegt (`**Name**`) oder frei (`*frei*`). Kein Code-Block, keine Spaltenbreite, dadurch auf PC und Handy vollständig lesbar.
+- **Icons:** 📣 Call · 🛡️ Tank · ❤️ Heal · 🔮 Support · ⚔️ DPS · 🐻 Battlemount · 🪑 Bank.
+- **Kurz gehalten:** Rollen kurz (`Call`, `Tank`, `Heal`, `Supp`, `DPS`, `BM`), Waffen ohne Klammerzusatz (`Galatine Pair` statt `Galatine Pair (Offtimer)`), lange Namen werden auf 18 Zeichen gekürzt.
+- **UTF-8 beim Kopieren:** Den Worker-Code immer als UTF-8 in die Zwischenablage legen, sonst kommen `âš¡`/`Ã¤` in Discord an. PowerShell: `Get-Content -Raw -Encoding UTF8 | Set-Clipboard`.
+- **Alternativen** (Reserve-Parties und nicht eingeplante Spieler) stehen darunter, gleiches Zeilenformat. Bei den nicht eingeplanten Spielern steht die 1. Wunschrolle; ohne Wunsch `Bank`.
 - **Kein Spam:** Die Seite schickt nur, wenn sich der Text geändert hat; zwischen zwei Edits liegen mindestens 20 s (`COMP_MIN_GAP_MS`). Wird die Nachricht im Discord gelöscht, legt der Worker sie beim nächsten Aufruf neu an.
-- **Schmal gehalten:** Party 1 und Party 2 stehen in einem Code-Block nebeneinander (feste Spalten, keine Breite zum Scrollen). Rollen kurz (`Call`, `Tank`, `Heal`, `Supp`, `DPS`, `BM`), Waffen ohne Klammerzusatz (`Galatine Pair` statt `Galatine Pair (Offtimer)`), lange Namen werden auf 18 Zeichen gekürzt. Gesamtbreite rund 60–65 Zeichen.
-- **Alternativen** (Reserve-Parties und nicht eingeplante Spieler) stehen darunter, gleiche Spalten. Bei den nicht eingeplanten Spielern steht die 1. Wunschrolle; ohne Wunsch `Bank`.
 - **Kein `Ziel`-Block** – die Vorgabe steckt in der Anzahl der Rollen-Slots. `Besetzt` zeigt den Ist-Stand je Rolle.
 - **Neu-Zeile** erscheint nur, wenn seit dem letzten Edit jemand dazugekommen ist; die Änderungen werden zusätzlich im Panel **Änderungen** gespiegelt (`/changes`).
 - **Takt (seit 2026-11-16):** Die Seite fragt **1x pro Stunde** ab (24 Abfragen am Tag); der Knopf **Aktualisieren** holt jederzeit sofort neu. Der Cron prüft ebenfalls höchstens 1x pro Stunde (`CRON_MIN_GAP_MS`), auch wenn der Trigger im Dashboard noch auf 5 Minuten steht.

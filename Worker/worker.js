@@ -485,7 +485,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-7';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-8';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -935,11 +935,6 @@ const PLAYSTYLE_SHORT = {
   support:'Supp', dps:'DPS', healer:'Heal', battlemount:'BM'
 };
 
-function padCell(s, n) {
-  const t = String(s == null ? '' : s);
-  return t.length > n ? t.slice(0, Math.max(0, n - 1)) + '…' : t + ' '.repeat(n - t.length);
-}
-
 /** Wie in der Seite: Klammerzusatz weg, lange Namen kuerzen. */
 function shortWeaponName(w) {
   const s = String(w || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
@@ -991,6 +986,16 @@ function finalStamp(ms) {
   }
 }
 
+function roleIcon(role) {
+  const map = { Call:'📣', Tank:'🛡️', Heal:'❤️', Supp:'🔮', DPS:'⚔️', BM:'🐻', Bank:'🪑' };
+  return map[role] || '•';
+}
+
+function compSlotLine(r) {
+  return roleIcon(r.role) + ' ' + r.role + ' · '
+    + (r.name ? '**' + r.name + '**' : '*frei*') + ' · ' + r.weapon;
+}
+
 /**
  * Text der finalen Comp-Nachricht direkt aus AlbionZvZ.
  * null = noch nichts zugewiesen (dann bleibt der Vorschlag stehen).
@@ -1020,42 +1025,13 @@ function finalCompText(meta, roster, stamp) {
   const title = (meta.event && meta.event.title) || 'ZvZ-Event';
   const out = [
     '**THE-FALLEN · ' + title + '**',
-    '**Final aus AlbionZvZ** · ' + stamp + ' · ' + signed.length + ' angemeldet · ' + assigned + ' gesetzt'
+    '✅ **Final aus AlbionZvZ** · 🗓 ' + stamp + ' · 👥 ' + signed.length + ' angemeldet · ✅ ' + assigned + ' gesetzt'
   ];
 
-  const p1 = parties[0], p2 = parties[1] || null;
-  const wRole1 = Math.max(4, ...p1.rows.map(r => r.role.length));
-  const wWeap1 = Math.max(6, ...p1.rows.map(r => r.weapon.length));
-  const wRole2 = p2 ? Math.max(4, ...p2.rows.map(r => r.role.length)) : 4;
-  const wWeap2 = p2 ? Math.max(6, ...p2.rows.map(r => r.weapon.length)) : 6;
-  const nameLens = [];
-  parties.forEach(pt => pt.rows.forEach(r => nameLens.push(r.name.length)));
-  const wName = Math.min(14, Math.max(8, ...nameLens));
-  const sep = ' │ ';
-  const width1 = wRole1 + wWeap1 + wName + 2;
-
-  const cell1 = r => padCell(r.role, wRole1) + ' ' + padCell(r.weapon, wWeap1) + ' ' + padCell(r.name, wName);
-  const cell2 = r => padCell(r.role, wRole2) + ' ' + padCell(r.weapon, wWeap2) + ' ' + r.name;
-  const blank = ' '.repeat(width1);
-
-  /* Party 1 und Party 2 nebeneinander (Code-Block = feste Spalten) */
-  out.push('```');
-  out.push(padCell(p1.name, width1) + sep + (p2 ? p2.name : ''));
-  const lines = Math.max(p1.rows.length, p2 ? p2.rows.length : 0);
-  for (let i = 0; i < lines; i++) {
-    const a = p1.rows[i] ? cell1(p1.rows[i]) : blank;
-    const b = p2 && p2.rows[i] ? cell2(p2.rows[i]) : '';
-    out.push((b ? a + sep + b : a).replace(/[ ]+$/, ''));
-  }
-  out.push('```');
-
-  /* Weitere Parties (ab Party 3) darunter */
-  parties.slice(2).forEach(pt => {
-    out.push('');
-    out.push('**' + pt.name + '**');
-    out.push('```');
-    pt.rows.forEach(r => out.push(padCell(r.role, wRole1) + ' ' + padCell(r.weapon, wWeap1) + ' ' + r.name));
-    out.push('```');
+  /* Alle Parties, pro Slot eine Zeile mit Rollen-Icon. */
+  parties.forEach(pt => {
+    out.push('', '👥 **' + pt.name + '**');
+    pt.rows.forEach(r => out.push(compSlotLine(r)));
   });
 
   /* Noch nicht besetzte Slots und angemeldete Spieler ohne Slot */
@@ -1068,14 +1044,14 @@ function finalCompText(meta, roster, stamp) {
   }));
   if (openCount) {
     out.push('');
-    out.push('**Offen (' + openCount + '):** '
+    out.push('🕳️ **Offen (' + openCount + '):** '
       + Object.entries(openBy).map(([r, n]) => r + ' ' + n).join(' · '));
   }
 
   const bank = signed.map(p => p.displayName).filter(n => n && !placed.has(n));
   if (bank.length) {
     out.push('');
-    out.push('**Bank (' + bank.length + '):** '
+    out.push('🪑 **Bank (' + bank.length + '):** '
       + bank.slice(0, 20).join(', ')
       + (bank.length > 20 ? ' … und ' + (bank.length - 20) + ' weitere' : ''));
   }

@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-02 – Comp-Nachricht: Icons, volle Breite und UTF-8-Fix
+
+- **Mojibake behoben:** Die kaputten Zeichen (`âš¡`, `Â·`, `Ã¤`) kamen nicht von Discord, sondern vom Kopieren: `Get-Content` las die UTF-8-Datei als Windows-1252, die Zwischenablage enthielt dadurch Doppel-Encoding. Der Worker-Code ist sauberes UTF-8; die Zwischenablage wird jetzt mit `ReadAllText(..., UTF8)` gefüllt.
+- **Neues Layout:** Statt des zweispaltigen Code-Blocks (der in der Embed-Karte umbrach) steht **pro Slot eine Zeile**: `🛡️ Tank · **Name** · Waffe` bzw. `*frei*`. Alle Main-Parties, Alternativen und die Besetzt-Zeile sind vollständig sichtbar – auf PC und Handy.
+- **Icons:** 📣 Call · 🛡️ Tank · ❤️ Heal · 🔮 Support · ⚔️ DPS · 🐻 Battlemount · 🪑 Bank · 📊 Besetzt · 🆕 Neu.
+- **Gleiche Karte:** Titel `⚔️ THE-FALLEN · <Event>`, lila Accent, Footer mit Zeitstempel; Seite und Cron erzeugen dasselbe Format.
+- **Worker-Version `2026-12-02-8`.**
+- **Tests:** `node --check` (HTML-JS + Worker), bestehende Worker-Suite grün.
+
 ### 2026-12-02 – Mehrere Discord-Zielkanäle
 
 - **Zusätzlicher Kanal:** Comp-, Todes- und Feedback-Meldungen gehen jetzt an `DISCORD_CHANNEL_ID` **und** an `DISCORD_EXTRA_CHANNELS` (Komma/Leerzeichen). Ohne Variable ist `1577630434454536265` als zusätzlicher Kanal gesetzt.

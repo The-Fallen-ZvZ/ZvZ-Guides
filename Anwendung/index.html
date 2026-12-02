@@ -2756,20 +2756,22 @@ const RB = (function(){
     return first.length >= 5 ? first : s.slice(0, 17) + '…';
   }
 
-  /** Text der einen Nachricht: Party 1 + Party 2 mit Rollen und Spielern. */
+  /** Text der einen Nachricht: pro Slot eine Zeile mit Rollen-Icon, Name und Waffe. */
   function compMessageText(){
-    const main = S.parties.filter(pt => pt.tier === 'main').slice(0, 2);
+    const main = S.parties.filter(pt => pt.tier === 'main');
     if (!main.length) return '';
 
     const plan = slotPlan();          // setzt inQuota an den Slots – vor dem Rendern
     const title = (S.event || {}).title || 'ZvZ-Event';
     const stamp = new Date().toLocaleString('de-DE', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
-    const out = ['**THE-FALLEN · ' + title + '**', 'Stand ' + stamp + ' · ' + S.players.length + ' angemeldet'];
+    const out = [
+      '**THE-FALLEN · ' + title + '**',
+      '🗓 ' + stamp + ' · 👥 ' + S.players.length + ' angemeldet'
+    ];
 
-    const pad = (s, n) => {
-      const t = String(s == null ? '' : s);
-      return t.length > n ? t.slice(0, Math.max(0, n - 1)) + '…' : t + ' '.repeat(n - t.length);
-    };
+    const ICON = { Call:'📣', Tank:'🛡️', Heal:'❤️', Supp:'🔮', DPS:'⚔️', BM:'🐻', Bank:'🪑' };
+    const line = r => (ICON[r.role] || '•') + ' ' + r.role + ' · '
+      + (r.name ? '**' + r.name + '**' : '*frei*') + ' · ' + r.weapon;
 
     /* Zeilen einer Party: Rolle, Waffe, Name. Auch leere Slots werden gezeigt. */
     const rowsOf = pt => {
@@ -2783,35 +2785,12 @@ const RB = (function(){
       return rows;
     };
 
-    const rows1 = rowsOf(main[0]);
-    const rows2 = rowsOf(main[1]);
-
-    /* Spaltenbreiten getrennt je Party: Party 2 ist die letzte Spalte und
-       braucht nur so breit zu sein wie ihre eigenen Einträge. */
-    const wRole1 = Math.max(4, ...rows1.map(r => r.role.length));
-    const wRole2 = Math.max(4, ...rows2.map(r => r.role.length));
-    const wW1 = Math.max(6, ...rows1.map(r => r.weapon.length));
-    const wW2 = Math.max(6, ...rows2.map(r => r.weapon.length));
-    const wName = Math.min(14, Math.max(8, ...rows1.map(r => r.name.length)));
-    const sep = ' │ ';
-    const width1 = wRole1 + wW1 + wName + 2;
-
-    const cell1 = r => pad(r.role, wRole1) + ' ' + pad(r.weapon, wW1) + ' ' + pad(r.name, wName);
-    const cell2 = r => pad(r.role, wRole2) + ' ' + pad(r.weapon, wW2) + ' ' + r.name;
-    const blank = ' '.repeat(width1);
-
-    /* Party 1 und Party 2 nebeneinander (Code-Block = feste Spalten) */
-    if (rows1.length || rows2.length){
-      out.push('```');
-      out.push(pad(main[0].name, width1) + sep + (main[1] ? main[1].name : ''));
-      const lines = Math.max(rows1.length, rows2.length);
-      for (let i = 0; i < lines; i++){
-        const a = rows1[i] ? cell1(rows1[i]) : blank;
-        const b = rows2[i] ? cell2(rows2[i]) : '';
-        out.push((b ? a + sep + b : a).replace(/[ ]+$/, ''));
-      }
-      out.push('```');
-    }
+    main.forEach(pt => {
+      const rows = rowsOf(pt);
+      if (!rows.length) return;
+      out.push('', '👥 **' + pt.name + '**');
+      rows.forEach(r => out.push(line(r)));
+    });
 
     /* Alternativen: Reserve-Slots und nicht eingeplante Spieler */
     const placed = new Set();
@@ -2829,11 +2808,8 @@ const RB = (function(){
     });
 
     if (alts.length){
-      out.push('');
-      out.push('**Alternativen**');
-      out.push('```');
-      alts.forEach(r => out.push(pad(r.role, wRole1) + ' ' + pad(r.weapon, wW1) + ' ' + r.name));
-      out.push('```');
+      out.push('', '🪑 **Alternativen / Bank**');
+      alts.forEach(r => out.push(line(r)));
     }
 
     /* Ist-Stand je Rolle */
@@ -2844,15 +2820,15 @@ const RB = (function(){
       if (filled[g] != null) filled[g]++;
     }));
     out.push('');
-    out.push('Besetzt: Heiler ' + filled.Healer + ' · Tanks ' + filled.Tank
+    out.push('📊 **Besetzt:** Heiler ' + filled.Healer + ' · Tanks ' + filled.Tank
       + ' · Support ' + filled.Support + ' · DPS ' + filled.DPS
       + (plan.quota.Caller ? ' · Caller ' + filled.Caller : ''));
 
     const fresh = (S.pendingChanges || []).filter(c => c.role !== '—');
-    if (fresh.length) out.push('Neu: ' + fresh.map(c => '**' + c.name + '**').join(', '));
+    if (fresh.length) out.push('🆕 **Neu:** ' + fresh.map(c => '**' + c.name + '**').join(', '));
 
     let text = out.join('\n');
-    if (text.length > 1950) text = text.slice(0, 1900) + '\n… (gekürzt)';
+    if (text.length > 3800) text = text.slice(0, 3700) + '\n… (gekürzt)';
     return text;
   }
 
