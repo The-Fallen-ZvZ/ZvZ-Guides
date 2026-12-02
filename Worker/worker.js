@@ -483,7 +483,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-4';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-5';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -505,14 +505,19 @@ function discordAuth(env) {
   };
 }
 
-/** Eine Nachricht in einen Kanal posten. 1 = ok, 0 = fehlgeschlagen. */
-async function postChannel(env, channelId, content) {
+/** Eine Nachricht in einen Kanal posten (Text und/oder Embeds). 1 = ok, 0 = fehlgeschlagen. */
+async function postChannel(env, channelId, content, embeds) {
   if (!env.DISCORD_TOKEN || !channelId) return 0;
   try {
+    const payload = { content: String(content || '').slice(0, 1900) };
+    if (embeds && embeds.length) {
+      payload.embeds = embeds.slice(0, 10);
+      if (!payload.content) delete payload.content;
+    }
     const res = await fetch(DISCORD_API + '/channels/' + channelId + '/messages', {
       method: 'POST',
       headers: discordAuth(env),
-      body: JSON.stringify({ content: content.slice(0, 1900) })
+      body: JSON.stringify(payload)
     });
     if (res.ok) return 1;
     LAST_DISCORD = {
@@ -529,7 +534,7 @@ async function postChannel(env, channelId, content) {
 }
 
 /** Fallback: DM an alle Moderatoren. */
-async function dmMods(env, content) {
+async function dmMods(env, content, embeds) {
   const ids = String(env.DISCORD_USER_ID || '').split(',').map(s => s.trim()).filter(Boolean);
   let sent = 0;
   for (const id of ids) {
@@ -541,17 +546,17 @@ async function dmMods(env, content) {
       });
       if (!dm.ok) continue;
       const ch = await dm.json();
-      if (await postChannel(env, ch.id, content)) sent++;
+      if (await postChannel(env, ch.id, content, embeds)) sent++;
     } catch (e) { /* nächster Empfänger */ }
   }
   return sent;
 }
 
 /** Alle Meldungen gehen in den Moderations-Kanal; ohne Kanal-ID als DM. */
-async function notifyMods(env, content) {
+async function notifyMods(env, content, embeds) {
   if (!env.DISCORD_TOKEN) return 0;
-  if (env.DISCORD_CHANNEL_ID) return postChannel(env, env.DISCORD_CHANNEL_ID, content);
-  return dmMods(env, content);
+  if (env.DISCORD_CHANNEL_ID) return postChannel(env, env.DISCORD_CHANNEL_ID, content, embeds);
+  return dmMods(env, content, embeds);
 }
 
 /** Merker "dieser Text ist raus" (pro Kanal und Text-Hash). */
@@ -564,8 +569,8 @@ function sentKey(env, hash) {
  * Von mehreren gleichzeitigen Aufrufen (mehrere Tabs, Roster-Poll, Cron)
  * gewinnt dadurch genau einer – alle anderen sehen den fremden Anspruch.
  */
-async function claimSend(env, content) {
-  const hash = hashText(content);
+async function claimSend(env, content, embeds) {
+  const hash = hashText(String(content || '') + '\n--\n' + JSON.stringify(embeds || []));
   const key = sentKey(env, hash);
 
   const prev = await kvGet(env, key);
@@ -587,12 +592,12 @@ async function claimSend(env, content) {
  * Damit kann derselbe Text nicht mehrfach rausgehen, auch wenn mehrere
  * Geraete/Tabs denselben Request im selben Moment schicken.
  */
-async function sendOnce(env, content) {
-  const claim = await claimSend(env, content);
+async function sendOnce(env, content, embeds) {
+  const claim = await claimSend(env, content, embeds);
   if (!claim.token) {
     return { sent: 0, duplicate: true, state: claim.state, at: claim.at };
   }
-  const sent = await notifyMods(env, content);
+  const sent = await notifyMods(env, content, embeds);
   if (sent > 0) {
     await kvPut(env, claim.key, { state: 'sent', at: Date.now(), hash: claim.hash }, SEND_LEDGER_TTL);
   } else {
@@ -684,7 +689,27 @@ async function upsertCompMessage(env, scope, content){
 
   const key = compMsgKey(env, scope);
   const prev = await kvGet(env, key);
-  const body = JSON.stringify({ content: content.slice(0, 1990), allowed_mentions: { parse: [] } });
+
+  /* Optik: als Embed-Karte mit Titel, Accent-Rand und Footer. Der Text bleibt
+     die Quelle; die erste fette Zeile wird der Embed-Titel. */
+  const text = String(content || '');
+  const head = text.match(/^\*\*([^*\n]+)\*\*\s*\n?/);
+  let payload;
+  if (head) {
+    payload = {
+      allowed_mentions: { parse: [] },
+      embeds: [{
+        title: ('⚔️ ' + head[1]).slice(0, 250),
+        description: (text.slice(head[0].length) || text).slice(0, 4096),
+        color: 0xc4a1ff,
+        footer: { text: 'The-Fallen · automatisch aktualisiert' },
+        timestamp: new Date().toISOString()
+      }]
+    };
+  } else {
+    payload = { content: text.slice(0, 1990), allowed_mentions: { parse: [] } };
+  }
+  const body = JSON.stringify(payload);
 
   if (prev && prev.id) {
     const res = await fetch(DISCORD_API + '/channels/' + channel + '/messages/' + prev.id, {
@@ -1362,30 +1387,40 @@ async function sendDeathAlerts(env, fresh) {
   const byBattle = new Map();
   for (const a of fresh) {
     const key = String(a.battleId);
-    if (!byBattle.has(key)) byBattle.set(key, { t: a.t, mass: a.mass, opp: a.opp, rows: [] });
+    if (!byBattle.has(key)) byBattle.set(key, { id: a.battleId, t: a.t, mass: a.mass, opp: a.opp, rows: [] });
     byBattle.get(key).rows.push(a);
   }
 
-  const blocks = [...byBattle.values()]
-    .sort((x, y) => y.t - x.t)
-    .map(b => {
-      const when = new Date(b.t).toLocaleString('de-DE', {
-        timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-      });
-      const head = '**' + when + ' Uhr' + (b.mass ? ' · ' + b.mass + ' Mann' : '') + '**'
-        + (b.opp ? '\nGegner: ' + b.opp : '');
-      const lines = b.rows
-        .sort((x, y) => y.deaths - x.deaths || y.kills - x.kills)
-        .map(a => '- **' + a.name + '**: ' + a.deaths + ' Tode, ' + a.kills + ' Kills');
-      return head + '\n' + lines.join('\n');
-    });
+  const groups = [...byBattle.values()].sort((x, y) => y.t - x.t);
 
-  const content = '**Todes-Warnung**\n'
-    + 'Mehrfach-Tode im jeweiligen Battle (keine Summe über mehrere Fights):\n\n'
-    + blocks.join('\n\n');
+  const embeds = groups.map(b => {
+    const when = new Date(b.t).toLocaleString('de-DE', {
+      timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+    const sorted = b.rows.slice().sort((x, y) => y.deaths - x.deaths || y.kills - x.kills);
+    const fields = sorted.slice(0, 24).map(a => ({
+      name: String(a.name || '?').slice(0, 250),
+      value: '**' + a.deaths + '** Tode · ' + a.kills + ' Kills',
+      inline: true
+    }));
+    if (sorted.length > 24) {
+      fields.push({ name: '…', value: '+' + (sorted.length - 24) + ' weitere', inline: true });
+    }
+    const embed = {
+      title: '☠️ ' + when + ' Uhr' + (b.mass ? ' · ' + b.mass + ' Mann' : ''),
+      color: 0xff6b6b,
+      fields,
+      footer: { text: 'The-Fallen · ' + sorted.length + ' Spieler mit 2+ Toden' }
+    };
+    if (b.opp) embed.description = 'Gegner: **' + b.opp + '**';
+    if (b.id) embed.url = 'https://www.albionzvz.com/battles/' + b.id;
+    return embed;
+  });
+
+  const content = '**☠️ Todes-Warnung** · ' + groups.length + (groups.length === 1 ? ' Fight' : ' Fights');
 
   /* Cron und manuelle Abfrage koennen gleichzeitig laufen – nur einer sendet */
-  const out = await sendOnce(env, content);
+  const out = await sendOnce(env, content, embeds);
   return out.sent;
 }
 

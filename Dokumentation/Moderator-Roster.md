@@ -66,6 +66,8 @@ Alle Meldungen gehen in den Kanal aus `DISCORD_CHANNEL_ID` (Feedback, Comp, Tode
 
 **Eine Nachricht pro Event, die aktualisiert wird** (seit 2026-11-16):
 
+Seit `2026-12-02-5` wird der Text als **Embed-Karte** gepostet: oben der Titel `⚔️ THE-FALLEN · <Event>`, darunter die Tabelle/Alternativen als Beschreibung, unten der Footer „The-Fallen · automatisch aktualisiert" mit Zeitstempel. Der Accent-Rand ist lila (`#c4a1ff`). Der Text bleibt die Quelle – beide Wege (Seite und Cron) erzeugen dieselbe Karte.
+
 ````
 **THE-FALLEN · ZVZ Test Event**
 Stand 16.11., 14:32 · 18 angemeldet
@@ -187,20 +189,22 @@ Unter der Comp sitzt das Panel **Änderungen** (volle Breite). Es zeigt dieselbe
 
 ## Todes-Erinnerung im Kanal
 
-Der Cron-Trigger (`0 * * * *`) prüft die **letzten 3 ZvZ-Battles**. Wer in einem dieser Battles **mindestens 2 Tode** hat, löst eine Nachricht aus:
+Der Cron-Trigger (`0 * * * *`) prüft die **letzten 3 ZvZ-Battles**. Wer in einem dieser Battles **mindestens 2 Tode** hat, löst eine Embed-Karte pro Fight aus:
 
 ```
-**Todes-Warnung**
-Mehrfach-Tode im jeweiligen Battle (keine Summe über mehrere Fights):
+☠️ 01.12., 19:49 Uhr · 22 Mann          (Titel verlinkt das Battleboard)
+Gegner: D Y N A M O, The Last Laugh, MischieW
 
-**01.12., 19:49 Uhr · 22 Mann**
-Gegner: D Y N A M O, The Last Laugh
-- **DerBerg**: 3 Tode, 1 Kills
-- **PDragonyx**: 2 Tode, 1 Kills
+DerBerg      3 Tode · 1 Kills      PDragonyx   2 Tode · 1 Kills
+Thaitastic   2 Tode · 1 Kills      Twarj       2 Tode · 0 Kills
+Pinsel       2 Tode · 0 Kills      Nootka      2 Tode · 0 Kills
+
+The-Fallen · 6 Spieler mit 2+ Toden
 ```
 
 - **Exakt pro Battle:** Die Zahl ist immer der Tod in genau diesem Fight – keine Summe über mehrere Battles. Das war die Ursache der scheinbaren Doppelmeldungen (4 → 6 Tode).
-- **Eine Nachricht pro Battle**, gruppiert und nach Toden sortiert; mehrere neue Battles stehen als getrennte Blöcke in einer Discord-Nachricht.
+- **Eine Embed-Karte pro Battle**, Felder pro Spieler (drei pro Zeile), nach Toden sortiert; bei mehreren neuen Battles stehen bis zu 10 Karten in einer Discord-Nachricht.
+- **Titel verlinkt** `https://www.albionzvz.com/battles/<id>`, damit jeder die Zahlen direkt prüfen kann.
 - **Merker** `rb:alert:<guild>:<battleId>:<name>` im KV (30 Tage): jede Warnung kommt genau einmal, auch wenn Cron und manueller Aufruf parallel laufen.
 - **Erst nach dem Kampfende:** gemeldet wird frühestens 45 Minuten nach `endTime`, und nur wenn `playerStats`-Tode und Killfeed-Einträge **1:1 übereinstimmen**. Weicht beides ab, wird der Fight übersprungen und nach 10 Minuten erneut geprüft.
 - **Battle-Liste 15 Minuten gecacht** (vorher 12 h). Ein Fight, der nach dem Cache geschrieben wurde, erscheint damit spätestens beim nächsten Cron-Lauf und nicht erst 12 Stunden später.
