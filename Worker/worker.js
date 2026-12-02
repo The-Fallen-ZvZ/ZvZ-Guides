@@ -417,7 +417,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-11-21-1';       // erscheint in /health – zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-1';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -2200,6 +2200,18 @@ async function handleRegear(request, env, url) {
   return rgJson({ ok: true, state: rgPublicState(st), result, leadConfigured: rgLeadConfigured(env) });
 }
 
+async function handleAuth(request, env, url) {
+  const headers = {
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-store',
+    'Content-Type': 'application/json'
+  };
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
+    return new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401, headers });
+  }
+  return new Response(JSON.stringify({ ok: true }), { headers });
+}
+
 /* ============================================================
    FETCH-HANDLER
    ============================================================ */
@@ -2220,6 +2232,11 @@ export default {
     // ==========================================
     // 0. REGEAR-LAGER
     // ==========================================
+    if (url.pathname === '/auth') {
+      try { return await handleAuth(request, env, url); }
+      catch (e) { return new Response(JSON.stringify({ error: 'auth_failed' }), { status: 500, headers: corsHeaders }); }
+    }
+
     if (url.pathname === '/regear/auth') {
       try { return await handleRegearAuth(request, env, url); }
       catch (e) { return rgJson({ error: 'regear_auth_failed', detail: String(e && e.message || e) }, 500); }
@@ -2343,8 +2360,12 @@ export default {
         const list = await env.FEEDBACK_TF.list();
         const feedbacks = [];
 
-        for (const key of list.keys) {
-          if(key.name.startsWith('content_')) continue; // Ignoriere Content-Daten
+        const keys = list.keys
+          .filter(k => /^\d+$/.test(k.name))
+          .sort((a, b) => Number(b.name) - Number(a.name))
+          .slice(0, 40);
+
+        for (const key of keys) {
           const value = await env.FEEDBACK_TF.get(key.name);
           if (value) {
             const parsed = JSON.parse(value);

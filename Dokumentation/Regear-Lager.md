@@ -88,7 +88,7 @@ Der Mod-Key bleibt der **Lese-Schlüssel**. Schreiben dürfen nur die drei Leitu
 **Empfohlener Weg – drei persönliche Codes:**
 
 1. Jeder der drei bekommt einen langen Zufallscode (z. B. 48 Hex-Zeichen).
-2. In Cloudflare liegen nur die **SHA-256-Hashes** als Secrets: `LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO`.
+2. In Cloudflare liegen nur die **SHA-256-Hashes** als Secrets: `LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO`. Die konkreten Hashes und die lokale, verschlüsselte Ablage stehen in [[00_KI-System/Sicherheit/Leitungs-Codes|Leitungs-Codes]] (außerhalb des öffentlichen Repos).
 3. Die Seite fragt einmal pro Gerät **Name + Code** ab und merkt ihn lokal.
 4. Jede Schreibaktion sendet `X-Lead-Name` und `X-Lead-Code`; der Worker hasht und vergleicht.
 5. `by` im Log kommt aus dem **verifizierten Namen**, nicht aus dem Request-Body.

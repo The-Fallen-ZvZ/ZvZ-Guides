@@ -970,15 +970,21 @@ async function adminLogin(e){
     }
     if (!modKey) return;
 
-    let ok = false;
+    let ok = false, status = 0, network = false;
     try {
-        const res = await fetch(`${FEEDBACK_ENDPOINT}/?key=${encodeURIComponent(modKey)}`);
+        let res = await fetch(`${FEEDBACK_ENDPOINT}/auth?key=${encodeURIComponent(modKey)}`);
+        if (res.status === 404) res = await fetch(`${FEEDBACK_ENDPOINT}/health?key=${encodeURIComponent(modKey)}`);
+        status = res.status;
         ok = res.ok;
-    } catch (err) { ok = false; }
+    } catch (err) { network = true; }
 
     if (!ok) {
         sessionStorage.removeItem('feedbackModKey');
-        alert("Moderatoren-Key ungültig oder Server nicht erreichbar.");
+        alert(network
+            ? "Server nicht erreichbar. Bitte später erneut versuchen."
+            : status === 401
+                ? "Moderatoren-Key ungültig. Bitte den aktuellen Key eingeben."
+                : `Serverfehler (HTTP ${status}). Bitte später erneut versuchen.`);
         return;
     }
 
