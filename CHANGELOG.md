@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-02 – Multi-Killboard und Gilden mit Allianz-Tag
+
+- **Multi-Battle:** In der Battles-Tabelle gibt es pro Fight ein Häkchen. Zwei bis zwölf Fights auswählen → **Multi-Killboard (N)** öffnet `albionzvz.com/battles/combined?server=europe&guildId=…&guildName=The-Fallen&battleIds=…`. AlbionZvZ führt die Fights dort in einem Board zusammen.
+- **Auswahl-Komfort:** „Alle wählen" nimmt die ersten 12 der aktuell gefilterten Liste, „Auswahl löschen" leert sie. Über 12 zeigt die Seite einen Hinweis, weil AlbionZvZ nur 12 Fights kombiniert. Ausgewählte Zeilen sind hinterlegt.
+- **Gilden-Spalte:** Statt nur der Gegner stehen jetzt **alle beteiligten Gilden** mit **Allianz-Tag** (z. B. `The-Fallen [ROID]`, `The Last Laugh [APE]`). Unsere Gilde ist zuerst und grün hervorgehoben; ab sechs Gilden werden die restlichen als `+N` mit Tooltip zusammengefasst.
+- **Detail-Abfrage:** Die Tabelle im Modal listet alle Gilden mit Spalte **Allianz**, unsere Zeile markiert als `(wir)`.
+- **Worker `2026-12-02-3`:** `/battles` liefert zusätzlich `guilds[]` (alle Beteiligten, `us: true` für uns), `alliance` je Gilde und `combinedBase` für den Multi-Link.
+- **Tests:** Worker-Integration (eigene Gilde zuerst, Allianz-Tags, combinedBase), Headless-Chrome (Häkchen, Zähler, Multi-URL, Modal mit `(wir)` und `[ROID]`, Filter, Zeitraum).
+
 ### 2026-12-02 – Todeszahlen 1:1, keine Doppelmeldung, Battles-Tab
 
 - **Doppelmeldung erklärt:** Die Todeswarnung hat die Summe über die letzten 3 Battles gezeigt, nicht den Tod im jeweiligen Fight. Dadurch wurde PDragonyx um 20:01 mit 4 Toden und um 08:01 mit 6 Toden gemeldet – es war dieselbe Person, nur eine neue Summe. Zusätzlich war die Battle-Liste **12 Stunden** gecacht; ein Fight nach dem Cache-Schreiben tauchte erst 12 h später auf.

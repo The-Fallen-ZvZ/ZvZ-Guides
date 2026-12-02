@@ -356,6 +356,8 @@ async function handleBattles(request, env, url) {
       const others = gs.filter(g => g.id !== guild);
       const enemies = others.filter(g => !us.alliance || g.alliance !== us.alliance);
       const opp = (enemies.length ? enemies : others).slice().sort((a, b) => (b.mass || 0) - (a.mass || 0));
+      const ordered = gs.slice().sort((a, b) =>
+        (b.id === guild ? 1 : 0) - (a.id === guild ? 1 : 0) || (b.mass || 0) - (a.mass || 0));
       const kills = us.kills != null ? us.kills : r.kills;
       const deaths = us.deaths != null ? us.deaths : r.deaths;
       return {
@@ -367,8 +369,19 @@ async function handleBattles(request, env, url) {
         deaths: deaths || 0,
         result: (kills || 0) > (deaths || 0) ? 'win' : (kills || 0) < (deaths || 0) ? 'loss' : 'even',
         opponents: opp.map(g => ({ name: g.name, mass: g.mass, kills: g.kills, deaths: g.deaths, alliance: g.alliance })),
-        allGuilds: others.map(g => g.name),
-        url: 'https://www.albionzvz.com/battles/' + r.id
+        guilds: ordered.map(g => ({
+          id: g.id,
+          name: g.name,
+          mass: g.mass,
+          kills: g.kills,
+          deaths: g.deaths,
+          alliance: g.alliance || null,
+          us: g.id === guild
+        })),
+        allGuilds: ordered.map(g => g.name),
+        url: 'https://www.albionzvz.com/battles/' + r.id,
+        combinedBase: 'https://www.albionzvz.com/battles/combined?server=europe&guildId='
+          + encodeURIComponent(guild) + '&guildName=' + encodeURIComponent((us && us.name) || 'The-Fallen')
       };
     })
     .sort((a, b) => new Date(b.start) - new Date(a.start));
@@ -470,7 +483,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-2';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-3';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)

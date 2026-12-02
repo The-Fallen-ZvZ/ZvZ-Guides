@@ -23,8 +23,8 @@
 - [ ] [[Bedienungsanleitung]] und [[Fehler]] mit Inhalten füllen
 - [x] [[02_Projekte/HTML-App/Dokumentation/Regear-Lager|Regear-Lager]] umsetzen (HTML + Worker; Deploy/Secrets offen)
 - [ ] Cloudflare-Worker deployen und Leitungs-Codes setzen (`LEAD_RELGOK`, `LEAD_AMAYANA`, `LEAD_TAKUMOTO`)
-- [ ] Worker-Version `2026-12-02-2` deployen (Todeszahlen pro Battle, `/battles`, Massenfilter 15–60)
-- [ ] Nach dem Deploy prüfen: `/health` zeigt `2026-12-02-2`; nächste Todeswarnung nennt genau einen Fight mit exakten Toden
+- [ ] Worker-Version `2026-12-02-3` deployen (Todeszahlen pro Battle, `/battles`, Multi-Killboard, Massenfilter 15–60)
+- [ ] Nach dem Deploy prüfen: `/health` zeigt `2026-12-02-3`; nächste Todeswarnung nennt genau einen Fight mit exakten Toden
 - [ ] Regear-Sollwerte und Rüstungsteile mit Relgok/Takumoto/Amayana abstimmen
 
 ## Hinweise

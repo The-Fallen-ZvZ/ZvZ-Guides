@@ -3507,7 +3507,7 @@ const RS = (function(){
   const S = {
     tab: 'overview', window: '30d', stats: null, recent: null, battles: null,
     filter: '', minDeaths: 0, sort: 'deaths', dir: -1, loading: false, error: '',
-    opp: 'all', days: 14
+    opp: 'all', days: 14, sel: []
   };
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3678,12 +3678,34 @@ const RS = (function(){
       ${rows.length ? '' : '<p class="rb-msg">Kein Treffer.</p>'}`;
   }
 
+  function battleList() {
+    const all = (S.battles && S.battles.battles) || [];
+    return S.opp === 'all' ? all : all.filter(b => (b.opponents || []).some(o => o.name === S.opp));
+  }
+
+  const guildTag = g => `
+    <span class="${g.us ? 'rb-green' : ''}" style="${g.us ? 'font-weight:600' : ''}" title="${esc(g.name)}${g.alliance ? ' · Allianz ' + esc(g.alliance) : ''}">
+      ${esc(g.name)}${g.alliance ? ` <span class="mut">[${esc(g.alliance)}]</span>` : ''}
+    </span>`;
+
+  function guildCell(b) {
+    const gs = b.guilds && b.guilds.length
+      ? b.guilds
+      : [{ name: 'The-Fallen', alliance: null, us: true }].concat((b.opponents || []).map(o => ({ name: o.name, alliance: o.alliance, us: false })));
+    const shown = gs.slice(0, 5);
+    const rest = gs.slice(5);
+    return `<div style="display:flex;flex-wrap:wrap;gap:2px 10px;font-size:.74rem;line-height:1.35">
+      ${shown.map(guildTag).join('')}
+      ${rest.length ? `<span class="mut" title="${esc(rest.map(g => g.name + (g.alliance ? ' [' + g.alliance + ']' : '')).join(', '))}">+${rest.length}</span>` : ''}
+    </div>`;
+  }
+
   function battlesHtml() {
     if (!S.battles) return '<p class="rb-msg">Lade Battles…</p>';
     const all = S.battles.battles || [];
     const names = [...new Set(all.flatMap(b => (b.opponents || []).map(o => o.name)))]
       .sort((a, b) => a.localeCompare(b, 'de'));
-    const list = S.opp === 'all' ? all : all.filter(b => (b.opponents || []).some(o => o.name === S.opp));
+    const list = battleList();
     const opt = ['all', ...names]
       .map(n => `<option value="${esc(n)}" ${n === S.opp ? 'selected' : ''}>${n === 'all' ? 'alle Gegner' : esc(n)}</option>`)
       .join('');
@@ -3692,20 +3714,25 @@ const RS = (function(){
       : r === 'loss'
         ? '<span class="rb-red">Niederlage</span>'
         : '<span class="mut">Unentschieden</span>';
+    const selCount = S.sel.length;
 
     return `<div class="rb-bar" style="margin:8px 10px 10px">
         <select onchange="RS.setOpp(this.value)">${opt}</select>
         <select onchange="RS.setDays(this.value)">
           ${[3, 7, 14, 30, 90].map(d => `<option value="${d}" ${d === S.days ? 'selected' : ''}>${d} Tage</option>`).join('')}
         </select>
+        <button class="b small" onclick="RS.selectAll()">Alle wählen</button>
+        <button class="b small" ${selCount < 2 ? 'disabled' : ''} onclick="RS.openMulti()">Multi-Killboard (${selCount})</button>
+        <button class="b small" ${selCount ? '' : 'disabled'} onclick="RS.clearSel()">Auswahl löschen</button>
         <span class="mut" style="font-size:.78rem">${list.length} von ${all.length} Fights · Stand ${new Date(S.battles.fetchedAt).toLocaleString('de-DE')}</span>
-        <span class="mut" style="font-size:.78rem">Zeile anklicken für die Detail-Abfrage.</span>
       </div>
+      <p class="rb-msg mut" style="font-size:.74rem;margin:0 10px 8px">Häkchen setzen (max. 12) und <b>Multi-Killboard</b> öffnen – AlbionZvZ führt die Fights dann in einem Board zusammen. Zeile anklicken für die Detail-Abfrage.</p>
       <div class="tw"><table class="rg-table">
-        <tr><th>Datum</th><th>Gegner</th><th>Masse</th><th>Kills</th><th>Tode</th><th>Ergebnis</th><th></th></tr>
-        ${list.map(b => `<tr style="cursor:pointer" onclick="RS.openBattle(${b.id})">
+        <tr><th></th><th>Datum</th><th>Gilden</th><th>Masse</th><th>Kills</th><th>Tode</th><th>Ergebnis</th><th></th></tr>
+        ${list.map(b => `<tr style="cursor:pointer${S.sel.includes(b.id) ? ';background:var(--hv)' : ''}" onclick="RS.openBattle(${b.id})">
+          <td class="n"><input type="checkbox" ${S.sel.includes(b.id) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="RS.toggleSel(${b.id})" title="Für Multi-Killboard auswählen"></td>
           <td class="n">${fmtBattle(b.start)}</td>
-          <td>${esc((b.opponents || []).map(o => o.name).join(', ') || '–')}</td>
+          <td>${guildCell(b)}</td>
           <td class="n">${b.mass}</td>
           <td class="n rb-green">${b.kills}</td>
           <td class="n rb-red">${b.deaths}</td>
@@ -3720,25 +3747,59 @@ const RS = (function(){
     day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
   });
 
+  function toggleSel(id) {
+    const i = S.sel.indexOf(id);
+    if (i >= 0) S.sel.splice(i, 1);
+    else S.sel.push(id);
+    render();
+  }
+
+  function clearSel() {
+    S.sel = [];
+    render();
+  }
+
+  function selectAll() {
+    S.sel = battleList().slice(0, 12).map(b => b.id);
+    render();
+  }
+
+  function openMulti() {
+    if (S.sel.length < 2) return;
+    if (S.sel.length > 12) {
+      alert('AlbionZvZ kombiniert höchstens 12 Fights. Bitte die Auswahl auf 12 reduzieren.');
+      return;
+    }
+    const url = 'https://www.albionzvz.com/battles/combined?server=europe'
+      + '&guildId=' + encodeURIComponent(RB_GUILD_ID)
+      + '&guildName=The-Fallen'
+      + '&battleIds=' + S.sel.join(',');
+    window.open(url, '_blank', 'noopener');
+  }
+
   function openBattle(id) {
     const b = ((S.battles && S.battles.battles) || []).find(x => x.id === id);
     const el = byId('rs-battle');
     if (!b || !el) return;
     const res = b.result === 'win' ? 'Sieg' : b.result === 'loss' ? 'Niederlage' : 'Unentschieden';
     const cls = b.result === 'win' ? 'rb-green' : b.result === 'loss' ? 'rb-red' : 'mut';
-    const rows = (b.opponents || []).map(o => `<tr>
-      <td class="n">${esc(o.name)}</td>
-      <td class="n">${o.mass || 0}</td>
-      <td class="n rb-green">${o.kills || 0}</td>
-      <td class="n rb-red">${o.deaths || 0}</td>
+    const gs = b.guilds && b.guilds.length
+      ? b.guilds
+      : [{ name: 'The-Fallen', alliance: null, us: true }].concat((b.opponents || []).map(o => ({ name: o.name, alliance: o.alliance, us: false })));
+    const rows = gs.map(g => `<tr style="${g.us ? 'background:var(--hv)' : ''}">
+      <td class="n">${g.us ? '<b>' + esc(g.name) + '</b> <span class="mut">(wir)</span>' : esc(g.name)}</td>
+      <td class="n">${g.alliance ? '<span class="mut">[' + esc(g.alliance) + ']</span>' : '–'}</td>
+      <td class="n">${g.mass || 0}</td>
+      <td class="n rb-green">${g.kills || 0}</td>
+      <td class="n rb-red">${g.deaths || 0}</td>
     </tr>`).join('');
 
     el.innerHTML = `<div class="rb-overlay open" onclick="if(event.target===this)RS.closeBattle()"><div class="rb-modal">
       <h3>${fmtBattle(b.start)} · ${b.mass} Mann</h3>
       <p class="${cls}" style="margin:0 0 8px;font-weight:600">${res} · ${b.kills} Kills / ${b.deaths} Tode</p>
-      <div class="sec">Gegner</div>
-      <table class="rg-table"><tr><th>Gilde</th><th>Masse</th><th>Kills</th><th>Tode</th></tr>
-        ${rows || '<tr><td colspan="4" class="mut">Keine Gegnerdaten</td></tr>'}
+      <div class="sec">Gilden im Fight (mit Allianz-Tag)</div>
+      <table class="rg-table"><tr><th>Gilde</th><th>Allianz</th><th>Masse</th><th>Kills</th><th>Tode</th></tr>
+        ${rows || '<tr><td colspan="5" class="mut">Keine Gildendaten</td></tr>'}
       </table>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
         <button class="b small" onclick="RS.closeBattle()">Schließen</button>
@@ -3817,7 +3878,7 @@ const RS = (function(){
     load(S.tab, false);
   }
 
-  return { page, init, setTab, setWindow, setFilter, setMinDeaths, sortBy, refresh, setOpp, setDays, openBattle, closeBattle };
+  return { page, init, setTab, setWindow, setFilter, setMinDeaths, sortBy, refresh, setOpp, setDays, openBattle, closeBattle, toggleSel, clearSel, selectAll, openMulti };
 })();
 
 /* ============================================================
