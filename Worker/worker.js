@@ -483,7 +483,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-3';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-4';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -1447,6 +1447,31 @@ async function handleAlerts(request, env, url) {
   if (url.searchParams.get('reset') === '1') {
     try { reset = await resetAlertMarks(env, guild, name); }
     catch (e) { reset = 0; }
+  }
+
+  /* Einmal-Bericht: aktuellen Stand der letzten 3 Battles posten, ohne Merker zu ändern. */
+  if (url.searchParams.get('report') === '1') {
+    let rep;
+    try { rep = await collectDeathAlerts(env, guild); }
+    catch (e) { return rosterJson({ error: 'alerts_unreachable', detail: String(e && e.message || e) }, 502); }
+    const sent = url.searchParams.get('notify') === '0' ? 0 : await sendDeathAlerts(env, rep.alerts);
+    return rosterJson({
+      guild,
+      report: true,
+      battles: rep.battles,
+      minDeaths: ALERT_MIN_DEATHS,
+      total: rep.alerts.length,
+      sent,
+      details: rep.alerts.slice(0, 60).map(a => ({
+        name: a.name,
+        deaths: a.deaths,
+        kills: a.kills,
+        battleId: a.battleId,
+        time: new Date(a.t).toISOString(),
+        mass: a.mass
+      })),
+      checkedAt: new Date().toISOString()
+    });
   }
 
   let res;

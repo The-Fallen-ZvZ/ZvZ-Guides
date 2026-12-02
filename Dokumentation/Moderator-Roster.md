@@ -215,6 +215,10 @@ Gegner: D Y N A M O, The Last Laugh
 GET /alerts?guild=<id>&key=<mod-key>&notify=0&force=1
 #    Antwort: details[] mit name, deaths, kills, battleId, time, mass
 
+# Einmal-Bericht: aktuellen Stand der letzten 3 Battles jetzt posten
+# (ändert keine Merker, gleicher Text wird per Hash nicht doppelt gesendet)
+GET /alerts?guild=<id>&key=<mod-key>&report=1&force=1
+
 # Merker eines Spielers löschen, damit die nächste Prüfung wieder meldet
 GET /alerts?guild=<id>&key=<mod-key>&reset=1&name=<Spieler>
 ```

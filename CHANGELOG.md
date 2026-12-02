@@ -18,7 +18,8 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 - **Auswahl-Komfort:** „Alle wählen" nimmt die ersten 12 der aktuell gefilterten Liste, „Auswahl löschen" leert sie. Über 12 zeigt die Seite einen Hinweis, weil AlbionZvZ nur 12 Fights kombiniert. Ausgewählte Zeilen sind hinterlegt.
 - **Gilden-Spalte:** Statt nur der Gegner stehen jetzt **alle beteiligten Gilden** mit **Allianz-Tag** (z. B. `The-Fallen [ROID]`, `The Last Laugh [APE]`). Unsere Gilde ist zuerst und grün hervorgehoben; ab sechs Gilden werden die restlichen als `+N` mit Tooltip zusammengefasst.
 - **Detail-Abfrage:** Die Tabelle im Modal listet alle Gilden mit Spalte **Allianz**, unsere Zeile markiert als `(wir)`.
-- **Worker `2026-12-02-3`:** `/battles` liefert zusätzlich `guilds[]` (alle Beteiligten, `us: true` für uns), `alliance` je Gilde und `combinedBase` für den Multi-Link.
+- **Worker `2026-12-02-4`:** `/battles` liefert zusätzlich `guilds[]` (alle Beteiligten, `us: true` für uns), `alliance` je Gilde und `combinedBase` für den Multi-Link.
+- **Einmal-Bericht:** `GET /alerts?guild=…&report=1&force=1` postet den aktuellen Stand der letzten 3 Battles sofort im neuen Format, ohne Merker zu löschen. Der Text wird per Hash nicht doppelt gesendet.
 - **Tests:** Worker-Integration (eigene Gilde zuerst, Allianz-Tags, combinedBase), Headless-Chrome (Häkchen, Zähler, Multi-URL, Modal mit `(wir)` und `[ROID]`, Filter, Zeitraum).
 
 ### 2026-12-02 – Todeszahlen 1:1, keine Doppelmeldung, Battles-Tab
