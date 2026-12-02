@@ -1,13 +1,14 @@
 # Regear-Lager (Hideout)
 
-Stand: 01.12.2026 · **eingebaut** · Deploy und Leitungs-Codes offen
+Stand: 02.12.2026 · **öffentlich lesbar** · Worker-Deploy `2026-12-02-9` offen
 
-Neue Moderatoren-Seite `#admin-regear`: Bestand der Hideout-Tabs **ZvZ Rekruten** und **ZvZ Abgabe (Mitglieder)**. Die Item-Liste und die Sollmengen legt die Gildenleitung einmalig selbst fest. Laufende Änderungen kommen über ein **Chestlog** (Upload oder Einzelbuchung) und stehen danach als **Historie-Feed** auf der Seite.
+Öffentliche Seite `#regear`: Bestand der Hideout-Tabs **ZvZ Rekruten** und **ZvZ Abgabe (Mitglieder)**. Die Item-Liste und die Sollmengen legt die Gildenleitung einmalig selbst fest. Laufende Änderungen kommen über ein **Chestlog** (Upload oder Einzelbuchung) und stehen danach als **Historie-Feed** auf der Seite.
 
 > [!success] Umgesetzt
-> - `#admin-regear` mit `RL`-Modul in `Anwendung/index.html`
+> - `#regear` als eigener öffentlicher Tab (Sidebar „Regear-Lager"), `#admin-regear` leitet um
+> - `RL`-Modul in `Anwendung/index.html`
 > - Katalog `Anwendung/regear-catalog.json` (4.992 Items, Icons vom offiziellen Renderdienst)
-> - Worker `GET/POST /regear`, `POST /regear/auth`; Zustand in `FEEDBACK_TF`
+> - Worker `GET /regear` (öffentlich), `POST /regear` (Leitungscode), `POST /regear/auth`; Zustand in `FEEDBACK_TF`
 > - Setup, Baseline, Chestlog-Import, Filter/Suche, Historie, Undo, Leitungs-Codes
 >
 > [!warning] Noch offen
@@ -20,8 +21,9 @@ Neue Moderatoren-Seite `#admin-regear`: Bestand der Hideout-Tabs **ZvZ Rekruten*
 | Frage | Entscheidung |
 | --- | --- |
 | Was zeigt die Seite? | Ist- und Sollbestand **je Item**, nicht je starrem Set |
+| Wer sieht? | Alle – eigener öffentlicher Tab `#regear` |
 | Wer richtet ein? | Nur Gildenleitung: **Relgok, Takumoto, Amayana** |
-| Wer bucht? | Alle Mods (Ausgabe, Einlage, Korrektur); Setup nur Leitung |
+| Wer bucht? | Nur Gildenleitung mit persönlichem Leitungscode |
 | Wie kommt der Bestand rein? | Chestlog-Upload (CSV/TXT/Paste) **oder** Einzelbuchung |
 | Was passiert beim Upload? | Neue Log-Zeilen werden erkannt, Vorschau → bestätigen → Bestand fortschreiben + Historie |
 | Filter | `Alle Items`, `Waffen`, `Rüstungen`, `Capes & Food`, `Melee Clap`, `Loot`, Suche |
@@ -32,33 +34,23 @@ Neue Moderatoren-Seite `#admin-regear`: Bestand der Hideout-Tabs **ZvZ Rekruten*
 
 ## Zugriff und Sichtbarkeit
 
-**Standard: nicht öffentlich.** Die Seite liegt im Admin-Bereich, die Daten kommen ausschließlich über `/regear` mit gültigem Mod-Key. Ohne Key antwortet der Worker `401`. Im statischen HTML steht kein Bestand, im `localStorage` wird nichts gespeichert.
+**Seit 2026-12-02 öffentlich lesbar.** Die Seite ist ein eigener öffentlicher Tab **`#regear`** (Sidebar „Regear-Lager"). `GET /regear` liefert den Bestand **ohne Key**; im statischen HTML steht kein Bestand, geladen wird live aus dem KV. `#admin-regear` leitet auf `#regear` um.
 
-Aber: Der Mod-Key ist ein **gemeinsames Passwort**, keine persönliche Anmeldung.
+**Schreiben** darf nur die Gildenleitung:
+
+- `POST /regear/auth { name, code }` prüft den persönlichen Code – **ohne Mod-Key**.
+- `POST /regear` akzeptiert nur `X-Lead-Name`/`X-Lead-Code`; der Mod-Key allein reicht nicht, sobald `LEAD_*` gesetzt sind.
+- Ohne `LEAD_*` bleibt der Mod-Key der Schreibschlüssel (Übergang).
 
 | Punkt | Konsequenz |
 | --- | --- |
-| Wer den Key hat | sieht und ändert alles – alle Mods, aber auch jedes Mitglied, dem der Key weitergegeben wird |
-| `by` im Log | ist eine Angabe, keine kryptografische Identität; technisch fälschbar |
-| Key im Browser | liegt in `sessionStorage`, wird als `?key=` gesendet → kann in History, Logs oder über Referrer auftauchen |
-| GitHub Pages | die Seite ist öffentlich, die Daten sind es nicht; der Key bleibt ein Cloudflare-Secret |
+| Wer die Seite öffnet | sieht Bestand, Soll, Historie und die Spieler-Details der letzten Importe |
+| Wer schreiben will | braucht den persönlichen Leitungscode (Relgok, Amayana, Takumoto) |
+| `by` im Log | ist die Leitung; Importe nennen die Spieler aus dem Chestlog |
+| GitHub Pages | Seite und Daten sind öffentlich; Secrets bleiben Cloudflare-Secrets |
+| Browser | kein Bestand im HTML, kein Bestand in `localStorage` |
 
-**Härtung, die ich ohnehin einbaue:**
-
-- `Cache-Control: no-store` auf allen `/regear`-Antworten (kein Cloudflare-/Browser-Cache).
-- Key zusätzlich als `Authorization: Bearer …` akzeptieren, damit er nicht zwingend in der URL steht.
-- `Referrer-Policy: no-referrer` auf der Seite.
-- Keine Bestandsdaten in Fehlermeldungen oder im HTML.
-
-**Optionen, falls euch das nicht reicht:**
-
-| Variante | Aufwand | Wirkung |
-| --- | --- | --- |
-| **A – gemeinsamer Key** (empfohlen) | keiner | Mitglieder ohne Key sehen nichts; Mods teilen sich den Zugang |
-| **B – öffentliche Ampel** | ½ Tag | eigener Endpunkt liefert nur „73 % gedeckt", keine Items und kein Log |
-| **C – echte Personen-Rollen** | 1–2 Tage | Cloudflare Access oder Discord-Login; persönliche Tokens, Setup nur für die Leitung, fälschungssichere Historie |
-
-Für euch reicht A. B lohnt sich nur, wenn Mitglieder den Regear-Stand sehen sollen, ohne Details zu verraten. C erst, wenn euch die Nachvollziehbarkeit pro Person wichtig wird.
+**Wenn Bestand/Historie doch nicht öffentlich sein sollen:** `GET /regear` wieder auf den Mod-Key legen oder in `rgPublicState` die `players`-Details entfernen (dann nur „N Spieler" in der Historie).
 
 ### Und im Spiel?
 

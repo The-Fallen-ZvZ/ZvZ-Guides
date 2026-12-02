@@ -17,10 +17,10 @@
          GET  /guildrecent?guild=<id>&force=1&key=<mod-key>
          GET  /alerts?guild=<id>&notify=0|1&force=1&key=<mod-key>
          GET  /deaths/detail?guild=<id>&name=<name>&key=<mod-key>
-        - Regear-Lager:
-             GET  /regear?key=<mod-key>
-             POST /regear?key=<mod-key>   (X-Lead-Name, X-Lead-Code)
-             POST /regear/auth?key=<mod-key>  { name, code }
+        - Regear-Lager (oeffentlich lesbar):
+             GET  /regear                      (ohne Key)
+             POST /regear                      (X-Lead-Name, X-Lead-Code; ohne LEAD_*: ?key=<mod-key>)
+             POST /regear/auth                 { name, code }
        - Cron (scheduled), hoechstens 1x pro Stunde:
            1. letzte 3 Battles auf Mehrfach-Tode pruefen
            2. finale Zuweisung von AlbionZvZ in die Comp-Nachricht uebernehmen
@@ -485,7 +485,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-8';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-02-9';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -2442,9 +2442,6 @@ function rgApplyMoveTab(st, body, by) {
 }
 
 async function handleRegearAuth(request, env, url) {
-  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
-    return rgJson({ error: 'unauthorized' }, 401);
-  }
   if (request.method !== 'POST') return rgJson({ error: 'method_not_allowed' }, 405);
   const body = await request.json().catch(() => ({}));
   const name = rgStr(body.name, 40);
@@ -2461,9 +2458,6 @@ async function handleRegearAuth(request, env, url) {
 }
 
 async function handleRegear(request, env, url) {
-  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
-    return rgJson({ error: 'unauthorized' }, 401);
-  }
   if (!env.FEEDBACK_TF) return rgJson({ error: 'kv_missing' }, 500);
 
   if (request.method === 'GET') {
@@ -2477,8 +2471,10 @@ async function handleRegear(request, env, url) {
   if (request.method !== 'POST') return rgJson({ error: 'method_not_allowed' }, 405);
 
   const by = await rgLeadFrom(request, env);
-  if (rgLeadConfigured(env) && !by) {
-    return rgJson({ error: 'lead_required', hint: 'Nur die Gildenleitung darf ändern.' }, 403);
+  if (rgLeadConfigured(env)) {
+    if (!by) return rgJson({ error: 'lead_required', hint: 'Nur die Gildenleitung darf ändern.' }, 403);
+  } else if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) {
+    return rgJson({ error: 'unauthorized', hint: 'Leitungscodes sind nicht gesetzt; Änderungen brauchen den Mod-Key.' }, 401);
   }
 
   const body = await request.json().catch(() => ({}));

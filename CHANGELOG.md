@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-02 – Regear-Lager wird öffentlicher Tab
+
+- **Eigene Kategorie:** Das Regear-Lager liegt jetzt als öffentlicher Tab **`#regear`** in der Sidebar („Regear-Lager") statt im Admin-Bereich. `#admin-regear` leitet automatisch auf `#regear` um.
+- **Lesen ohne Login:** `GET /regear` liefert Bestand, Soll und Historie ohne Key. Im HTML steht kein Bestand; geladen wird live aus dem KV.
+- **Schreiben nur Leitung:** `POST /regear` akzeptiert `X-Lead-Name`/`X-Lead-Code`; der Mod-Key allein reicht nicht mehr, sobald `LEAD_*` gesetzt sind. `/regear/auth` prüft den persönlichen Code ohne Mod-Key. Ohne `LEAD_*` bleibt der Mod-Key der Schreibschlüssel.
+- **Schreib-Buttons** sind für normale Besucher ausgeblendet; „Leitung entsperren" ist sichtbar.
+- **Suchindex-Fix:** `getText` prüft, ob eine Seite registriert ist – der neue Tab wird vor der Registrierung indiziert.
+- **Worker-Version `2026-12-02-9`.**
+- **Tests:** Worker (GET ohne Key, POST ohne Lead 403, Auth ohne Key, POST mit Lead), Headless-Chrome (öffentlicher Tab, kein Key-Query, Schreib-Buttons versteckt, `#admin-regear`-Redirect).
+
 ### 2026-12-02 – Comp-Nachricht: Icons, volle Breite und UTF-8-Fix
 
 - **Mojibake behoben:** Die kaputten Zeichen (`âš¡`, `Â·`, `Ã¤`) kamen nicht von Discord, sondern vom Kopieren: `Get-Content` las die UTF-8-Datei als Windows-1252, die Zwischenablage enthielt dadurch Doppel-Encoding. Der Worker-Code ist sauberes UTF-8; die Zwischenablage wird jetzt mit `ReadAllText(..., UTF8)` gefüllt.

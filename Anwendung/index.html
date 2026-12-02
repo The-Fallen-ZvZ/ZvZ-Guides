@@ -1055,8 +1055,8 @@ const SVG_TERR = {
     res2: `<svg viewBox="0 0 200 120" style="width:100%; display:block;"><polygon points="100,10 190,60 100,110 10,60" fill="#2d3a2e" stroke="#1a241b" stroke-width="2"/><polygon points="100,25 160,55 100,85 40,55" fill="#9b7bb8"/><polygon points="100,45 130,60 100,75 70,60" fill="#9b7bb8"/><polygon points="50,70 80,85 60,95 30,80" fill="#4a2b5c"/><polygon points="65,50 75,55 75,60 65,55" fill="#d4af37"/><polygon points="125,50 135,55 135,60 125,55" fill="#d4af37"/><polygon points="100,10 110,15 110,20 100,15" fill="#d4af37"/><polygon points="180,55 190,60 190,65 180,60" fill="#d4af37"/><polygon points="100,100 110,105 110,110 100,105" fill="#d4af37"/><polygon points="20,55 30,60 30,65 20,60" fill="#d4af37"/></svg>`
 };
 
-const N=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.']];
-const N_ALL=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['settings','Einstellungen','Theme, Rahmen, Akzent, Schrift'],['buffs','Buffs und Debuffs','Mit Rechnern zum Ausprobieren'],['disarray','Disarray','Disarray, Homesick, Battlemounts'],['glossar','Call-Glossar','Begriffe aus dem Voice'],['castles','Castles','Gates, Kisten, Strategien'],['terris','Territories','Mauern, Mage, Angriffsplan'],['outposts','Outposts','Wellen, Cap-Kreis'],['open-world','Open World','Offene Fights, Catchen'],['regeln','Regeln','Verhalten und Standards'],['lootsplit','Lootsplit & Regear','Erstattung und Loot'],['vod','VODs','Videos und Aufzeichnungen']];
+const N=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['regear','Regear-Lager','Bestand, Soll und Historie']];
+const N_ALL=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['settings','Einstellungen','Theme, Rahmen, Akzent, Schrift'],['buffs','Buffs und Debuffs','Mit Rechnern zum Ausprobieren'],['disarray','Disarray','Disarray, Homesick, Battlemounts'],['glossar','Call-Glossar','Begriffe aus dem Voice'],['castles','Castles','Gates, Kisten, Strategien'],['terris','Territories','Mauern, Mage, Angriffsplan'],['outposts','Outposts','Wellen, Cap-Kreis'],['open-world','Open World','Offene Fights, Catchen'],['regeln','Regeln','Verhalten und Standards'],['lootsplit','Lootsplit & Regear','Erstattung und Loot'],['regear','Regear-Lager','Bestand, Soll und Historie'],['vod','VODs','Videos und Aufzeichnungen']];
 
 const WEAPON_CATS = {
     'Tanks': { color: 'tanks', items: ['1H Mace', 'Earthrune', '1H Hammer (Setup)', 'Stillgaze (Setup)', '1H Arcane (Tank)', 'Dreadstorm', 'Staff of Balance', '1H Mace Control', 'HeavyMace', 'Icicle', 'Great Arcane (Beam)'] },
@@ -1536,7 +1536,7 @@ changelog(){
     }
 }};
 
-const getText=(id)=>{ let text = P[id]().replace(/<[^>]+>/g,' ').replace(/\s+/g,' '); if(id==='comps') text += ' ' + MC_TEXT; if(id==='glossar') text += ' ' + Object.values(GL_CAT).flat().map(g=>g[0]+' '+g[1]).join(' '); if(id==='weapons-bms') text += ' ' + Object.values(WEAPON_CATS).flatMap(c=>c.items).join(' ') + ' ' + Object.values(BM_CONTEXT).join(' '); return text; };
+const getText=(id)=>{ const fn=P[id]; let text = (fn ? String(fn()) : '').replace(/<[^>]+>/g,' ').replace(/\s+/g,' '); if(id==='comps') text += ' ' + MC_TEXT; if(id==='glossar') text += ' ' + Object.values(GL_CAT).flat().map(g=>g[0]+' '+g[1]).join(' '); if(id==='weapons-bms') text += ' ' + Object.values(WEAPON_CATS).flatMap(c=>c.items).join(' ') + ' ' + Object.values(BM_CONTEXT).join(' '); return text; };
 const X=N_ALL.map(n=>[n[0],n[1],getText(n[0])]);
 const nv=$('#nv'),m=$('#m');
 
@@ -1573,7 +1573,7 @@ function renderSidebar() {
         navHtml += `<a href="#admin" data-p="admin" class="${location.hash === '#admin' ? 'on' : ''}" style="color:#ff6b6b; font-weight:bold;">Admin Panel</a>`;
         navHtml += `<a href="#admin-editor" data-p="admin-editor" class="${location.hash === '#admin-editor' ? 'on' : ''}">Live-Editor</a>`;
         navHtml += `<a href="#admin-stats" data-p="admin-stats" class="${location.hash === '#admin-stats' ? 'on' : ''}">Statistik</a>`;
-        navHtml += `<a href="#admin-regear" data-p="admin-regear" class="${location.hash === '#admin-regear' ? 'on' : ''}">Regear</a>`;
+        navHtml += `<a href="#regear" data-p="regear" class="${location.hash === '#regear' ? 'on' : ''}">Regear-Lager</a>`;
         const morePages = [
             ['admin-roster', 'Roster-Brain'],
             ['admin-guild', 'Gilde'],
@@ -1612,13 +1612,15 @@ document.addEventListener('click', function(e) {
 
 function go(){
     renderSidebar();
-    let id=location.hash.slice(1); if(!P[id] && !customContent[id])id='start';
+    let id=location.hash.slice(1);
+    if (id === 'admin-regear') { history.replaceState(null, '', '#regear'); id = 'regear'; }
+    if(!P[id] && !customContent[id])id='start';
     if (id.startsWith('admin') && !isAdmin) { adminLogin(); return; }
     
     // CUSTOM CONTENT INJEKTION
     let pageHtml = customContent[id] || (P[id] ? P[id]() : '');
     m.innerHTML = pageHtml;
-    m.classList.toggle('rb-wide', id === 'admin-roster' || id === 'admin-guild' || id === 'admin-stats' || id === 'admin-regear');
+    m.classList.toggle('rb-wide', id === 'admin-roster' || id === 'admin-guild' || id === 'admin-stats' || id === 'admin-regear' || id === 'regear');
     
     // Initialisierung (mit try/catch, falls durch den Editor Elemente fehlen)
     if (I[id]) {
@@ -3900,17 +3902,22 @@ const RL = (function(){
     try { const raw = localStorage.getItem(LS_LEAD); if(raw){ const x = JSON.parse(raw); if(x && x.name && x.code) return x; } } catch(e){}
     return null;
   }
-  function canWrite(){ return !!S.lead || !S.leadConfigured; }
+  function modKey(){ return (sessionStorage.getItem('feedbackModKey') || '').trim(); }
+  function canWrite(){ return !!S.lead || (!S.leadConfigured && !!modKey()); }
 
   async function api(path, opts){
-    const key = (sessionStorage.getItem('feedbackModKey') || '').trim();
-    if(!key) throw new Error('Bitte über den Moderatoren-Login anmelden.');
+    const method = (opts && opts.method) || 'GET';
+    const key = modKey();
+    if(method !== 'GET' && !key && !S.lead){
+      throw new Error('Zum Ändern bitte als Leitung entsperren.');
+    }
     const headers = {'Content-Type':'application/json'};
     if(S.lead){ headers['X-Lead-Name'] = S.lead.name; headers['X-Lead-Code'] = S.lead.code; }
-    const url = path + (path.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key);
+    let url = path;
+    if(key) url += (path.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key);
     const res = await fetch(url, Object.assign({}, opts || {}, { headers, cache:'no-store' }));
     const data = await res.json().catch(() => ({}));
-    if(res.status === 401){
+    if(res.status === 401 && key){
       sessionStorage.removeItem('feedbackModKey'); sessionStorage.removeItem('isAdmin'); isAdmin = false;
       throw new Error('Mod-Key ungültig – bitte neu anmelden.');
     }
@@ -3921,8 +3928,8 @@ const RL = (function(){
     return api(ENDPOINT, {method:'POST', body: JSON.stringify(Object.assign({action}, payload || {}))});
   }
   async function verifyLead(lead){
-    const key = (sessionStorage.getItem('feedbackModKey') || '').trim();
-    const res = await fetch(AUTH_ENDPOINT + '?key=' + encodeURIComponent(key), {
+    const key = modKey();
+    const res = await fetch(AUTH_ENDPOINT + (key ? '?key=' + encodeURIComponent(key) : ''), {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({name: lead.name, code: lead.code})
     });
@@ -4864,8 +4871,10 @@ const RL = (function(){
 
 P['admin-stats'] = () => RS.page();
 I['admin-stats'] = () => RS.init();
-P['admin-regear'] = () => RL.page();
-I['admin-regear'] = () => RL.init();
+P['regear'] = () => RL.page();
+I['regear'] = () => RL.init();
+P['admin-regear'] = P['regear'];
+I['admin-regear'] = I['regear'];
 
 // Initial Load
 loadCustomContent().then(() => {

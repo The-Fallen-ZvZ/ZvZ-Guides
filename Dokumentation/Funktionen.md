@@ -15,6 +15,7 @@
 | Disarray | Disarray-Erklärung |
 | Call-Glossar | Begriffe für Calls |
 | Lootsplit & Regear | Lootsplit- und Regear-Berechnung |
+| Regear-Lager | Bestand, Soll und Historie der Hideout-Tabs (öffentlich, Schreiben nur Leitung) |
 | Erklärvideos | Videos inkl. Transkripte und YouTube-Links |
 | VODs | VOD-Review-Bereich |
 | Regelwerk | Regeln für Gildenmitglieder |
@@ -36,7 +37,6 @@
 - **Feedback-Übersicht** – eingegangenes Feedback (Login geschützt)
 - **Roster-Brain** – Live-Anmeldungen zuweisen, „Build the Group" nach Wunsch und Historie; die finale Zuweisung auf AlbionZvZ wird stündlich in die Discord-Nachricht übernommen. Siehe [[02_Projekte/HTML-App/Dokumentation/Moderator-Roster|Moderator-Roster]]
 - **Statistik** – Übersicht (7/30/90/Alles), Tode der letzten 3 Tage und **Battles** mit Gegner-Filter, Ergebnis und Battleboard-Link. Todeswarnungen im Discord nennen die exakten Tode des jeweiligen Fights. Siehe [[02_Projekte/HTML-App/Dokumentation/Moderator-Roster|Moderator-Roster]]
-- **Regear-Lager** – Bestand der Hideout-Tabs „ZvZ Rekruten" und „ZvZ Abgabe": frei konfigurierbare Items mit Soll und Tier-/Enchant-Auswahl, Chestlog-Import (TSV/Mehrseiten), Filter/Suche und Historie. Schreiben nur mit Leitungs-Code. Siehe [[02_Projekte/HTML-App/Dokumentation/Regear-Lager|Regear-Lager]]
 
 ## Technischer Rahmen
 

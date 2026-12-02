@@ -10,7 +10,7 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 | --- | --- |
 | CSS `.rl-*` | `<style>`-Block, direkt nach den `.rg-*`-Regeln |
 | Modul `RL` | vor `P['admin-stats']`, am Ende des Hauptskripts |
-| Seite | `#admin-regear`; `P`/`I` direkt nach `admin-stats` registriert |
+| Seite | `#regear` (öffentlich); `P`/`I` am Ende der Datei registriert, `#admin-regear` leitet um |
 | Katalog | `Anwendung/regear-catalog.json` (4.992 Items, EN/DE) |
 | Worker | `/regear`, `/regear/auth`; Zustand `regear:state:v1` in `FEEDBACK_TF` |
 
