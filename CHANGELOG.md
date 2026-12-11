@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-11 – Weihnachtsdeko: Lichterkette, Winterfest-Banner und Gold-Akzente
+
+- **Lichterkette im Header:** SVG-Garland entlang der Header-Unterkante mit 7–14 warmen/elfenbeinfarbenen und zwei eisblauen Glühbirnen, weichem Halo und langsamem Twinkle. Wird bei jeder Header-Breite neu gezeichnet (`ResizeObserver`), hängt nur ~16 px in den Abstand unter dem Header und überdeckt keine Inhalte.
+- **Winterfest-Banner auf der Startseite:** Dunkelgrün-goldener Verlauf mit feinem Schneeflocken-Muster und langsamem Lichtschein; links „Winterfest 2026", „Frohe Festtage, The-Fallen" und ein automatisch berechneter Countdown bis Heiligabend, rechts drei gläserne Kugeln (Burgunder, Gold, Eisblau) mit Kappen, Kordeln, Glanzpunkten und dezenten eingravierten Schneeflocken (Inline-SVG, keine Bilddateien).
+- **Weitere Akzente:** goldene Schneeflocke hinter dem Header-Titel, „Winterfest"-Zeile auf dem Splash, warmer Gold-/Tannengrün-Schimmer am Seitenrand. Helles Theme hat eine eigene Creme-/Gold-Variante; auf Mobilgeräten entfällt die Kugel-Grafik, damit Text und Karten Platz haben.
+- **Einstellung:** Neuer Schalter **Weihnachtsdeko** (Standard an, `xmas` in `tf-settings`), getrennt vom Schnee. „Animationen reduzieren" friert die Deko ein, blendet sie aber nicht aus; Druckansicht und `data-xmas="off"` blenden sie vollständig aus.
+- **Tests:** `node --check` beider Script-Blöcke; Headless-Chrome in Dunkel, Hell, Splash, Einstellungsseite und echter 390-px-Geräteemulation; Schalter-Test (an/aus/an) über CDP inkl. Sichtbarkeit von Banner, Lichtern, Schneeflocke und Ambient; Deploy über GitHub Pages.
+- **Sicherung:** `Backups/The-Fallen_2026-12-11_index.html`.
+
 ### 2026-12-11 – Winter-Design: Schneefall auf der ganzen Seite
 
 - **Schneefall:** Neues Vollbild-Canvas `#snowfall` (fixed, `pointer-events:none`, `z-index:40` – unter Modals, Splash und Farbwähler). Vier Tiefenebenen (fern, mittel, nah, unscharfe Bokeh-Flocken), große Flocken mit sechsarmigen Eiskristallen, sanftes Schweben und wechselnder Wind.

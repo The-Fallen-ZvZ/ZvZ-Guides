@@ -370,9 +370,66 @@ body:has(main.rb-wide) .app{max-width:1720px}
 #snowfall{position:fixed;inset:0;display:block;width:100%;height:100%;pointer-events:none;z-index:40}
 :root[data-snow="off"] #snowfall{display:none}
 @media print{#snowfall{display:none}}
+
+/* ============================================================
+   WEIHNACHTSDEKO
+   ============================================================ */
+:root{--xflake:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8c37a' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17'/%3E%3Cpath d='M12 5l-2-2M12 5l2-2M12 19l-2 2M12 19l2 2M5.1 8.1 2.4 7.7M6.1 11.1 3.5 12M18.9 8.1l2.7-.4M17.9 11.1l2.6.9'/%3E%3C/svg%3E")}
+
+#xmas-ambient{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+    radial-gradient(760px 460px at 6% -12%, rgba(232,195,122,.10), transparent 66%),
+    radial-gradient(640px 400px at 100% -6%, rgba(118,178,158,.08), transparent 66%)}
+:root[data-theme=light] #xmas-ambient{display:none}
+
+header b::after{content:"";display:inline-block;width:12px;height:12px;margin-left:7px;background:var(--xflake) center/contain no-repeat;vertical-align:1px;opacity:.9}
+@media(max-width:520px){header b::after{display:none}}
+
+.xmas-lights{position:absolute;left:0;right:0;bottom:-22px;display:block;width:100%;height:24px;overflow:visible;pointer-events:none;z-index:2}
+.xg-bulb{animation-name:xmasTwinkle;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+@keyframes xmasTwinkle{0%,100%{opacity:.6}50%{opacity:1}}
+
+.splash-xmas{display:flex;align-items:center;justify-content:center;gap:11px;margin:-34px 0 34px;color:#e8c37a;font-size:.72rem;letter-spacing:.26em;text-transform:uppercase;font-weight:600}
+.splash-xmas::before,.splash-xmas::after{content:"";width:11px;height:11px;background:var(--xflake) center/contain no-repeat;opacity:.8}
+:root[data-theme=light] .splash-xmas{color:#9a6c22}
+
+.xmas-hero{position:relative;display:flex;align-items:center;gap:24px;overflow:hidden;margin:0 0 28px;padding:20px 24px;border:1px solid rgba(226,190,120,.22);border-radius:var(--r-md);background:
+    radial-gradient(120% 170% at 84% 0%, rgba(226,178,94,.17), transparent 58%),
+    radial-gradient(100% 130% at 0% 100%, rgba(52,110,86,.24), transparent 62%),
+    linear-gradient(135deg,#0e1d18 0%,#0e1512 55%,#1a1511 100%);
+  box-shadow:inset 0 1px 0 rgba(255,240,205,.07),0 24px 60px -46px #000}
+.xmas-hero::before{content:"";position:absolute;inset:0;background:var(--xflake) 0 0/118px 118px;opacity:.035;pointer-events:none}
+.xmas-hero::after{content:"";position:absolute;top:-70%;bottom:-70%;left:-30%;width:22%;background:linear-gradient(90deg,transparent,rgba(255,235,190,.09),transparent);transform:rotate(16deg);animation:xmasSheen 9s ease-in-out infinite}
+@keyframes xmasSheen{0%,72%{left:-35%}100%{left:116%}}
+.xmas-hero-copy{position:relative;z-index:1;min-width:0}
+.xmas-kicker{display:inline-flex;align-items:center;gap:8px;margin-bottom:8px;color:#e8c37a;font-size:.68rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase}
+.xmas-kicker::before{content:"";width:11px;height:11px;background:var(--xflake) center/contain no-repeat}
+.xmas-hero-copy b{display:block;margin-bottom:4px;color:#f6ecd6;font-size:clamp(1.12rem,2.3vw,1.42rem);line-height:1.28;letter-spacing:-.01em}
+.xmas-hero-copy .xmas-sub{display:block;color:#c9c0ad;font-size:.9rem;line-height:1.55}
+.xmas-hero-copy em{font-style:normal;color:#e8c37a;white-space:nowrap}
+.xmas-art{position:relative;z-index:1;flex:none;width:252px;height:auto;margin:-22px -8px -22px 0;filter:drop-shadow(0 12px 26px rgba(0,0,0,.45))}
+.xmas-spark{transform-box:fill-box;transform-origin:center;animation:xmasSpark 4.2s ease-in-out infinite}
+@keyframes xmasSpark{0%,100%{opacity:.35;transform:scale(.82)}50%{opacity:1;transform:scale(1.08)}}
+:root[data-theme=light] .xmas-hero{background:
+    radial-gradient(120% 170% at 84% 0%, rgba(226,178,94,.28), transparent 58%),
+    radial-gradient(100% 130% at 0% 100%, rgba(52,110,86,.10), transparent 62%),
+    linear-gradient(135deg,#fdf8ee,#f7f0e1 55%,#efe5d1);border-color:rgba(176,132,50,.28);box-shadow:inset 0 1px 0 #fff,0 20px 50px -44px rgba(90,60,20,.5)}
+:root[data-theme=light] .xmas-hero-copy b{color:#3a2a16}
+:root[data-theme=light] .xmas-hero-copy .xmas-sub{color:#6b5a42}
+:root[data-theme=light] .xmas-kicker{color:#8f611a}
+:root[data-theme=light] .xmas-hero-copy em{color:#8f611a}
+@media(max-width:900px){.xmas-art{width:196px}}
+@media(max-width:700px){.xmas-art{display:none}.xmas-hero{padding:16px 18px;gap:0}.xmas-hero::after{display:none}}
+
+:root[data-xmas="off"] .xmas-lights,
+:root[data-xmas="off"] .xmas-hero,
+:root[data-xmas="off"] .splash-xmas,
+:root[data-xmas="off"] #xmas-ambient{display:none}
+:root[data-xmas="off"] header b::after{display:none}
+@media print{.xmas-lights,.xmas-hero,.splash-xmas,#xmas-ambient{display:none!important}header b::after{display:none!important}}
 </style></head><body>
-<div id="splash"><div id="splash-box"><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
+<div id="splash"><div id="splash-box"><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><div class="splash-xmas">Winterfest</div><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
 <canvas id="snowfall" aria-hidden="true"></canvas>
+<div id="xmas-ambient" aria-hidden="true"></div>
 
 <!-- FEEDBACK MODAL -->
 <div id="feedback-modal" class="modal-overlay">
@@ -430,7 +487,7 @@ const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/rege
    SETTINGS
    ============================================================ */
 const SETTINGS_KEY = 'tf-settings';
-const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false,snow:true,snowIntensity:'normal'};
+const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false,snow:true,snowIntensity:'normal',xmas:true};
 let settings = {...DEFAULT_SETTINGS};
 
 function loadSettings(){
@@ -467,6 +524,7 @@ function applySettings(){
     root.dataset.compact = settings.compact ? '1' : '0';
     root.dataset.motion = settings.reduceMotion ? 'off' : 'on';
     root.dataset.snow = (settings.snow === false || settings.reduceMotion) ? 'off' : 'on';
+    root.dataset.xmas = settings.xmas === false ? 'off' : 'on';
     Snow.apply(settings);
 }
 
@@ -666,6 +724,85 @@ const Snow = (() => {
 loadSettings();
 applySettings();
 
+/* ============================================================
+   WEIHNACHTSDEKO · LICHTERKETTE IM HEADER
+   ============================================================ */
+function initXmasLights(){
+    const header = document.querySelector('header');
+    if(!header) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'xmas-lights');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    header.appendChild(svg);
+
+    const COLORS = [
+        ['#fff1cf', '#ffcf7d'],
+        ['#ffe3ae', '#ffb85c'],
+        ['#ffd9a0', '#ff9d4d'],
+        ['#dceeff', '#9cc7ea']
+    ];
+
+    function el(name, attrs){
+        const node = document.createElementNS(NS, name);
+        for(const k in attrs) node.setAttribute(k, attrs[k]);
+        return node;
+    }
+
+    function draw(){
+        const w = Math.max(320, header.clientWidth || window.innerWidth);
+        const H = 24, sag = 8;
+        const n = Math.max(7, Math.min(14, Math.round(w / 110)));
+        svg.setAttribute('viewBox', '0 0 ' + w + ' ' + H);
+        while(svg.firstChild) svg.removeChild(svg.firstChild);
+
+        const defs = el('defs');
+        COLORS.forEach((c, i) => {
+            const g = el('radialGradient', { id: 'xgb' + i, cx: '35%', cy: '28%', r: '78%' });
+            g.appendChild(el('stop', { offset: '0', 'stop-color': c[0] }));
+            g.appendChild(el('stop', { offset: '1', 'stop-color': c[1] }));
+            defs.appendChild(g);
+            const h = el('radialGradient', { id: 'xgh' + i });
+            h.appendChild(el('stop', { offset: '0', 'stop-color': c[0], 'stop-opacity': '.55' }));
+            h.appendChild(el('stop', { offset: '1', 'stop-color': c[0], 'stop-opacity': '0' }));
+            defs.appendChild(h);
+        });
+        svg.appendChild(defs);
+
+        const yAt = t => 3 + sag * Math.sin(Math.PI * t);
+        let d = '';
+        const steps = 72;
+        for(let i = 0; i <= steps; i++){
+            const t = i / steps;
+            d += (i ? ' L' : 'M') + (t * w).toFixed(1) + ' ' + yAt(t).toFixed(1);
+        }
+        svg.appendChild(el('path', { d: d, fill: 'none', stroke: 'rgba(232,199,138,.30)', 'stroke-width': '1' }));
+        svg.appendChild(el('path', { d: d, fill: 'none', stroke: 'rgba(255,214,150,.07)', 'stroke-width': '5' }));
+
+        for(let i = 0; i < n; i++){
+            const t = (i + 0.5) / n;
+            const x = t * w, y = yAt(t), ci = i % COLORS.length;
+            const g = el('g', { 'class': 'xg-bulb' });
+            g.style.animationDelay = (-(i * 0.53)).toFixed(2) + 's';
+            g.style.animationDuration = (3.5 + (i % 5) * 0.4).toFixed(2) + 's';
+            g.appendChild(el('rect', { x: (x - 1.1).toFixed(1), y: y.toFixed(1), width: '2.2', height: '3.6', fill: 'rgba(120,92,44,.85)' }));
+            g.appendChild(el('circle', { cx: x.toFixed(1), cy: (y + 5.9).toFixed(1), r: '8.2', fill: 'url(#xgh' + ci + ')' }));
+            g.appendChild(el('circle', { cx: x.toFixed(1), cy: (y + 5).toFixed(1), r: '3', fill: 'url(#xgb' + ci + ')' }));
+            g.appendChild(el('circle', { cx: (x - 0.8).toFixed(1), cy: (y + 4.1).toFixed(1), r: '.8', fill: '#fff', opacity: '.85' }));
+            svg.appendChild(g);
+        }
+    }
+
+    draw();
+    let timer = 0;
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(draw, 140); };
+    addEventListener('resize', schedule);
+    if(window.ResizeObserver) new ResizeObserver(schedule).observe(header);
+}
+
+initXmasLights();
+
 try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if(settings.theme === 'system') applySettings(); }); }catch(e){}
 
 /* ============================================================
@@ -859,6 +996,8 @@ function renderSettings(){
             `<label class="switch"><input type="checkbox" data-setting="compact" ${settings.compact?'checked':''}><span></span></label>`)}
         ${settingRowHTML('Animationen reduzieren','Deaktiviert Übergänge und Animationen (barrierefrei).',
             `<label class="switch"><input type="checkbox" data-setting="reduceMotion" ${settings.reduceMotion?'checked':''}><span></span></label>`)}
+        ${settingRowHTML('Weihnachtsdeko','Lichterkette am Header, Festtags-Banner auf der Startseite und warme Gold-Akzente. Unabhängig vom Schnee schaltbar.',
+            `<label class="switch"><input type="checkbox" data-setting="xmas" ${settings.xmas!==false?'checked':''}><span></span></label>`)}
         ${settingRowHTML('Winterschnee','Lässt Schneeflocken über die ganze Seite fallen. Mit „Animationen reduzieren" wird der Effekt deaktiviert.',
             `<label class="switch"><input type="checkbox" data-setting="snow" ${settings.snow!==false?'checked':''}><span></span></label>`)}
         ${settingRowHTML('Schneestärke','Dichte des Schneefalls – von dezent bis dicht.',
@@ -905,6 +1044,8 @@ function initSettings(){
     if(motionInput) motionInput.addEventListener('change', e=>{ settings.reduceMotion = e.target.checked; saveSettings(); applySettings(); });
     const snowInput = document.querySelector('[data-setting="snow"]');
     if(snowInput) snowInput.addEventListener('change', e=>{ settings.snow = e.target.checked; saveSettings(); applySettings(); });
+    const xmasInput = document.querySelector('[data-setting="xmas"]');
+    if(xmasInput) xmasInput.addEventListener('change', e=>{ settings.xmas = e.target.checked; saveSettings(); applySettings(); });
     const snowSeg = document.querySelector('[data-setting="snowIntensity"]');
     if(snowSeg) snowSeg.querySelectorAll('button').forEach(btn=>btn.addEventListener('click', ()=>{
         settings.snowIntensity = btn.dataset.v; saveSettings(); applySettings();
@@ -1341,8 +1482,84 @@ const BM_CONTEXT = {
     'Battle Rhino': `<h4>Fähigkeiten</h4><p>Das erste BM im Spiel. Hat nur zwei Skills (einer ähnlich Daybreaker). Wurde seit langem nicht mehr angepasst.</p><p class="mut" style="margin-top:12px; font-size:0.9em;"><b>Taktik:</b> Wird heutzutage so gut wie gar nicht mehr im ZvZ gespielt.</p>`
 };
 
+function xmasHeroHTML(){
+    const now = new Date();
+    const day = now.getDate();
+    const isDec = now.getMonth() === 11;
+    let sub = 'Genießt die Feiertage und kommt gut ins neue Jahr.';
+    if(isDec && day < 24) sub += ` <em>Noch ${24 - day} Tage bis Heiligabend.</em>`;
+    else if(isDec && day === 24) sub += ' <em>Heute ist Heiligabend.</em>';
+    return `<div class="xmas-hero" role="note">
+  <div class="xmas-hero-copy">
+    <span class="xmas-kicker">Winterfest ${now.getFullYear()}</span>
+    <b>Frohe Festtage, The-Fallen</b>
+    <span class="xmas-sub">${sub}</span>
+  </div>
+  <svg class="xmas-art" viewBox="0 0 260 150" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="xa1" cx="35%" cy="28%" r="80%">
+        <stop offset="0" stop-color="#ef9aa3"/><stop offset=".45" stop-color="#b64a5d"/><stop offset="1" stop-color="#5f1a2a"/>
+      </radialGradient>
+      <radialGradient id="xa2" cx="35%" cy="28%" r="80%">
+        <stop offset="0" stop-color="#ffeec2"/><stop offset=".5" stop-color="#e2b563"/><stop offset="1" stop-color="#8a5c1f"/>
+      </radialGradient>
+      <radialGradient id="xa3" cx="35%" cy="28%" r="80%">
+        <stop offset="0" stop-color="#eaf6ff"/><stop offset=".5" stop-color="#a9c9e6"/><stop offset="1" stop-color="#4f6d8a"/>
+      </radialGradient>
+      <linearGradient id="xcap" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f6e0ac"/><stop offset=".5" stop-color="#c39b52"/><stop offset="1" stop-color="#7d5a24"/>
+      </linearGradient>
+      <radialGradient id="xspec" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="xglow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#e8c37a" stop-opacity=".26"/><stop offset="1" stop-color="#e8c37a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="142" cy="86" rx="122" ry="72" fill="url(#xglow)"/>
+    <g stroke="#2f5a45" stroke-width="1.6" fill="none" opacity=".85">
+      <path d="M16 10c24 18 39 35 45 60"/>
+      <path d="M27 21l-11-3M32 28l-11 0M37 36l-10 3M42 45l-9 4M23 14l-7-6"/>
+      <path d="M244 8c-15 16-21 33-23 51"/>
+      <path d="M240 18l9-3M236 26l10 0M232 34l9 3"/>
+    </g>
+    <g stroke="#e6d3a8" stroke-opacity=".38" stroke-width="1">
+      <path d="M62 0v50"/><path d="M150 0v40"/><path d="M224 0v64"/>
+    </g>
+    <g fill="url(#xcap)">
+      <rect x="55" y="50" width="14" height="9" rx="2.5"/>
+      <rect x="143" y="40" width="14" height="9" rx="2.5"/>
+      <rect x="217" y="64" width="14" height="9" rx="2.5"/>
+    </g>
+    <g fill="#6d4f20" opacity=".7">
+      <rect x="55" y="56.4" width="14" height="2" rx="1"/>
+      <rect x="143" y="46.4" width="14" height="2" rx="1"/>
+      <rect x="217" y="70.4" width="14" height="2" rx="1"/>
+    </g>
+    <circle cx="62" cy="84" r="25" fill="url(#xa1)"/>
+    <ellipse cx="53" cy="73" rx="8" ry="11" fill="url(#xspec)" opacity=".55" transform="rotate(-22 53 73)"/>
+    <g stroke="#fff" stroke-opacity=".22" stroke-width="1" fill="none" transform="translate(62 85)">
+      <path d="M0-10V10M-8.7-5L8.7 5M-8.7 5L8.7-5"/>
+      <path d="M0-10l-2.2 2.2M0-10l2.2 2.2M0 10l-2.2-2.2M0 10l2.2-2.2"/>
+    </g>
+    <circle cx="150" cy="80" r="31" fill="url(#xa2)"/>
+    <ellipse cx="139" cy="67" rx="9" ry="13" fill="url(#xspec)" opacity=".6" transform="rotate(-20 139 67)"/>
+    <g stroke="#5a3c0c" stroke-opacity=".22" stroke-width="1.2" fill="none" transform="translate(150 82)">
+      <path d="M0-13V13M-11.3-6.5L11.3 6.5M-11.3 6.5L11.3-6.5"/>
+    </g>
+    <circle cx="224" cy="92" r="19" fill="url(#xa3)"/>
+    <ellipse cx="217" cy="85" rx="6" ry="8" fill="url(#xspec)" opacity=".65" transform="rotate(-25 217 85)"/>
+    <g fill="#ffe9b8">
+      <path class="xmas-spark" d="M108 26l1.6 5.4 5.4 1.6-5.4 1.6L108 40l-1.6-5.4-5.4-1.6 5.4-1.6z"/>
+      <path class="xmas-spark" style="animation-delay:-1.8s" d="M198 32l1.2 4 4 1.2-4 1.2-1.2 4-1.2-4-4-1.2 4-1.2z"/>
+      <path class="xmas-spark" style="animation-delay:-3.1s" d="M248 60l1 3.2 3.2 1-3.2 1-1 3.2-1-3.2-3.2-1 3.2-1z"/>
+    </g>
+  </svg>
+</div>`;
+}
+
 const P={
-start:()=>`<h1>The-Fallen<br>ZvZ-Guide</h1><p class=s>Alles zu Rollen, Comps und Mechaniken in Albion Online, für unsere Gilde. <a href="https://www.albionzvz.com/g/the-fallen" target=_blank rel=noopener>Gilde auf AlbionZvZ</a></p><div class=grid>${N.slice(1).map(n=>`<a href="#${n[0]}"><b>${n[1]}</b><span>${n[2]}</span></a>`).join('')}</div>`,
+start:()=>`${xmasHeroHTML()}<h1>The-Fallen<br>ZvZ-Guide</h1><p class=s>Alles zu Rollen, Comps und Mechaniken in Albion Online, für unsere Gilde. <a href="https://www.albionzvz.com/g/the-fallen" target=_blank rel=noopener>Gilde auf AlbionZvZ</a></p><div class=grid>${N.slice(1).map(n=>`<a href="#${n[0]}"><b>${n[1]}</b><span>${n[2]}</span></a>`).join('')}</div>`,
 admin:()=>`<h1>Moderatoren Bereich</h1><p class=s>Hier kannst du neue Kategorien anlegen und bestehende verwalten.</p><div class=grid><div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;border-style:dashed;cursor:pointer;color:var(--mut);" onclick="alert('Funktion zum Erstellen von Themen folgt in Kürze!')"><span style="font-size:2.5rem;margin-bottom:8px;">+</span><b>Neues Thema einrichten</b></div><div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;border-style:dashed;cursor:pointer;color:var(--mut);" onclick="alert('Funktion zum Erstellen von Themen folgt in Kürze!')"><span style="font-size:2.5rem;margin-bottom:8px;">+</span><b>Neues Thema einrichten</b></div></div>`,
 'admin-feedback': () => `<h1>Feedback Übersicht</h1><p class=s>Alle eingegangenen Nachrichten aus dem Guide, gruppiert nach Bereich.</p><div id="admin-feedback-content"><p class="mut">Lade Feedback...</p></div>`,
 'admin-editor': () => `<h1>Live-Editor</h1><p class=s>Bearbeite die Texte der Website sicher und einfach.</p><div id="admin-editor-content"><p class="mut">Lade Editor...</p></div>`,

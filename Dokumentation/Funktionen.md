@@ -25,7 +25,8 @@
 ## Werkzeuge
 
 - **Suche** – durchsucht die Inhalte der Seite
-- **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee und Schneestärke)
+- **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee, Schneestärke und Weihnachtsdeko)
+- **Weihnachtsdeko** – Lichterkette im Header, Winterfest-Banner mit Countdown auf der Startseite, goldene Schneeflocken-Akzente; separat abschaltbar
 - **Feedback** – Feedback-Button mit Modal (Kategorie, Unterkategorie, Nachricht)
 - **Changelog & Ideen** – Versionshistorie mit Download-Buttons je Version, Ideen-Bereich
 

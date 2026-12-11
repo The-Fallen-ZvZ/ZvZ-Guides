@@ -113,7 +113,7 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | Zeile | Element | Zweck |
 | --- | --- | --- |
 | 230 | `SETTINGS_KEY` | `tf-settings` im `localStorage` |
-| 231 | `DEFAULT_SETTINGS` | Theme, Rahmenfarbe/-breite, Radius, Akzent, Schriftgröße, Schnee/Intensität |
+| 231 | `DEFAULT_SETTINGS` | Theme, Rahmenfarbe/-breite, Radius, Akzent, Schriftgröße, Schnee/Intensität, Weihnachtsdeko |
 | 234 | `loadSettings()` | laden |
 | 245 | `saveSettings()` | speichern |
 | 246–249 | `getEffectiveTheme`, `getDefaultBorderColor`, `getEffectiveBorderColor`, `getEffectiveAccent` | abgeleitete Werte |
@@ -134,6 +134,18 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `applySettings()` | setzt `data-snow` (CSS blendet Canvas aus) und ruft `Snow.apply()` |
 | `drawAll()` / `frame()` | Zeichnen aller Ebenen bzw. Bewegungs- und Windschleife |
 | Reduced Motion | App-Schalter deaktiviert den Schnee; `prefers-reduced-motion` wird bewusst ignoriert, damit der Effekt auch bei ausgeschalteten Windows-Animationen läuft |
+
+## Weihnachtsdeko (11.12.2026)
+
+| Element | Zweck |
+| --- | --- |
+| `data-xmas` (`on`/`off`) | zentraler Schalter aus `settings.xmas`; CSS blendet Lichter, Banner und Akzente aus |
+| `.xmas-lights` | SVG-Garland in der Header-Unterkante, Aufbau in `initXmasLights()` |
+| `initXmasLights()` | zeichnet Pfad, Halos und Glühbirnen passend zur Header-Breite; `ResizeObserver` + Resize-Debounce |
+| `.xmas-hero` / `xmasHeroHTML()` | Winterfest-Banner auf der Startseite inkl. Countdown und Kugel-SVG; wird in `P.start` eingesetzt |
+| `#xmas-ambient` | fixer Gold-/Tannengrün-Schimmer hinter dem Inhalt |
+| `.splash-xmas`, `header b::after` | kleine Schneeflocken-Akzente auf Splash und Header |
+| `xmas` in `tf-settings` | Standard `true`; unabhängig von `snow` |
 
 ## Feedback & Editor
 
