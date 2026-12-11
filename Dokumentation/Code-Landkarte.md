@@ -113,16 +113,27 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | Zeile | Element | Zweck |
 | --- | --- | --- |
 | 230 | `SETTINGS_KEY` | `tf-settings` im `localStorage` |
-| 231 | `DEFAULT_SETTINGS` | Theme, Rahmenfarbe/-breite, Radius, Akzent, Schriftgröße |
+| 231 | `DEFAULT_SETTINGS` | Theme, Rahmenfarbe/-breite, Radius, Akzent, Schriftgröße, Schnee/Intensität |
 | 234 | `loadSettings()` | laden |
 | 245 | `saveSettings()` | speichern |
 | 246–249 | `getEffectiveTheme`, `getDefaultBorderColor`, `getEffectiveBorderColor`, `getEffectiveAccent` | abgeleitete Werte |
-| 251 | `applySettings()` | CSS-Variablen setzen |
+| 251 | `applySettings()` | CSS-Variablen und `data-snow` setzen, Schnee aktualisieren |
 | 277 / 291 | `hexToHsv()` / `hsvToHex()` | Farbumrechnung |
 | 300 | `openColorPicker()` | Farbwähler |
 | 422 | `settingRowHTML()` | Zeilenlayout |
-| 426 | `renderSettings()` | Einstellungsseite |
+| 426 | `renderSettings()` | Einstellungsseite (inkl. Winterschnee/Schneestärke) |
 | 475 | `initSettings()` | anwenden und verdrahten |
+
+## Winter-Design (Schneefall, 11.12.2026)
+
+| Element | Zweck |
+| --- | --- |
+| `#snowfall` (Canvas im Body) | Vollbild-Overlay, `position:fixed`, `pointer-events:none`, `z-index:40` |
+| `const Snow` (vor `loadSettings()`) | Kapselt Flocken, Animation und Zeichnen; exponiert nur `Snow.apply(settings)` |
+| `DEFAULT_SETTINGS.snow` / `snowIntensity` | Standard `true` / `'normal'`; Stufen `light`, `normal`, `heavy` |
+| `applySettings()` | setzt `data-snow` (CSS blendet Canvas aus) und ruft `Snow.apply()` |
+| `drawAll()` / `frame()` | Zeichnen aller Ebenen bzw. Bewegungs- und Windschleife |
+| Reduced Motion | App-Schalter deaktiviert; OS-Präferenz zeichnet statischen Schnee |
 
 ## Feedback & Editor
 

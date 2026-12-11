@@ -366,8 +366,13 @@ body:has(main.rb-wide) .app{max-width:1720px}
 .rl-import-preview th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--cd)}
 .rl-import-preview td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rl-warn{border:1px solid #ffa94d;color:#ffa94d;border-radius:8px;padding:8px 10px;font-size:.8rem;margin:0 0 12px}
+/* Winter-Design: Schneefall */
+#snowfall{position:fixed;inset:0;display:block;width:100%;height:100%;pointer-events:none;z-index:40}
+:root[data-snow="off"] #snowfall{display:none}
+@media print{#snowfall{display:none}}
 </style></head><body>
 <div id="splash"><div id="splash-box"><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
+<canvas id="snowfall" aria-hidden="true"></canvas>
 
 <!-- FEEDBACK MODAL -->
 <div id="feedback-modal" class="modal-overlay">
@@ -425,7 +430,7 @@ const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/rege
    SETTINGS
    ============================================================ */
 const SETTINGS_KEY = 'tf-settings';
-const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false};
+const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false,snow:true,snowIntensity:'normal'};
 let settings = {...DEFAULT_SETTINGS};
 
 function loadSettings(){
@@ -461,7 +466,216 @@ function applySettings(){
     else delete root.dataset.font;
     root.dataset.compact = settings.compact ? '1' : '0';
     root.dataset.motion = settings.reduceMotion ? 'off' : 'on';
+    root.dataset.snow = (settings.snow === false || settings.reduceMotion) ? 'off' : 'on';
+    Snow.apply(settings);
 }
+
+/* ============================================================
+   WINTER-DESIGN · SCHNEEFALL
+   ============================================================ */
+const Snow = (() => {
+    const canvas = document.getElementById('snowfall');
+    if(!canvas || !canvas.getContext) return { apply(){} };
+    const ctx = canvas.getContext('2d');
+    if(!ctx) return { apply(){} };
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const LEVEL = { light: 0.45, normal: 1, heavy: 1.8 };
+    let W = 0, H = 0;
+    let flakes = [];
+    let raf = 0, running = false, enabled = false, intensity = 1, last = 0;
+    let stillMode = false;
+    let lightTheme = false;
+    let resizeTimer = 0;
+
+    function readTheme(){
+        lightTheme = document.documentElement.dataset.theme === 'light';
+    }
+
+    function makeFlake(anywhere){
+        const bokeh = Math.random() < 0.07;
+        const roll = Math.random();
+        const layer = bokeh ? 3 : (roll < 0.38 ? 0 : (roll < 0.8 ? 1 : 2));
+        const r = layer === 0 ? 0.7 + Math.random() * 0.8
+                : layer === 1 ? 1.2 + Math.random() * 1.2
+                : layer === 2 ? 2.2 + Math.random() * 1.9
+                : 3.5 + Math.random() * 3.5;
+        return {
+            x: Math.random() * W,
+            y: anywhere ? Math.random() * H : -12 - Math.random() * H * 0.25,
+            r: r,
+            layer: layer,
+            vy: (layer === 0 ? 12 : layer === 1 ? 24 : layer === 2 ? 40 : 58) * (0.75 + Math.random() * 0.5) * (0.75 + intensity * 0.25),
+            swing: 8 + Math.random() * 16,
+            speed: 0.35 + Math.random() * 0.8,
+            phase: Math.random() * Math.PI * 2,
+            alpha: layer === 0 ? 0.3 + Math.random() * 0.2
+                 : layer === 1 ? 0.5 + Math.random() * 0.25
+                 : layer === 2 ? 0.7 + Math.random() * 0.25
+                 : 0.12 + Math.random() * 0.12,
+            rot: Math.random() * Math.PI * 2,
+            vr: (Math.random() - 0.5) * 0.9,
+            star: layer === 2 && Math.random() < 0.35
+        };
+    }
+
+    function targetCount(){
+        return Math.max(24, Math.min(380, Math.round((W * H) / 7000 * intensity)));
+    }
+
+    function resize(){
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const rect = canvas.getBoundingClientRect();
+        W = Math.max(1, Math.round(rect.width || window.innerWidth));
+        H = Math.max(1, Math.round(rect.height || window.innerHeight));
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        flakes = Array.from({ length: targetCount() }, () => makeFlake(true));
+        if(!running) ctx.clearRect(0, 0, W, H);
+    }
+
+    function drawStar(f){
+        const R = f.r * 2.1;
+        ctx.lineWidth = Math.max(0.6, f.r * 0.15);
+        ctx.beginPath();
+        for(let i = 0; i < 6; i++){
+            const a = i * Math.PI / 3;
+            const cx = Math.cos(a), sy = Math.sin(a);
+            ctx.moveTo(0, 0);
+            ctx.lineTo(cx * R, sy * R);
+            const bx = cx * R * 0.62, by = sy * R * 0.62;
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(a + 0.7) * R * 0.32, by + Math.sin(a + 0.7) * R * 0.32);
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(a - 0.7) * R * 0.32, by + Math.sin(a - 0.7) * R * 0.32);
+        }
+        ctx.stroke();
+    }
+
+    function drawAll(){
+        const rgb = lightTheme ? '110,136,168' : '255,255,255';
+        const dim = lightTheme ? 0.5 : 1;
+        ctx.clearRect(0, 0, W, H);
+        for(let i = 0; i < flakes.length; i++){
+            const f = flakes[i];
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            const a = (f.alpha * dim).toFixed(3);
+            if(f.layer === 3){
+                if(lightTheme){ ctx.restore(); continue; }
+                const R = f.r * 1.7;
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+                g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+                g.addColorStop(0.55, 'rgba(' + rgb + ',' + (f.alpha * dim * 0.5).toFixed(3) + ')');
+                g.addColorStop(1, 'rgba(' + rgb + ',0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(0, 0, R, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                continue;
+            }
+            if(f.layer === 2 && f.r > 3 && !lightTheme){
+                const g = ctx.createRadialGradient(0, 0, 0, 0, 0, f.r * 2.6);
+                g.addColorStop(0, 'rgba(' + rgb + ',' + (f.alpha * dim * 0.25).toFixed(3) + ')');
+                g.addColorStop(1, 'rgba(' + rgb + ',0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(0, 0, f.r * 2.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = 'rgba(' + rgb + ',' + a + ')';
+            ctx.strokeStyle = ctx.fillStyle;
+            if(f.star){
+                ctx.rotate(f.rot);
+                drawStar(f);
+            }else{
+                ctx.beginPath();
+                ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
+
+    function frame(ts){
+        if(!running) return;
+        if(!last) last = ts;
+        let dt = (ts - last) / 1000;
+        last = ts;
+        if(dt > 0.06) dt = 0.06;
+        const t = ts / 1000;
+        const wind = Math.sin(t * 0.13) * 16 + Math.sin(t * 0.047 + 2) * 12;
+        for(let i = 0; i < flakes.length; i++){
+            const f = flakes[i];
+            f.y += f.vy * dt;
+            f.x += (wind * (0.25 + f.layer * 0.4) + Math.sin(t * f.speed + f.phase) * f.swing) * dt;
+            f.rot += f.vr * dt;
+            if(f.y > H + 14){
+                f.y = -14 - Math.random() * 40;
+                f.x = Math.random() * W;
+            }
+            if(f.x < -24) f.x = W + 24;
+            else if(f.x > W + 24) f.x = -24;
+        }
+        drawAll();
+        raf = requestAnimationFrame(frame);
+    }
+
+    function start(){
+        if(running) return;
+        running = true;
+        last = 0;
+        raf = requestAnimationFrame(frame);
+    }
+    function stop(){
+        running = false;
+        if(raf) cancelAnimationFrame(raf);
+        raf = 0;
+        ctx.clearRect(0, 0, W, H);
+    }
+
+    function apply(s){
+        const next = LEVEL[(s && s.snowIntensity) || 'normal'] || 1;
+        const wasLight = lightTheme;
+        readTheme();
+        const themeChanged = wasLight !== lightTheme;
+        const still = reduced.matches;
+        const should = !!(s && s.snow !== false && !s.reduceMotion);
+        const needsRebuild = should && enabled && (next !== intensity || still !== stillMode);
+        intensity = next;
+        if(should && enabled && !needsRebuild){
+            if(stillMode && themeChanged) drawAll();
+            return;
+        }
+        if(!should && !enabled) return;
+        enabled = should;
+        stillMode = still;
+        stop();
+        if(!enabled) return;
+        resize();
+        if(stillMode) drawAll();
+        else start();
+    }
+
+    addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            if(!enabled) return;
+            resize();
+            if(stillMode) drawAll();
+        }, 150);
+    });
+    document.addEventListener('visibilitychange', () => {
+        if(!enabled) return;
+        if(document.hidden){ if(!stillMode) stop(); }
+        else if(stillMode) drawAll();
+        else start();
+    });
+    try{ reduced.addEventListener('change', () => apply(settings)); }catch(e){}
+
+    return { apply };
+})();
 
 loadSettings();
 applySettings();
@@ -659,6 +873,14 @@ function renderSettings(){
             `<label class="switch"><input type="checkbox" data-setting="compact" ${settings.compact?'checked':''}><span></span></label>`)}
         ${settingRowHTML('Animationen reduzieren','Deaktiviert Übergänge und Animationen (barrierefrei).',
             `<label class="switch"><input type="checkbox" data-setting="reduceMotion" ${settings.reduceMotion?'checked':''}><span></span></label>`)}
+        ${settingRowHTML('Winterschnee','Lässt Schneeflocken über die ganze Seite fallen. Mit „Animationen reduzieren" wird der Effekt deaktiviert.',
+            `<label class="switch"><input type="checkbox" data-setting="snow" ${settings.snow!==false?'checked':''}><span></span></label>`)}
+        ${settingRowHTML('Schneestärke','Dichte des Schneefalls – von dezent bis dicht.',
+            `<div class="segmented" data-setting="snowIntensity">
+                <button data-v="light" class="${settings.snowIntensity==='light'?'on':''}">Leise</button>
+                <button data-v="normal" class="${(settings.snowIntensity||'normal')==='normal'?'on':''}">Normal</button>
+                <button data-v="heavy" class="${settings.snowIntensity==='heavy'?'on':''}">Stark</button>
+            </div>`)}
     </div>
     <div class="settings-section">
         <div class="setting-row" style="border-bottom:none;padding-bottom:0;">
@@ -695,6 +917,13 @@ function initSettings(){
     if(compactInput) compactInput.addEventListener('change', e=>{ settings.compact = e.target.checked; saveSettings(); applySettings(); });
     const motionInput = document.querySelector('[data-setting="reduceMotion"]');
     if(motionInput) motionInput.addEventListener('change', e=>{ settings.reduceMotion = e.target.checked; saveSettings(); applySettings(); });
+    const snowInput = document.querySelector('[data-setting="snow"]');
+    if(snowInput) snowInput.addEventListener('change', e=>{ settings.snow = e.target.checked; saveSettings(); applySettings(); });
+    const snowSeg = document.querySelector('[data-setting="snowIntensity"]');
+    if(snowSeg) snowSeg.querySelectorAll('button').forEach(btn=>btn.addEventListener('click', ()=>{
+        settings.snowIntensity = btn.dataset.v; saveSettings(); applySettings();
+        snowSeg.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===btn));
+    }));
 
     const borderBtn = document.querySelector('[data-setting="borderColor"]');
     if(borderBtn) borderBtn.addEventListener('click', e=>{

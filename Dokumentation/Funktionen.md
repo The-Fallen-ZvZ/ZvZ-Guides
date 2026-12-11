@@ -25,7 +25,7 @@
 ## Werkzeuge
 
 - **Suche** – durchsucht die Inhalte der Seite
-- **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius)
+- **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee und Schneestärke)
 - **Feedback** – Feedback-Button mit Modal (Kategorie, Unterkategorie, Nachricht)
 - **Changelog & Ideen** – Versionshistorie mit Download-Buttons je Version, Ideen-Bereich
 
