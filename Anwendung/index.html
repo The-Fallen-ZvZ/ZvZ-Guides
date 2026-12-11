@@ -478,12 +478,10 @@ const Snow = (() => {
     if(!canvas || !canvas.getContext) return { apply(){} };
     const ctx = canvas.getContext('2d');
     if(!ctx) return { apply(){} };
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const LEVEL = { light: 0.45, normal: 1, heavy: 1.8 };
     let W = 0, H = 0;
     let flakes = [];
     let raf = 0, running = false, enabled = false, intensity = 1, last = 0;
-    let stillMode = false;
     let lightTheme = false;
     let resizeTimer = 0;
 
@@ -637,42 +635,30 @@ const Snow = (() => {
 
     function apply(s){
         const next = LEVEL[(s && s.snowIntensity) || 'normal'] || 1;
-        const wasLight = lightTheme;
         readTheme();
-        const themeChanged = wasLight !== lightTheme;
-        const still = reduced.matches;
         const should = !!(s && s.snow !== false && !s.reduceMotion);
-        const needsRebuild = should && enabled && (next !== intensity || still !== stillMode);
+        const needsRebuild = should && enabled && next !== intensity;
         intensity = next;
-        if(should && enabled && !needsRebuild){
-            if(stillMode && themeChanged) drawAll();
-            return;
-        }
+        if(should && enabled && !needsRebuild) return;
         if(!should && !enabled) return;
         enabled = should;
-        stillMode = still;
         stop();
         if(!enabled) return;
         resize();
-        if(stillMode) drawAll();
-        else start();
+        start();
     }
 
     addEventListener('resize', () => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
-            if(!enabled) return;
-            resize();
-            if(stillMode) drawAll();
+            if(enabled) resize();
         }, 150);
     });
     document.addEventListener('visibilitychange', () => {
         if(!enabled) return;
-        if(document.hidden){ if(!stillMode) stop(); }
-        else if(stillMode) drawAll();
+        if(document.hidden) stop();
         else start();
     });
-    try{ reduced.addEventListener('change', () => apply(settings)); }catch(e){}
 
     return { apply };
 })();

@@ -133,7 +133,7 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `DEFAULT_SETTINGS.snow` / `snowIntensity` | Standard `true` / `'normal'`; Stufen `light`, `normal`, `heavy` |
 | `applySettings()` | setzt `data-snow` (CSS blendet Canvas aus) und ruft `Snow.apply()` |
 | `drawAll()` / `frame()` | Zeichnen aller Ebenen bzw. Bewegungs- und Windschleife |
-| Reduced Motion | App-Schalter deaktiviert; OS-Präferenz zeichnet statischen Schnee |
+| Reduced Motion | App-Schalter deaktiviert den Schnee; `prefers-reduced-motion` wird bewusst ignoriert, damit der Effekt auch bei ausgeschalteten Windows-Animationen läuft |
 
 ## Feedback & Editor
 

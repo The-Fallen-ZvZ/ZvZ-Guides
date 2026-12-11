@@ -17,9 +17,9 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 - **Schneefall:** Neues Vollbild-Canvas `#snowfall` (fixed, `pointer-events:none`, `z-index:40` – unter Modals, Splash und Farbwähler). Vier Tiefenebenen (fern, mittel, nah, unscharfe Bokeh-Flocken), große Flocken mit sechsarmigen Eiskristallen, sanftes Schweben und wechselnder Wind.
 - **Technik:** DPR bis 2, Neuaufbau bei Resize (debounced), Pause bei verstecktem Tab, keine externen Bibliotheken. Farbe passt sich an Hell/Dunkel an; im hellen Theme ohne Bokeh, damit nichts wie Flecken wirkt.
 - **Einstellungen:** Neuer Schalter **Winterschnee** (Standard an) und **Schneestärke** (Leise/Normal/Stark) unter „Darstellung". Werte liegen als `snow` und `snowIntensity` in `tf-settings`; „Zurücksetzen" aktiviert den Schnee wieder.
-- **Barrierefreiheit:** Der App-Schalter „Animationen reduzieren" deaktiviert den Effekt. Meldet das Betriebssystem `prefers-reduced-motion`, wird der Schnee **statisch** gezeichnet (Design sichtbar, keine Bewegung).
+- **Barrierefreiheit:** Der App-Schalter „Animationen reduzieren" deaktiviert den Effekt. Die Systemeinstellung `prefers-reduced-motion` wird bewusst **nicht** ausgewertet, damit der Schnee auch auf Windows-Rechnern mit deaktivierten Animationseffekten läuft.
 - **Sicherung:** `Backups/The-Fallen_2026-12-11_index.html`.
-- **Tests:** `node --check` beider Script-Blöcke; Headless-Chrome-Screenshots in Dunkel, Hell und auf der Einstellungsseite (statischer Pfad), animierter Pfad mit deaktivierter Reduced-Motion-Emulation.
+- **Tests:** `node --check` beider Script-Blöcke; Headless-Chrome-Screenshots in Dunkel, Hell und auf der Einstellungsseite; animierter Pfad mit deaktivierter Reduced-Motion-Emulation.
 
 ### 2026-12-02 – Regear-Lager wird öffentlicher Tab
 
