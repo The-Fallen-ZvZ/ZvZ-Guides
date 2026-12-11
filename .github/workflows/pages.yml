@@ -15,11 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v4
@@ -33,6 +30,27 @@ jobs:
         with:
           path: Anwendung
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
+    steps:
+      # Getrennte Jobs verhindern das bekannte Artefakt-Race (deploy-pages findet
+      # den frischen Upload im selben Job sonst gelegentlich nicht).
       - name: Auf GitHub Pages veroeffentlichen
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Kurz warten (Artefakt-Index)
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+
+      # Nur den Deploy wiederholen, nicht den Upload - ein zweites Artefakt
+      # wuerde den naechsten Versuch mit "Multiple artifacts" scheitern lassen.
+      - name: Auf GitHub Pages veroeffentlichen (Wiederholung)
+        id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
