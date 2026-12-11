@@ -15,11 +15,11 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 ### 2026-12-11 – Weihnachtsdeko: Lichterkette, Winterfest-Banner und Gold-Akzente
 
 - **Lichterkette im Header:** SVG-Garland entlang der Header-Unterkante mit 8–18 kräftigen Glühbirnen in Rot, Grün, Blau, Gold und Eisblau, farbigem Halo und langsamem Twinkle. Wird bei jeder Header-Breite neu gezeichnet (`ResizeObserver`), hängt nur ~16 px in den Abstand unter dem Header und überdeckt keine Inhalte.
-- **Santa-Flyover:** Alle ~100 Sekunden zieht eine goldene Rentier-Szene mit rotem Schlitten, Santa, Geschenkesack und rot glühender Rentiernase oben durchs Bild (Inline-SVG). Der Flug läuft hinter Header/Navigation und vor dem Inhalt, mit sanftem Auf und Ab; auf Mobilgeräten kleiner.
+- **Santa-Flyover:** Alle ~100 Sekunden zieht eine goldene Rentier-Szene mit rotem Schlitten, Santa, Geschenkesack und rot glühender Rentiernase oben durchs Bild (Inline-SVG). Der Flug läuft auf Höhe der Header-Unterkante über dem Inhalt, klickdurchlässig und mit sanftem Auf und Ab; auf Mobilgeräten kleiner.
 - **Winterfest-Banner auf der Startseite:** Dunkelgrün-goldener Verlauf mit feinem Schneeflocken-Muster und langsamem Lichtschein; links „Winterfest 2026", „Frohe Festtage, The-Fallen" und ein automatisch berechneter Countdown bis Heiligabend, rechts drei gläserne Kugeln (Burgunder, Gold, Eisblau) mit Kappen, Kordeln, Glanzpunkten und dezenten eingravierten Schneeflocken (Inline-SVG, keine Bilddateien).
 - **Weitere Akzente:** goldene Schneeflocke hinter dem Header-Titel, „Winterfest"-Zeile auf dem Splash, warmer Gold-/Tannengrün-Schimmer am Seitenrand. Helles Theme hat eine eigene Creme-/Gold-Variante; auf Mobilgeräten entfällt die Kugel-Grafik, damit Text und Karten Platz haben.
 - **Einstellung:** Neuer Schalter **Weihnachtsdeko** (Standard an, `xmas` in `tf-settings`), getrennt vom Schnee. „Animationen reduzieren" friert die Deko ein, blendet sie aber nicht aus; Druckansicht und `data-xmas="off"` blenden sie vollständig aus.
-- **Tests:** `node --check` beider Script-Blöcke; Headless-Chrome in Dunkel, Hell, Splash, Einstellungsseite und echter 390-px-Geräteemulation; Schalter-Test (an/aus/an) über CDP inkl. Sichtbarkeit von Banner, Lichtern, Schneeflocke und Ambient; Deploy über GitHub Pages.
+- **Tests:** `node --check` beider Script-Blöcke; Headless-Chrome in Dunkel, Hell, Splash, Einstellungsseite und echter 390-px-Geräteemulation; Schalter-Test (an/aus/an) über CDP inkl. Sichtbarkeit von Banner, Lichtern, Schneeflocke und Ambient; Santa-Flug per Positionsmessung (bewegt sich, 17 Glühbirnen), Deploy über GitHub Pages.
 - **Sicherung:** `Backups/The-Fallen_2026-12-11_index.html`.
 
 ### 2026-12-11 – Winter-Design: Schneefall auf der ganzen Seite
