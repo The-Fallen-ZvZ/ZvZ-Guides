@@ -386,7 +386,11 @@ header b::after{content:"";display:inline-block;width:12px;height:12px;margin-le
 
 .xmas-lights{position:absolute;left:0;right:0;bottom:-22px;display:block;width:100%;height:24px;overflow:visible;pointer-events:none;z-index:2}
 .xg-bulb{animation-name:xmasTwinkle;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
-@keyframes xmasTwinkle{0%,100%{opacity:.6}50%{opacity:1}}
+.xg-halo{transform-box:fill-box;transform-origin:center;animation:xmasHalo 3.4s ease-in-out infinite}
+.xg-glint{transform-box:fill-box;transform-origin:center;animation:xmasGlint 4.8s linear infinite}
+@keyframes xmasTwinkle{0%,100%{opacity:.5}18%{opacity:.92}26%{opacity:.62}40%{opacity:1}55%{opacity:.66}70%{opacity:.95}84%{opacity:.55}}
+@keyframes xmasHalo{0%,100%{transform:scale(.82);opacity:.5}50%{transform:scale(1.16);opacity:1}}
+@keyframes xmasGlint{0%,84%,100%{opacity:0;transform:scale(.3)}87%{opacity:.95;transform:scale(1.6)}91%{opacity:0;transform:scale(2.2)}}
 
 .splash-xmas{display:flex;align-items:center;justify-content:center;gap:11px;margin:-34px 0 34px;color:#e8c37a;font-size:.72rem;letter-spacing:.26em;text-transform:uppercase;font-weight:600}
 .splash-xmas::before,.splash-xmas::after{content:"";width:11px;height:11px;background:var(--xflake) center/contain no-repeat;opacity:.8}
@@ -870,12 +874,18 @@ function initXmasLights(){
             const x = t * w, y = yAt(t), ci = i % COLORS.length;
             const br = 3.1 + (i % 3) * 0.18;
             const g = el('g', { 'class': 'xg-bulb' });
-            g.style.animationDelay = (-(i * 0.53)).toFixed(2) + 's';
-            g.style.animationDuration = (3.5 + (i % 5) * 0.4).toFixed(2) + 's';
+            g.style.animationDelay = (-((i * 1.37) % 4.6)).toFixed(2) + 's';
+            g.style.animationDuration = (2.9 + (i % 4) * 0.45).toFixed(2) + 's';
             g.appendChild(el('rect', { x: (x - 1.1).toFixed(1), y: y.toFixed(1), width: '2.2', height: '3.6', fill: 'rgba(120,92,44,.85)' }));
-            g.appendChild(el('circle', { cx: x.toFixed(1), cy: (y + 5.9).toFixed(1), r: (br * 2.9).toFixed(1), fill: 'url(#xgh' + ci + ')' }));
+            const halo = el('circle', { 'class': 'xg-halo', cx: x.toFixed(1), cy: (y + 5.9).toFixed(1), r: (br * 2.9).toFixed(1), fill: 'url(#xgh' + ci + ')' });
+            halo.style.animationDelay = (-((i * 2.11) % 3.8)).toFixed(2) + 's';
+            halo.style.animationDuration = (2.8 + (i % 3) * 0.45).toFixed(2) + 's';
+            g.appendChild(halo);
             g.appendChild(el('circle', { cx: x.toFixed(1), cy: (y + 5).toFixed(1), r: br.toFixed(1), fill: 'url(#xgb' + ci + ')' }));
-            g.appendChild(el('circle', { cx: (x - 0.8).toFixed(1), cy: (y + 4.1).toFixed(1), r: '.6', fill: '#fff', opacity: '.75' }));
+            const glint = el('circle', { 'class': 'xg-glint', cx: (x - 0.8).toFixed(1), cy: (y + 4.1).toFixed(1), r: '.6', fill: '#fff' });
+            glint.style.animationDelay = (-((i * 2.9) % 5.2)).toFixed(2) + 's';
+            glint.style.animationDuration = (4.2 + (i % 4) * 0.5).toFixed(2) + 's';
+            g.appendChild(glint);
             svg.appendChild(g);
         }
     }
