@@ -680,13 +680,25 @@ const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/rege
    SETTINGS
    ============================================================ */
 const SETTINGS_KEY = 'tf-settings';
-const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false,snow:true,snowIntensity:'normal',xmas:true};
+const SNOW_DEFAULT_KEY = 'tf-snow-default-v2';
+const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false,snow:true,snowIntensity:'light',xmas:true};
 let settings = {...DEFAULT_SETTINGS};
 
 function loadSettings(){
     try{
         const raw = localStorage.getItem(SETTINGS_KEY);
-        if(raw){ settings = {...DEFAULT_SETTINGS, ...JSON.parse(raw)}; }
+        if(raw){
+            settings = {...DEFAULT_SETTINGS, ...JSON.parse(raw)};
+            // Einmalige Migration: alter Standard "normal" wird zu "light".
+            // Wer bewusst "heavy" gewählt hat, behält seine Stufe.
+            try{
+                if(localStorage.getItem(SNOW_DEFAULT_KEY) !== 'light'){
+                    if(!settings.snowIntensity || settings.snowIntensity === 'normal') settings.snowIntensity = 'light';
+                    localStorage.setItem(SNOW_DEFAULT_KEY, 'light');
+                    saveSettings();
+                }
+            }catch(e){}
+        }
         else{
             const oldTheme = localStorage.getItem('th');
             if(oldTheme === 'light' || oldTheme === 'dark') settings.theme = oldTheme;

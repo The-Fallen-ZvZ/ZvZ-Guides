@@ -12,6 +12,12 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-12 – Schnee standardmäßig „Leise“
+
+- **Standard:** `DEFAULT_SETTINGS.snowIntensity` steht jetzt auf `light`; neue Besucher sehen die Lichterkette-Schneemenge „Leise“.
+- **Migration:** Einmalig über `tf-snow-default-v2` in `localStorage`: gespeicherte `normal`- oder fehlende Werte werden auf `light` gesetzt. Wer bewusst `heavy` gewählt hat, behält „Stark“.
+- **Tests:** `node --check`; Einstellungsseite zeigt „Leise“ aktiv; Migration mit gespeichertem `normal` und `heavy` simuliert.
+
 ### 2026-12-12 – Gildenwappen, Albion-Baumspitze und funkelnder Baum
 
 - **Gildenwappen:** Das AlbionZvZ-Gildenbanner (Silber-Rahmen + `GUILDSYMBOL_012`, Quelle: `albionzvz.com/guilds/europe/p9uAFij9ReO0BhIhHlVa8g`) wurde als eigenständige SVG mit eingebetteten Bilddaten unter `Anwendung/assets/the-fallen-banner.svg` gesichert (30 KB, keine Hotlinks). Einsatz im Header (40 px, mobil 34/30 px), auf dem Splash (132/100 px), im Winterfest-Banner (54/40 px) und als Favicon.

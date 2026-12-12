@@ -113,7 +113,7 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | Zeile | Element | Zweck |
 | --- | --- | --- |
 | 230 | `SETTINGS_KEY` | `tf-settings` im `localStorage` |
-| 231 | `DEFAULT_SETTINGS` | Theme, Rahmenfarbe/-breite, Radius, Akzent, Schriftgröße, Schnee/Intensität, Weihnachtsdeko |
+| 231 | `DEFAULT_SETTINGS` | Theme, Rahmenfarbe/-breite, Radius, Akzent, Schriftgröße, Schnee (Standard Leise)/Intensität, Weihnachtsdeko |
 | 234 | `loadSettings()` | laden |
 | 245 | `saveSettings()` | speichern |
 | 246–249 | `getEffectiveTheme`, `getDefaultBorderColor`, `getEffectiveBorderColor`, `getEffectiveAccent` | abgeleitete Werte |
