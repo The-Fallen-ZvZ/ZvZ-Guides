@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-12 – Dodge-Training: Icon-Modal, faire Frostnova und Powerups
+
+- **Kein eigener Tab mehr:** Der `dodge`-Eintrag ist aus `N`/`N_ALL` und den Routen entfernt. Stattdessen ein festes Rundicon **rechts unter dem Einstellungen-Zahnrad**, aber außerhalb des Headers im Hauptbereich (`#dodge-fab`, `top:82px/right:18px`). Es öffnet das Spiel als Modal (`#dodge-modal`), schließt per X, Klick auf den Hintergrund oder Hash-Wechsel; Body-Scroll wird gesperrt.
+- **Frostnova entschärft:** Statt bis zum Bildschirmrand expandiert der Ring nur noch bis `maxR` 100–170 px. Während der Vorwarnung wird der komplette Gefahrenradius gestrichelt angezeigt; wer außerhalb steht, ist sicher. Das Zentrum wird gezielt 40–112 px vom Spieler gesetzt, Warndauer 0,8 s, Ringtempo 120–240 px/s – man muss aus dem Kreis laufen, kann ihn aber schaffen.
+- **Mehr Druck:** Meteore zielen zu 55 % in die Nähe des Spielers, Feuerwände zu 55 % auf seine Achse, Giftpools zu 50 % in seinen Umkreis. Ein stillstehender Spieler ist damit nach wenigen Sekunden in Gefahr, Bewegung lohnt sich.
+- **Powerups:** Heal (+1 Leben bzw. 40 Punkte), Schild (fängt einen Treffer ab, 7 s), Zeitlupe (Spells 4 s auf 45 %), Punkte (+90) und Tempo (4,5 s schneller). Spawn nach 5 s, danach alle 9–14 s, maximal zwei gleichzeitig, 9 s Lebensdauer; aktive Effekte als Chips über der Arena.
+- **Optik:** Powerup-Symbole (Kreuz, Schild, Uhr, Stern, Chevrons) mit farbigem Glow; Frostnova zeigt den Maximalradius als Warnkreis.
+- **Tests:** Icon sichtbar/nicht im Header, Modal öffnen/starten/schließen, Deko kehrt zurück, Powerup sichtbar, Frostnova-Ring klein und außerhalb sicher; `node --check`; Deploy über GitHub Pages.
+
 ### 2026-12-12 – Dodge-Training: Albion-Spells ausweichen
 
 - **Neuer Tab `#dodge`:** „Dodge-Training“ in Sidebar und Startseiten-Grid, erreichbar auch direkt über den Hash.

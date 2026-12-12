@@ -161,13 +161,17 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 
 | Element | Zweck |
 | --- | --- |
-| `N` / `N_ALL` | Eintrag `dodge` (Sidebar + Startseiten-Grid) |
-| `P.dodge` / `I.dodge` | `dodgePage()` rendern, `DodgeGame.init()` starten |
-| `dodgePage()` | HUD, Canvas, Overlay und lokale Bestenliste als HTML |
-| `DodgeGame` | IIFE mit rAF-Loop, Spieler, Hazards, Partikeln, Pause und Cleanup |
-| `#dg-canvas`, `.dg-*` | Arena (16:10, mobil 1:1), HUD, Overlays, Tabelle |
+| `#dodge-fab` | festes Icon rechts unter dem Einstellungen-Zahnrad, außerhalb des Headers |
+| `#dodge-modal`, `#dodge-modal-box` | Modal-Container für das Spiel |
+| `openDodge()` / `closeDodge()` | Modal öffnen (Markup injizieren, `DodgeGame.init()`) bzw. schließen (`stop()`, Deko zurück) |
+| `dodgeGameMarkup()` | HUD, Canvas, Overlay, Buffs und lokale Bestenliste als HTML |
+| `DodgeGame` | IIFE mit rAF-Loop, Spieler, Hazards, Powerups, Partikeln, Pause und Cleanup |
+| `#dg-canvas`, `.dg-*` | Arena (16:10, mobil 1:1), HUD, Buffs, Overlays, Tabelle |
 | `tf-dodge-scores` / `tf-dodge-name` | lokale Top 20 bzw. letzter Spielername |
 | `body.dodge-active` | blendet Schnee, Baum, Geschenke und Schneeboden während des Runs aus |
+| `body.dodge-modal-open` | sperrt den Seiten-Scroll und blendet das Icon aus |
+| Frostnova | `maxR` 100–170 px, `maxR`-Warnkreis, außerhalb des Kreises sicher |
+| Powerups | Heal, Schild (ein Treffer), Zeitlupe, Punkte, Tempo; Chips in `#dg-buffs` |
 
 ## Feedback & Editor
 
