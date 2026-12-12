@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-12 – Dodge-Training: Albion-Spells ausweichen
+
+- **Neuer Tab `#dodge`:** „Dodge-Training“ in Sidebar und Startseiten-Grid, erreichbar auch direkt über den Hash.
+- **Gameplay:** Canvas-Arena im Albion-Look, Steuerung per WASD/Pfeiltasten oder Maus/Finger, 3 Treffer, Pause per Button/Escape. Punkte pro überlebter Sekunde; alle 15 s ein Level.
+- **Spells:** Meteor (telegraphed Kreis + Einschlag), Frostnova (expandierender Ring), Feuerwand (Barriere mit sicherer Lücke) und Giftpool (bleibende Fläche). Spawn-Intervall sinkt von 1,05 s auf 0,32 s, Vorwarnzeiten und Ringgeschwindigkeit skalieren mit; ab Level 4 gelegentlich Doppel-Spawns.
+- **Optik:** dunkle Raster-Arena mit Gold/Violett, Spieler als Gilden-Schild, Partikel, Screen Shake, Spell-Labels; während des Spiels werden Schnee, Baum, Geschenke und Schneeboden ausgeblendet, der Header bleibt.
+- **Bestenliste:** lokal in `tf-dodge-scores` (Top 8 sichtbar, 20 gespeichert), Name in `tf-dodge-name`; Speichern auf dem Game-Over-Screen, „Liste zurücksetzen“. Eine globale Bestenliste ist noch nicht eingebaut (Worker/KV als nächster Schritt).
+- **Technik:** `DodgeGame`-IIFE mit rAF, ResizeObserver, MutationObserver/hashchange-Cleanup, `body.dodge-active`; Canvas 16:10, mobil 1:1.
+- **Tests:** Start/Fortschritt/Pause/Resume, Game Over + Speichern + Leaderboard, Navigation weg/zurück (Deko wird korrekt ein-/ausgeblendet), Mobil 390×844 ohne Overflow; Deploy über GitHub Pages.
+
 ### 2026-12-12 – Klassischer Stern und Wappen auf den Geschenken
 
 - **Stern:** Die achtzackige Albion-Spitze mit Medaillon, Runenring und Edelstein ist wieder entfernt; der Baum trägt wieder den klassischen fünfzackigen Goldstern mit Glow.

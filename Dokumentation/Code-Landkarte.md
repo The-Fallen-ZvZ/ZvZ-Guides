@@ -157,6 +157,18 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `.splash-xmas`, `header b::after` | kleine Schneeflocken-Akzente auf Splash und Header |
 | `xmas` in `tf-settings` | Standard `true`; unabhängig von `snow` |
 
+## Dodge-Training (12.12.2026)
+
+| Element | Zweck |
+| --- | --- |
+| `N` / `N_ALL` | Eintrag `dodge` (Sidebar + Startseiten-Grid) |
+| `P.dodge` / `I.dodge` | `dodgePage()` rendern, `DodgeGame.init()` starten |
+| `dodgePage()` | HUD, Canvas, Overlay und lokale Bestenliste als HTML |
+| `DodgeGame` | IIFE mit rAF-Loop, Spieler, Hazards, Partikeln, Pause und Cleanup |
+| `#dg-canvas`, `.dg-*` | Arena (16:10, mobil 1:1), HUD, Overlays, Tabelle |
+| `tf-dodge-scores` / `tf-dodge-name` | lokale Top 20 bzw. letzter Spielername |
+| `body.dodge-active` | blendet Schnee, Baum, Geschenke und Schneeboden während des Runs aus |
+
 ## Feedback & Editor
 
 | Zeile | Element | Zweck |
