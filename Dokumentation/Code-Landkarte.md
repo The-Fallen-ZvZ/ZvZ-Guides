@@ -149,7 +149,8 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `.guild-logo` | Wappen im Header; 40 px, mobil 34/30 px |
 | `.splash-logo` | Wappen auf dem Splash; 132/100 px |
 | `.xmas-hero-logo` | Wappen im Winterfest-Banner; 54/40 px |
-| `.xt-star` / `.xt-star-glow` | achtzackige Albion-Baumspitze mit Medaillon, Runenring und rotem Edelstein; Glow pulsiert |
+| Baumspitze | klassischer fünfzackiger Goldstern (`url(#xtstar)`) mit Glow |
+| Gildenwappen auf Geschenken | zwei `<image>`-Elemente im Geschenk-SVG (Rot und Petrol), verweisen auf `assets/the-fallen-banner.svg` |
 | `.xt-light` / `.xt-spark` | pulsierende Baumlichter und acht versetzte weiße Funkelsterne |
 | `.xmas-hero` / `xmasHeroHTML()` | Winterfest-Banner auf der Startseite inkl. Countdown und Kugel-SVG; wird in `P.start` eingesetzt |
 | `#xmas-ambient` | fixer Gold-/Tannengrün-Schimmer hinter dem Inhalt |

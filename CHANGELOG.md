@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-12 – Klassischer Stern und Wappen auf den Geschenken
+
+- **Stern:** Die achtzackige Albion-Spitze mit Medaillon, Runenring und Edelstein ist wieder entfernt; der Baum trägt wieder den klassischen fünfzackigen Goldstern mit Glow.
+- **Geschenke:** Das Gildenwappen sitzt jetzt als kleines Silber-Schild auf der roten und der petrolfarbenen Geschenkbox (Inline-`<image>` auf `assets/the-fallen-banner.svg`), jeweils passend neben den Schleifen.
+- **Unverändert:** Gildenwappen in Header, Splash, Winterfest-Banner und Favicon; Baum-Funkeln; Schnee-Standard „Leise“.
+- **Tests:** `node --check`; Sichtprüfung 1728×1152; beide Geschenk-SVGs laden das Wappen (zwei `<image>`-Elemente), Stern wieder fünfzackig; Deploy über GitHub Pages.
+
 ### 2026-12-12 – Schnee standardmäßig „Leise“
 
 - **Standard:** `DEFAULT_SETTINGS.snowIntensity` steht jetzt auf `light`; neue Besucher sehen die Lichterkette-Schneemenge „Leise“.
