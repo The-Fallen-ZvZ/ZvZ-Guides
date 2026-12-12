@@ -12,9 +12,19 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-12 – Weihnachts-Szene: Baum, Geschenke und Schneeboden
+
+- **Schwarzer Hintergrund bleibt:** Die neue Szene liegt auf dem bisherigen schwarzen Seitenhintergrund; es gibt keine blaue Hintergrundfläche.
+- **Weihnachtsbaum rechts:** Inline-SVG mit fünf gestaffelten Tannenschichten, Schneekanten und Schneehauben, goldenem Stern mit Glow, warmen Lichterketten und roten/goldenen/blauen Kugeln. Responsiv 360–440 px ab 1650 px Breite, 260 px von 1400–1649 px, darunter ausgeblendet; `z-index:-1`, klickdurchlässig.
+- **Geschenke links:** Zwei SVG-Geschenke (Rot/Gold und Petrol/Weiß) mit Schleifen, die auf dem Schnee stehen. 236 px ab 1700 px, 140 px ab 1400 px, darunter ausgeblendet.
+- **Schneeboden:** Fixe SVG-Schneebank über die ganze Breite (88 px, mobil 48 px) mit zwei Schichten und blauer Tiefe, hinter dem Inhalt.
+- **Dichte Lichterkette:** 12–38 Glühbirnen und 12–48 weiße Eiszapfen an einer schneebedeckten Kabel-Linie; auf schmalen Displays weniger Eiszapfen.
+- **Ebenen:** Baum, Geschenke und Boden sind `position:fixed` mit `z-index:-1` und `pointer-events:none`; Karten und Text liegen darüber. Bei „Weihnachtsdeko aus" und im Druck werden sie vollständig ausgeblendet.
+- **Tests:** `node --check`; Headless-Chrome auf der Rollen- und Startseite bei 1728×1152 und 1440×900, Mobilansicht 390×844; Sichtbarkeit/Positionen von Baum, Geschenken und Schneebank geprüft; Deploy über GitHub Pages.
+
 ### 2026-12-11 – Weihnachtsdeko: Lichterkette, Winterfest-Banner und Gold-Akzente
 
-- **Lichterkette im Header:** SVG-Garland entlang der Header-Unterkante mit 8–18 kräftigen Glühbirnen in Rot, Grün, Blau, Gold und Eisblau. Jede Lampe pulsiert zeitlich versetzt (Deckkraft 0,5–1,0), der farbige Halo atmet (Scale 0,82–1,16) und ein kurzer weißer Glanzpunkt blitzt auf. Wird bei jeder Header-Breite neu gezeichnet (`ResizeObserver`), hängt nur ~16 px in den Abstand unter dem Header und überdeckt keine Inhalte.
+- **Lichterkette im Header:** SVG-Garland entlang der Header-Unterkante mit 12–38 kräftigen Glühbirnen in Rot, Grün, Blau, Gold, Warmweiß und Eisblau sowie 12–48 weißen Eiszapfen an einer schneebedeckten Kabel-Linie. Jede Lampe pulsiert zeitlich versetzt (Deckkraft 0,5–1,0), der farbige Halo atmet (Scale 0,82–1,16) und ein kurzer weißer Glanzpunkt blitzt auf. Wird bei jeder Header-Breite neu gezeichnet (`ResizeObserver`), hängt in den Abstand unter dem Header und überdeckt keine Inhalte.
 - **Santa-Flyover:** Alle ~100 Sekunden zieht eine goldene Rentier-Szene mit rotem Schlitten, Santa, Geschenkesack und rot glühender Rentiernase oben durchs Bild (Inline-SVG). Der Flug läuft auf Höhe der Header-Unterkante über dem Inhalt, klickdurchlässig und mit sanftem Auf und Ab; auf Mobilgeräten kleiner.
 - **Winterfest-Banner auf der Startseite:** Dunkelgrün-goldener Verlauf mit feinem Schneeflocken-Muster und langsamem Lichtschein; links „Winterfest 2026", „Frohe Festtage, The-Fallen" und ein automatisch berechneter Countdown bis Heiligabend, rechts drei gläserne Kugeln (Burgunder, Gold, Eisblau) mit Kappen, Kordeln, Glanzpunkten und dezenten eingravierten Schneeflocken (Inline-SVG, keine Bilddateien).
 - **Weitere Akzente:** goldene Schneeflocke hinter dem Header-Titel, „Winterfest"-Zeile auf dem Splash, warmer Gold-/Tannengrün-Schimmer am Seitenrand. Helles Theme hat eine eigene Creme-/Gold-Variante; auf Mobilgeräten entfällt die Kugel-Grafik, damit Text und Karten Platz haben.

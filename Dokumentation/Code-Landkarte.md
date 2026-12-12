@@ -143,6 +143,9 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `.xmas-lights` | SVG-Garland in der Header-Unterkante, Aufbau in `initXmasLights()` |
 | `initXmasLights()` | zeichnet Pfad, Halos und Glühbirnen passend zur Header-Breite; `ResizeObserver` + Resize-Debounce |
 | `.xmas-santa` | SVG-Santa mit Schlitten und zwei Rentieren; `position:fixed`, `z-index:11`, fliegt per CSS-Keyframes oben durchs Bild, klickdurchlässig |
+| `.xmas-tree` | großer Tannenbaum rechts, Inline-SVG; responsiv 360–440/260 px, `z-index:-1` |
+| `.xmas-gifts` | zwei Geschenke links unten, Inline-SVG; 236/140 px, `z-index:-1` |
+| `.xmas-ground` | fixe Schneebank am unteren Rand, Inline-SVG, `z-index:-1` |
 | `.xmas-hero` / `xmasHeroHTML()` | Winterfest-Banner auf der Startseite inkl. Countdown und Kugel-SVG; wird in `P.start` eingesetzt |
 | `#xmas-ambient` | fixer Gold-/Tannengrün-Schimmer hinter dem Inhalt |
 | `.splash-xmas`, `header b::after` | kleine Schneeflocken-Akzente auf Splash und Header |
