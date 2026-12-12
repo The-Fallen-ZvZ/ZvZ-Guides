@@ -26,7 +26,8 @@
 
 - **Suche** – durchsucht die Inhalte der Seite
 - **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee, Schneestärke und Weihnachtsdeko)
-- **Weihnachtsdeko** – dichte Lichterkette, Winterfest-Banner mit Countdown, Weihnachtsbaum, Geschenke und Schneeboden; separat abschaltbar
+- **Weihnachtsdeko** – dichte Lichterkette, Winterfest-Banner mit Countdown, Weihnachtsbaum mit Albion-Stern und Funkeln, Geschenke und Schneeboden; separat abschaltbar
+- **Gildenwappen** – Silber-Schild von AlbionZvZ im Header, auf dem Splash und im Winterfest-Banner; zusätzlich als Favicon
 - **Feedback** – Feedback-Button mit Modal (Kategorie, Unterkategorie, Nachricht)
 - **Changelog & Ideen** – Versionshistorie mit Download-Buttons je Version, Ideen-Bereich
 

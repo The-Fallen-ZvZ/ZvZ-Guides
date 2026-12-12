@@ -145,6 +145,12 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `.xmas-tree` | großer Tannenbaum rechts, Inline-SVG; responsiv 360–440/260 px, `z-index:-1` |
 | `.xmas-gifts` | zwei Geschenke links unten, Inline-SVG; 236/140 px, `z-index:-1` |
 | `.xmas-ground` | fixe Schneebank am unteren Rand, Inline-SVG, `z-index:-1` |
+| `assets/the-fallen-banner.svg` | Gildenwappen von AlbionZvZ (Silber-Rahmen + Symbol), Bilder als Data-URI eingebettet |
+| `.guild-logo` | Wappen im Header; 40 px, mobil 34/30 px |
+| `.splash-logo` | Wappen auf dem Splash; 132/100 px |
+| `.xmas-hero-logo` | Wappen im Winterfest-Banner; 54/40 px |
+| `.xt-star` / `.xt-star-glow` | achtzackige Albion-Baumspitze mit Medaillon, Runenring und rotem Edelstein; Glow pulsiert |
+| `.xt-light` / `.xt-spark` | pulsierende Baumlichter und acht versetzte weiße Funkelsterne |
 | `.xmas-hero` / `xmasHeroHTML()` | Winterfest-Banner auf der Startseite inkl. Countdown und Kugel-SVG; wird in `P.start` eingesetzt |
 | `#xmas-ambient` | fixer Gold-/Tannengrün-Schimmer hinter dem Inhalt |
 | `.splash-xmas`, `header b::after` | kleine Schneeflocken-Akzente auf Splash und Header |

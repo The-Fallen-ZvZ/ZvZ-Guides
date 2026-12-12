@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-12 – Gildenwappen, Albion-Baumspitze und funkelnder Baum
+
+- **Gildenwappen:** Das AlbionZvZ-Gildenbanner (Silber-Rahmen + `GUILDSYMBOL_012`, Quelle: `albionzvz.com/guilds/europe/p9uAFij9ReO0BhIhHlVa8g`) wurde als eigenständige SVG mit eingebetteten Bilddaten unter `Anwendung/assets/the-fallen-banner.svg` gesichert (30 KB, keine Hotlinks). Einsatz im Header (40 px, mobil 34/30 px), auf dem Splash (132/100 px), im Winterfest-Banner (54/40 px) und als Favicon.
+- **Albion-Baumspitze:** Der einfache fünfzackige Stern ist durch einen achtzackigen, facettierten Gold-Kompass ersetzt: dunkles Medaillon, gestrichelter Runenring, Goldpunkte an den Hauptachsen, roter Edelstein und pulsierender Glow. Metallic-Verlauf mit Bevel-Highlight statt flacher Sternfläche.
+- **Baum-Funkeln:** Die Baumlichter pulsieren kräftiger und schneller (2,6 s, Deckkraft 0,4–1,0); zusätzlich blitzen acht weiße Vierpunkt-Sterne versetzt auf der Baumfläche auf.
+- **Tests:** `node --check`; Sichtprüfung 1728×1152, 1440×900 und echte 390-px-Geräteemulation; Wappen lädt (natürlich 65×96), Header 27×40 bzw. 20×30, Banner 54×80 bzw. 40×59, kein horizontaler Overflow; Deploy über GitHub Pages.
+
 ### 2026-12-12 – Santa und Eiszapfen entfernt
 
 - **Santa-Flyover entfernt:** Das komplette Schlitten-/Rentier-SVG inklusive CSS-Keyframes, Nase und Mobile-Anpassung ist aus der Seite entfernt.
