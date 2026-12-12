@@ -26,7 +26,7 @@
 
 - **Suche** – durchsucht die Inhalte der Seite
 - **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee, Schneestärke und Weihnachtsdeko)
-- **Weihnachtsdeko** – dichte Lichterkette mit Eiszapfen, Winterfest-Banner mit Countdown, Santa-Schlittenflug, Weihnachtsbaum, Geschenke und Schneeboden; separat abschaltbar
+- **Weihnachtsdeko** – dichte Lichterkette, Winterfest-Banner mit Countdown, Weihnachtsbaum, Geschenke und Schneeboden; separat abschaltbar
 - **Feedback** – Feedback-Button mit Modal (Kategorie, Unterkategorie, Nachricht)
 - **Changelog & Ideen** – Versionshistorie mit Download-Buttons je Version, Ideen-Bereich
 

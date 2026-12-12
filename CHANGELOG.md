@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-12 – Santa und Eiszapfen entfernt
+
+- **Santa-Flyover entfernt:** Das komplette Schlitten-/Rentier-SVG inklusive CSS-Keyframes, Nase und Mobile-Anpassung ist aus der Seite entfernt.
+- **Eiszapfen entfernt:** Die Lichterkette zeichnet nur noch Kabel, Glühbirnen, Halos und Glanzpunkte; der Eiszapfen-Gradient und die Icicle-Schleife sind gelöscht. Die Kette ist dadurch wieder flacher (30 px statt 54 px) und hängt ~26 px unter dem Header.
+- **Geblieben:** Lichterkette mit Twinkle, Weihnachtsbaum, Geschenke, Schneeboden, Schneefall, Header-Schneeflocke, Splash-Zeile und die „Frohe Festtage“-Meldung (Winterfest-Banner).
+- **Tests:** `node --check`; Sichtprüfung 1728×1152 und 1440×900; keine Santa-/Icicle-Referenzen mehr im HTML; Deploy über GitHub Pages.
+
 ### 2026-12-12 – Weihnachts-Szene: Baum, Geschenke und Schneeboden
 
 - **Schwarzer Hintergrund bleibt:** Die neue Szene liegt auf dem bisherigen schwarzen Seitenhintergrund; es gibt keine blaue Hintergrundfläche.
