@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-14 – Dodge-Training: Game-Over- und Start-Animationen, aufgewerteter Hintergrund
+
+- **Game-Over-Animation:** Titel „Game Over“ stempelt sich mit Blur/Scale/Rotation ein (CSS `dgStamp`), Punkte zählen per rAF von 0 hoch (`animateNumber`), Panel zoomt weich auf; im Canvas Schockwellen-Ringe (`goRings`) + größerer Partikel-Burst am Todesort und kurzer Screen-Shake. Kurze Effekt-Schleife `startGoFx()` (max. ~1,7 s, danach steht das Bild) – kein Dauer-Loop.
+- **Start-/Overlay-Animation:** Gestaffeltes Einschweben aller Overlay-Elemente (`dgRise`, Delays je Kind), sanftes Titel-Glühen, schwebende Spell-Chips, pulsierender Glow am Start-/Nochmal-Button. Solange der Startbildschirm offen ist, läuft ein leichter Attract-Modus (`startAmbient`) für den Hintergrund (max. 30 % Tempo), der beim Run-Start/Close gestoppt wird.
+- **Hintergrund aufgewertet:** Drei wandernde Nebelwolken, expandierende Tiefenringe, aufsteigende Glut-Partikel, gelegentliche Sternschnuppen, zusätzliches feines Gegenraster – alles stateless aus der Spielzeit berechnet.
+- **Performance:** Verlauf + Nebel + Horizont + Level-Blitz werden in ein 1/5-großes Offscreen-Canvas gemalt (`paintBgLayer`), nur ca. 15×/s neu berechnet und dann hochskaliert; pro Frame bleiben nur 1 `drawImage`, einfache Linien/Kreise und wenige kleine Partikel. Reduzierte Bewegung bremst alles bzw. deaktiviert Effekte.
+- **Nebenfix:** `fmtDate()` nutzte ein ungültiges `month:'2-digit.'` (Wochendatum fehlte in der Hinweiszeile) – jetzt `Intl.formatToParts` → „14.12. – 21.12.“.
+- **Tests:** Headless-Chrome-Durchlauf: Modal öffnet, globale Liste lädt (Live-Daten), Canvas animiert, Start→Game Over mit `dgStamp` und Zähler, Neustart klappt, keine Konsolenfehler; `node --check` OK.
+
 ### 2026-12-14 – Dodge-Training: Animierter Parallax-Hintergrund, Worker-Speicherfehler behoben
 
 - **Wochenliste repariert:** `POST /dodge` scheiterte mit 500 (`Value out of range`), weil die KV-Lebensdauer `DG_KEY_MS` versehentlich in Millisekunden (5.184.000.000 s) statt Sekunden übergeben wurde. Neuer Wert `DG_KEY_TTL = 60*60*24*60` Sekunden (60 Tage). Lokal per Node mit Mock-KV getestet (GET/POST, Bestwert-Logik, Plausibilitätsprüfung).
