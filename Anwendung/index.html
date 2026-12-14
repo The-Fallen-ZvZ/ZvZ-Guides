@@ -1,6 +1,17 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><title>The-Fallen · ZvZ-Guide</title><link rel="icon" type="image/svg+xml" href="assets/the-fallen-banner.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="The-Fallen Dodge-Training: Weiche Meteor, Frostnova, Feuerwand und Giftpool aus – globale Wochen-Bestenliste mit 5 Mio. Silver für Platz 1.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="The-Fallen">
+<meta property="og:title" content="The-Fallen · Dodge-Training">
+<meta property="og:description" content="Weiche den Spells aus, sammle Punkte und kämpfe um Platz 1 der globalen Wochen-Bestenliste – 5.000.000 Silver jede Woche!">
+<meta property="og:url" content="https://the-fallen-zvz.github.io/ZvZ-Guides/">
+<meta property="og:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/dodge-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="theme-color" content="#0d0a15">
+<meta name="twitter:card" content="summary_large_image">
 <script>
 (function(){
     try{
@@ -467,6 +478,8 @@ body.dodge-modal-open .dodge-fab{display:none}
 .dg-modal-overlay.open{display:grid}
 .dg-modal{position:relative;width:min(920px,100%);max-height:94vh;overflow:auto;padding:18px 20px 20px;border:var(--bw) solid var(--ln);border-radius:var(--r-md);background:var(--bg);box-shadow:0 30px 80px #000c}
 .dg-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:4px}
+.dg-head-actions{display:flex;align-items:center;gap:8px;flex:none}
+.dg-share{font-size:.78rem;min-height:34px;padding:5px 11px;white-space:nowrap}
 .dg-modal-head h3{margin:2px 0 0;font-size:1.35rem;letter-spacing:-.02em}
 .dg-close{width:34px;height:34px;border-radius:10px;border:1px solid var(--ln);background:var(--cd);color:var(--mut);font-size:1.3rem;line-height:1;cursor:pointer;display:grid;place-items:center;flex:none}
 .dg-close:hover{color:var(--fg);border-color:var(--mut)}
@@ -2411,6 +2424,11 @@ function go(){
     const subPages = ['buffs','disarray','glossar','castles','terris','outposts','open-world','regeln','lootsplit','vod','settings'];
     A('nav a').forEach(a => { const targetId = subPages.includes(id) && id !== 'settings' ? 'erweitert' : id; a.classList.toggle('on', a.dataset.p == targetId); });
     nv.classList.remove('o'); document.body.classList.remove('nav-open'); const mbEl=$('#mb'); if(mbEl){ mbEl.setAttribute('aria-expanded','false'); mbEl.classList.remove('on'); } $('#q').value=''; scrollTo(0,0);
+    // Direktlink auf das Dodge-Training (z. B. …/#dodge für Discord)
+    if(location.hash === '#dodge'){
+        const dm=document.getElementById('dodge-modal');
+        if(dm && !dm.classList.contains('open')) openDodge(true);
+    }
 }
 
 $('#q').oninput=e=>{
@@ -5654,7 +5672,7 @@ const RL = (function(){
    DODGE-TRAINING
    ============================================================ */
 function dodgeGameMarkup(){
-    return `<div class="dg-modal-head"><div><span class="dg-eyebrow">Albion · Minigame</span><h3 id="dg-title">Dodge-Training</h3></div><button type="button" class="dg-close" id="dg-close" aria-label="Schließen" onclick="closeDodge()">×</button></div>
+    return `<div class="dg-modal-head"><div><span class="dg-eyebrow">Albion · Minigame</span><h3 id="dg-title">Dodge-Training</h3></div><div class="dg-head-actions"><button type="button" class="b dg-share" onclick="copyDodgeLink(this)" title="Link zum Dodge-Training kopieren">🔗 Link kopieren</button><button type="button" class="dg-close" id="dg-close" aria-label="Schließen" onclick="closeDodge()">×</button></div></div>
 <p class="dg-intro">Weiche Meteor, Frostnova, Feuerwand und Giftpool aus. Überlebe für Punkte – alle 15 s wird es schneller.</p>
 <div class="dg-shell">
   <div class="dg-top">
@@ -6957,10 +6975,36 @@ const DodgeGame = (() => {
     return {init, stop, reload: loadGlobal};
 })();
 
-function openDodge(){
+let dodgeReturnHash='#start';
+function dodgeLink(){ return location.origin+location.pathname+'#dodge'; }
+function copyDodgeLink(btn){
+    const url=dodgeLink();
+    const done=()=>{
+        if(!btn) return;
+        const old=btn.textContent;
+        btn.textContent='Link kopiert!';
+        setTimeout(()=>{ btn.textContent=old; },1600);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(url).then(done, ()=>{ try{ prompt('Link kopieren:',url); }catch(e){} });
+    }else{
+        try{ prompt('Link kopieren:',url); }catch(e){}
+    }
+    return false;
+}
+function openDodge(fromHash){
     const modal=document.getElementById('dodge-modal');
     const box=document.getElementById('dodge-modal-box');
     if(!modal || !box) return;
+    if(modal.classList.contains('open')) return;
+    if(fromHash===true){
+        if(location.hash === '#dodge') dodgeReturnHash='#start';
+    }else if(location.hash !== '#dodge'){
+        dodgeReturnHash=location.hash || '#start';
+        try{ history.replaceState(null,'','#dodge'); }catch(e){}
+    }else{
+        dodgeReturnHash='#start';
+    }
     box.innerHTML=dodgeGameMarkup();
     modal.classList.add('open');
     modal.setAttribute('aria-hidden','false');
@@ -6974,14 +7018,22 @@ function closeDodge(){
     if(modal){ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); }
     if(box) box.innerHTML='';
     document.body.classList.remove('dodge-modal-open');
+    if(location.hash === '#dodge'){
+        try{ history.replaceState(null,'', dodgeReturnHash || '#start'); }catch(e){}
+    }
 }
 const dodgeFab=document.getElementById('dodge-fab');
-if(dodgeFab) dodgeFab.addEventListener('click', openDodge);
+if(dodgeFab) dodgeFab.addEventListener('click', ()=>openDodge());
 const dodgeModal=document.getElementById('dodge-modal');
 if(dodgeModal) dodgeModal.addEventListener('click', e=>{ if(e.target===dodgeModal) closeDodge(); });
 addEventListener('hashchange', ()=>{
     const m=document.getElementById('dodge-modal');
-    if(m && m.classList.contains('open')) closeDodge();
+    const isOpen=m && m.classList.contains('open');
+    if(location.hash === '#dodge'){
+        if(!isOpen) openDodge(true);
+    }else if(isOpen){
+        closeDodge();
+    }
 });
 
 P['admin-stats'] = () => RS.page();

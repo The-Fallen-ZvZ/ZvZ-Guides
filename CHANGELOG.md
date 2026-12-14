@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-14 – Dodge-Training: Direktlink für Discord & Link-Vorschau
+
+- **Direktlink:** `https://the-fallen-zvz.github.io/ZvZ-Guides/#dodge` öffnet die Seite und automatisch das Dodge-Modal. `go()` erkennt `#dodge` (Startseite dahinter), der Hash bleibt beim Öffnen über das Icon als `#dodge` in der Adresszeile stehen, damit man die URL direkt kopieren kann. Schließen setzt den Hash auf die vorherige Seite zurück (`dodgeReturnHash`); Hash-Wechsel auf `#dodge` öffnet das Spiel, Wechsel auf eine andere Seite schließt es.
+- **Link-Button im Modal:** „🔗 Link kopieren“ im Modal-Kopf kopiert den Direktlink in die Zwischenablage (`copyDodgeLink`, Fallback per `prompt`).
+- **Discord-Vorschau (Open Graph):** `og:title`, `og:description`, `og:image` (1200×630), `og:url`, `description`, `theme-color`, `twitter:card` im `<head>`. Vorschaubild `Anwendung/assets/dodge-preview.png` per Headless-Chrome vom echten Spielbildschirm erzeugt.
+- **Tests:** Headless-Chrome: Laden mit `#dodge` öffnet nach Splash das Modal; X schließt und setzt `#start`; Icon öffnet wieder mit `#dodge`; Hash-Wechsel `#buffs` schließt, `#dodge` öffnet; Link-Button liefert URL; keine Konsolenfehler; `node --check` OK.
+
 ### 2026-12-14 – Dodge-Training: Steuerungsauswahl (Maus/Tastatur), präzise Maussteuerung
 
 - **Einmalige Abfrage:** Beim ersten Öffnen fragt der Startbildschirm „Womit möchtest du spielen?“ mit zwei Buttons (⌨️ Tastatur – WASD/Pfeiltasten | 🖱️ Maus – Spieler folgt dem Cursor). Die Wahl wird in `localStorage` (`tf-dodge-control`) gespeichert und startet direkt den Run. Danach erscheint der normale Startknopf plus Link „Steuerung wechseln (…)“, der die Abfrage erneut öffnet.
