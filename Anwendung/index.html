@@ -5660,6 +5660,7 @@ const DodgeGame = (() => {
     let powerTimer=5, shieldTime=0, slowTime=0, speedTime=0;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
+    let bgT=0, bgFlash=0, bgLevel=1, bgGrid=0, bgStars=[], bgStreaks=[];
 
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const rand=(a,b)=>a+Math.random()*(b-a);
@@ -5797,11 +5798,32 @@ const DodgeGame = (() => {
         DPR=Math.min(2, window.devicePixelRatio||1);
         canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
         ctx.setTransform(DPR,0,0,DPR,0,0);
+        initBg();
         if(player){
             player.x=clamp(player.x,14+player.r,W-14-player.r);
             player.y=clamp(player.y,14+player.r,H-14-player.r);
         }
         draw();
+    }
+    function initBg(){
+        bgStars=[]; bgStreaks=[];
+        if(!W || !H) return;
+        const n=reduced()?24:64;
+        for(let i=0;i<n;i++){
+            const layer=Math.floor(Math.random()*3);
+            bgStars.push({
+                x:Math.random()*W, y:Math.random()*H, layer,
+                r:rand(.6,1.6)+layer*.35, a:rand(.08,.3),
+                tw:rand(0,Math.PI*2), hue:Math.random()<.28?42:200
+            });
+        }
+        const sn=reduced()?0:16;
+        for(let i=0;i<sn;i++){
+            bgStreaks.push({
+                x:Math.random()*W, y:Math.random()*(H+80), len:rand(18,60),
+                sp:rand(.25,.6), a:rand(.04,.11), w:rand(.8,1.6)
+            });
+        }
     }
     function reset(){
         if(!canvas || !ctx) return;
@@ -5809,6 +5831,8 @@ const DodgeGame = (() => {
         elapsed=0; score=0; hp=3; invuln=0; spawnTimer=1.1; shake=0;
         hazards=[]; particles=[]; powerups=[]; keys={}; pointer.active=false;
         powerTimer=5; shieldTime=0; slowTime=0; speedTime=0;
+        bgT=0; bgFlash=0; bgLevel=1; bgGrid=0;
+        initBg();
         player={x:W/2, y:H*.62, r:11};
         savedLocal=false; savedGlobal=false;
         updateHud();
@@ -5924,6 +5948,10 @@ const DodgeGame = (() => {
     function update(dt){
         elapsed+=dt;
         const lvl=1+Math.floor(elapsed/15);
+        bgT+=dt;
+        if(lvl>bgLevel){ bgLevel=lvl; bgFlash=1; }
+        bgFlash=Math.max(0,bgFlash-dt*1.6);
+        bgGrid=(bgGrid+dt*(18+lvl*4)*(reduced()?.25:1))%42;
         score+=dt*(10+lvl*2);
         invuln=Math.max(0, invuln-dt);
         shieldTime=Math.max(0, shieldTime-dt);
@@ -6340,16 +6368,71 @@ const DodgeGame = (() => {
         ctx.restore();
     }
     function drawArena(){
+        const lvl=1+Math.floor(elapsed/15);
+        const hue=(262+bgT*5.2)%360;
+        const hue2=(hue+18)%360, hue3=(hue+58)%360, hue4=(hue+200)%360, hue5=(hue+40)%360;
+        const motionK=reduced()?.25:1;
+        const speedK=motionK*(1+Math.min(2.4,(lvl-1)*.16));
+        const h01=n=>`${n.toFixed(0)}`;
+        const a01=n=>n.toFixed(3);
+
+        // Grundverlauf: dreht sich langsam mit der Spielzeit durch den Farbkreis
         const g=ctx.createRadialGradient(W*.5,H*.45,20,W*.5,H*.5,Math.max(W,H)*.75);
-        g.addColorStop(0,'#1b1426'); g.addColorStop(.55,'#0d0a15'); g.addColorStop(1,'#060509');
+        g.addColorStop(0,`hsl(${h01(hue)} 34% 13%)`);
+        g.addColorStop(.55,`hsl(${h01(hue2)} 32% 7%)`);
+        g.addColorStop(1,'#050408');
         ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-        ctx.strokeStyle='rgba(255,255,255,.035)'; ctx.lineWidth=1;
+
+        // Wanderndes, pulsierendes Horizont-Glühen
+        const hx=W*(.5+Math.sin(bgT*.18)*.16);
+        const hy=H*(.68+Math.cos(bgT*.13)*.06);
+        const pulse=.5+.5*Math.sin(bgT*.9);
+        const hg=ctx.createRadialGradient(hx,hy,10,hx,hy,Math.min(W,H)*.85);
+        hg.addColorStop(0,`hsla(${h01(hue3)},78%,62%,${a01(.085+.05*pulse)})`);
+        hg.addColorStop(1,'hsla(0,0%,0%,0)');
+        ctx.fillStyle=hg; ctx.fillRect(0,0,W,H);
+
+        // Scrollendes Raster – wirkt wie Vorwärtsbewegung
+        ctx.strokeStyle=`hsla(${h01(hue4)},60%,78%,${a01(.03+.018*Math.min(1,(lvl-1)/8))})`;
+        ctx.lineWidth=1;
         ctx.beginPath();
-        for(let x=42;x<W;x+=42){ ctx.moveTo(x,0); ctx.lineTo(x,H); }
-        for(let y=42;y<H;y+=42){ ctx.moveTo(0,y); ctx.lineTo(W,y); }
+        for(let x=42-bgGrid;x<W;x+=42){ ctx.moveTo(x,0); ctx.lineTo(x,H); }
+        for(let y=42-bgGrid;y<H;y+=42){ ctx.moveTo(0,y); ctx.lineTo(W,y); }
         ctx.stroke();
+
+        // Parallax-Sternenfeld: drei Ebenen, schneller mit steigendem Level
+        for(const s of bgStars){
+            const spd=(12+s.layer*24)*speedK;
+            let y=(s.y+bgT*spd)%H; if(y<0) y+=H;
+            const tw=.55+.45*Math.sin(s.tw+bgT*(1.2+s.layer*.5));
+            ctx.fillStyle=`hsla(${s.hue},70%,86%,${a01(s.a*tw)})`;
+            ctx.beginPath(); ctx.arc(s.x,y,s.r,0,Math.PI*2); ctx.fill();
+        }
+
+        // Dehnende Lichtstreifen ab Level 2
+        if(!reduced() && lvl>=2){
+            ctx.lineCap='round';
+            const lenK=Math.min(2.4,1+(lvl-1)*.14);
+            const vis=Math.min(1,(lvl-1)/6);
+            for(const st of bgStreaks){
+                const spd=(20+st.sp*70)*speedK;
+                const y=(st.y+bgT*spd)%(H+80)-80;
+                ctx.strokeStyle=`hsla(${h01(hue5)},70%,86%,${a01(st.a*vis)})`;
+                ctx.lineWidth=st.w;
+                ctx.beginPath();
+                ctx.moveTo(st.x,y); ctx.lineTo(st.x,y+st.len*lenK);
+                ctx.stroke();
+            }
+        }
+
+        // Kurzer, dezenter Farbimpuls beim Level-Up
+        if(bgFlash>0){
+            ctx.fillStyle=`hsla(${h01(hue5)},80%,66%,${a01(bgFlash*.08)})`;
+            ctx.fillRect(0,0,W,H);
+        }
+
         const rg=ctx.createRadialGradient(W*.5,H*.6,10,W*.5,H*.6,Math.min(W,H)*.75);
-        rg.addColorStop(0,'rgba(130,80,220,.08)'); rg.addColorStop(1,'rgba(0,0,0,0)');
+        rg.addColorStop(0,'rgba(130,80,220,.06)'); rg.addColorStop(1,'rgba(0,0,0,0)');
         ctx.fillStyle=rg; ctx.fillRect(0,0,W,H);
         ctx.strokeStyle='rgba(232,195,122,.22)'; ctx.lineWidth=1.5;
         ctx.strokeRect(8,8,W-16,H-16);

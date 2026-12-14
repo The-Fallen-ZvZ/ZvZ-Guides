@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-14 – Dodge-Training: Animierter Parallax-Hintergrund, Worker-Speicherfehler behoben
+
+- **Wochenliste repariert:** `POST /dodge` scheiterte mit 500 (`Value out of range`), weil die KV-Lebensdauer `DG_KEY_MS` versehentlich in Millisekunden (5.184.000.000 s) statt Sekunden übergeben wurde. Neuer Wert `DG_KEY_TTL = 60*60*24*60` Sekunden (60 Tage). Lokal per Node mit Mock-KV getestet (GET/POST, Bestwert-Logik, Plausibilitätsprüfung).
+- **Hintergrund während des Runs:** Farbverlauf dreht sich langsam mit der Spielzeit durch den Farbkreis, wanderndes pulsierendes Horizont-Glühen, nach vorn scrollendes Raster, Parallax-Sternenfeld in drei Ebenen, ab Level 2 dehnende Lichtstreifen und ein kurzer Farbimpuls beim Level-Up. Alles wird vor Hazards/Spieler gezeichnet, bleibt dunkel und kontrastarm (Alphas 0,03–0,32), damit Markierungen lesbar bleiben.
+- **Bewegung skaliert mit dem Level** (Geschwindigkeit bis ca. 3,4×), bei „Bewegung reduzieren“ stark gebremst (25 %, keine Streifen).
+- **Technik:** `initBg()`, Zustände `bgT/bgFlash/bgLevel/bgGrid`; Neuaufbau bei Resize und Reset. `node --check` OK.
+
 ### 2026-12-14 – Dodge-Training: Globale Wochen-Bestenliste mit 5 Mio. Silver für Platz 1
 
 - **Globale Bestenliste:** Neue Sektion „Globale Bestenliste“ im Dodge-Modal (Top 20 sichtbar, Worker speichert Top 50). Pro Spielername und Woche zählt der beste Lauf; Einträge liegen im KV `FEEDBACK_TF` unter `dodge:w:<Wochen-ID>:<Name-Hash>`.

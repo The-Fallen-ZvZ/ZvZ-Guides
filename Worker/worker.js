@@ -2519,7 +2519,7 @@ const DG_PRIZE = '5.000.000 Silver';
 const DG_NAME_MAX = 16;
 const DG_TOP_N = 50;
 const DG_RATE_MAX = 30;            // Einsendungen je IP und Stunde
-const DG_KEY_MS = 60 * 60 * 24 * 60 * 1000;   // Wochen-Einträge 60 Tage halten
+const DG_KEY_TTL = 60 * 60 * 24 * 60;   // Sekunden: Wochen-Einträge 60 Tage halten
 
 function dgJson(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -2669,7 +2669,7 @@ async function handleDodge(request, env, url) {
   const prevScore = prev ? Number(prev.score) || 0 : -1;
   const prevTime = prev ? Number(prev.time) || 0 : 0;
   if (!prev || score > prevScore || (score === prevScore && time < prevTime)) {
-    await env.FEEDBACK_TF.put(key, JSON.stringify({ name, score, time, at: now }), { expirationTtl: DG_KEY_MS });
+    await env.FEEDBACK_TF.put(key, JSON.stringify({ name, score, time, at: now }), { expirationTtl: DG_KEY_TTL });
     saved = true;
   }
 
