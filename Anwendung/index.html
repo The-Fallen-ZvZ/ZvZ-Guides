@@ -512,11 +512,26 @@ body.dodge-modal-open{overflow:hidden}
 .dg-help{display:flex;flex-wrap:wrap;gap:14px;margin:9px 2px 0;color:var(--mut);font-size:.78rem}
 .dg-scores{margin-top:26px}
 .dg-scores h3{margin:0 0 8px;font-size:1.05rem}
+.dg-global-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.dg-global-head h3{margin:0}
+.dg-prize{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid #e8c37a55;border-radius:999px;background:#e8c37a12;color:#e8c37a;font-size:.76rem;white-space:nowrap}
+.dg-prize b{color:#f6dca0;font-weight:700}
+.dg-countdown{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 13px;border:var(--bw) solid var(--ln);border-radius:var(--r-md);background:var(--cd)}
+.dg-countdown small{color:var(--mut);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase}
+.dg-countdown b{font-size:1.05rem;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--fg)}
 .dg-table{width:100%;border-collapse:collapse;font-size:.86rem}
 .dg-table th,.dg-table td{padding:7px 9px;border-bottom:1px solid var(--ln);text-align:left}
 .dg-table th{color:var(--mut);font-weight:500;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase}
 .dg-table td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dg-table tr:first-child td{color:var(--accent,var(--fg));font-weight:600}
+.dg-note{font-size:.76rem;margin:8px 0 0}
+.dg-error{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.82rem;color:var(--mut);margin:0 0 10px}
+.dg-local{margin-top:14px}
+.dg-local summary{cursor:pointer;color:var(--mut);font-size:.8rem;padding:4px 0}
+.dg-local summary:hover{color:var(--fg)}
+.dg-local #dg-local-body{margin-top:8px}
+.dg-prev{margin-top:12px;font-size:.8rem;color:var(--mut)}
+.dg-prev b{color:var(--fg)}
 .dg-clear{font-size:.78rem;min-height:32px;padding:5px 12px;margin-top:10px}
 body.dodge-active #snowfall{display:none!important}
 body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xmas-ground{display:none!important}
@@ -749,6 +764,7 @@ const ROSTER_DEATH_DETAIL_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.wor
 const ROSTER_CHANGES_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/changes';
 const RB_GUILD_ID = 'p9uAFij9ReO0BhIhHlVa8g';   // The-Fallen (EU)
 const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/regear';
+const DODGE_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/dodge';
 
 /* ============================================================
    SETTINGS
@@ -5614,10 +5630,18 @@ function dodgeGameMarkup(){
   <div class="dg-help"><span><b>WASD</b> / Pfeile</span><span>oder Maus / Finger</span><span>3 Treffer</span><span>Alle 15 s ein Level schneller</span></div>
 </div>
 <div class="dg-scores">
-  <h3>Lokale Bestenliste</h3>
-  <div id="dg-scores-body"></div>
-  <p class="mut" style="font-size:.76rem;margin:8px 0 0">Nur in diesem Browser gespeichert. Eine globale Bestenliste braucht den Worker.</p>
-  <button class="b dg-clear" id="dg-clear">Liste zurücksetzen</button>
+  <div class="dg-global-head">
+    <h3>Globale Bestenliste</h3>
+    <span class="dg-prize" id="dg-prize">🏆 Platz 1: <b>5.000.000 Silver</b> pro Woche</span>
+  </div>
+  <div class="dg-countdown"><small>Woche endet in</small><b id="dg-count">–</b></div>
+  <div id="dg-scores-body"><p class="mut" style="font-size:.85rem">Bestenliste wird geladen …</p></div>
+  <p class="mut dg-note" id="dg-global-note">Wochenwertung Montag 00:00 bis Montag 00:00 (Europe/Berlin). Auszahlung an Platz 1 erfolgt durch die Gildenleitung.</p>
+  <details class="dg-local">
+    <summary>Lokale Bestenliste (nur dieser Browser)</summary>
+    <div id="dg-local-body"></div>
+    <button class="b dg-clear" id="dg-clear">Liste zurücksetzen</button>
+  </details>
 </div>`;
 }
 
@@ -5631,10 +5655,11 @@ const DodgeGame = (() => {
     ];
     let canvas=null, ctx=null, overlay=null, pauseBtn=null;
     let W=0, H=0, DPR=1, raf=0, running=false, paused=false, last=0;
-    let elapsed=0, score=0, hp=3, invuln=0, spawnTimer=0, shake=0, best=0, savedRun=false;
+    let elapsed=0, score=0, hp=3, invuln=0, spawnTimer=0, shake=0, best=0, savedLocal=false, savedGlobal=false;
     let player=null, hazards=[], particles=[], powerups=[], keys={}, pointer={x:0,y:0,active:false};
     let powerTimer=5, shieldTime=0, slowTime=0, speedTime=0;
     let ro=null, pageObs=null;
+    let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
 
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const rand=(a,b)=>a+Math.random()*(b-a);
@@ -5656,22 +5681,93 @@ const DodgeGame = (() => {
         const top=list.slice(0,20);
         try{ localStorage.setItem(LS_SCORES, JSON.stringify(top)); }catch(e){}
         best=top.length?Math.floor(top[0].score):0;
-        renderScores();
+        renderLocal();
+        updateHud();
         return top;
     }
-    function renderScores(){
+    function localTableHtml(){
+        const list=loadScores().slice(0,8);
+        if(!list.length) return '<p class="mut" style="font-size:.85rem">Noch keine Läufe. Starte oben dein erstes Dodge-Training.</p>';
+        return '<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Punkte</th><th>Zeit</th></tr></thead><tbody>'+
+            list.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name||'Gast')}</td><td class="n">${Math.floor(x.score)}</td><td class="n">${Number(x.time||0).toFixed(1)} s</td></tr>`).join('')+
+            '</tbody></table>';
+    }
+    function renderLocal(){
+        const el=document.getElementById('dg-local-body');
+        if(!el) return;
+        el.innerHTML=localTableHtml();
+    }
+    function fmtDate(ms){
+        try{ return new Date(ms).toLocaleDateString('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit.'}); }
+        catch(e){ return ''; }
+    }
+    function renderGlobal(){
         const el=document.getElementById('dg-scores-body');
         if(!el) return;
-        const list=loadScores().slice(0,8);
-        best=list.length?Math.floor(list[0].score):0;
-        if(!list.length){
-            el.innerHTML='<p class="mut" style="font-size:.85rem">Noch keine Läufe. Starte oben dein erstes Dodge-Training.</p>';
-        }else{
-            el.innerHTML='<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Punkte</th><th>Zeit</th></tr></thead><tbody>'+
-                list.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name||'Gast')}</td><td class="n">${Math.floor(x.score)}</td><td class="n">${Number(x.time||0).toFixed(1)} s</td></tr>`).join('')+
-                '</tbody></table>';
+        const note=document.getElementById('dg-global-note');
+        const prizeEl=document.getElementById('dg-prize');
+        if(globalErr && !globalBoard){
+            el.innerHTML=`<div class="dg-error"><span>Globale Bestenliste gerade nicht erreichbar.</span><button class="b" type="button" onclick="DodgeGame.reload()">Erneut laden</button></div>`+localTableHtml();
+            return;
         }
-        updateHud();
+        const g=globalBoard;
+        if(!g){ el.innerHTML='<p class="mut" style="font-size:.85rem">Bestenliste wird geladen …</p>'; return; }
+        if(prizeEl) prizeEl.innerHTML=`🏆 Platz 1: <b>${esc(g.prize||'5.000.000 Silver')}</b> pro Woche`;
+        if(note) note.textContent='Woche '+fmtDate(g.start)+' – '+fmtDate(g.end)+' (Europe/Berlin) · '+Number(g.total||0)+' Teilnehmer · Auszahlung an Platz 1 durch die Gildenleitung.';
+        const top=g.top||[];
+        let html;
+        if(!top.length){
+            html='<p class="mut" style="font-size:.85rem">Noch keine Einträge in dieser Woche – sei der Erste!</p>';
+        }else{
+            html='<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Punkte</th><th>Zeit</th></tr></thead><tbody>'+
+                top.slice(0,20).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.name||'Gast')}</td><td class="n">${Math.floor(x.score)}</td><td class="n">${Number(x.time||0).toFixed(1)} s</td></tr>`).join('')+
+                '</tbody></table>';
+            if((g.total||0)>(top.slice(0,20).length)){
+                html+=`<p class="mut dg-note">Top 20 von ${Number(g.total)} Einträgen.</p>`;
+            }
+        }
+        if(g.previous && g.previous.top && g.previous.top.length){
+            const w=g.previous.top[0];
+            html+=`<p class="dg-prev">Vorwoche (${esc(fmtDate(g.previous.weekId ? Date.parse(g.previous.weekId+'T12:00:00Z') : 0))}): 🏆 <b>${esc(w.name)}</b> – ${Math.floor(w.score)} Punkte</p>`;
+        }
+        el.innerHTML=html;
+    }
+    async function loadGlobal(){
+        if(!DODGE_ENDPOINT) return;
+        reloadAt=Date.now();
+        try{
+            const res=await fetch(DODGE_ENDPOINT,{cache:'no-store'});
+            if(!res.ok) throw new Error('HTTP '+res.status);
+            const data=await res.json();
+            if(!data || !Array.isArray(data.top)) throw new Error('Ungültige Antwort');
+            globalBoard=data;
+            globalAt=Date.now();
+            globalSkew=(Number(data.serverNow)||globalAt)-globalAt;
+            globalErr='';
+            renderGlobal();
+            updateCountdown();
+        }catch(e){
+            globalErr=String(e&&e.message||e);
+            if(!globalBoard) renderGlobal();
+        }
+    }
+    function updateCountdown(){
+        const el=document.getElementById('dg-count');
+        if(!el) return;
+        const g=globalBoard;
+        if(!g || !g.end){ el.textContent='–'; return; }
+        const rem=g.end-(Date.now()+globalSkew);
+        if(rem<=0){
+            el.textContent='Neue Woche startet …';
+            if(Date.now()-reloadAt>15000) loadGlobal();
+            return;
+        }
+        const days=Math.floor(rem/86400000);
+        const h=Math.floor(rem%86400000/3600000);
+        const m=Math.floor(rem%3600000/60000);
+        const s=Math.floor(rem%60000/1000);
+        const p=n=>String(n).padStart(2,'0');
+        el.textContent=`${days} ${days===1?'Tag':'Tage'} ${p(h)}:${p(m)}:${p(s)}`;
     }
     function updateHud(){
         const t=document.getElementById('dg-time');
@@ -5714,7 +5810,7 @@ const DodgeGame = (() => {
         hazards=[]; particles=[]; powerups=[]; keys={}; pointer.active=false;
         powerTimer=5; shieldTime=0; slowTime=0; speedTime=0;
         player={x:W/2, y:H*.62, r:11};
-        savedRun=false;
+        savedLocal=false; savedGlobal=false;
         updateHud();
     }
     function showStart(){
@@ -5726,7 +5822,7 @@ const DodgeGame = (() => {
           <div class="dg-spells">${SPELL_INFO.map(s=>`<span class="dg-spell"><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>
           <div class="dg-keys"><span><kbd>WASD</kbd> / <kbd>Pfeile</kbd></span><span>oder Maus / Finger</span><span><kbd>Esc</kbd> Pause</span></div>
           <button class="b" id="dg-start">Run starten</button>
-          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Treffer · Bestenliste lokal</p>
+          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Treffer · Globale Wochen-Bestenliste · Platz 1 gewinnt wöchentlich</p>
         </div>`;
         overlay.classList.add('on');
         if(pauseBtn) pauseBtn.disabled=true;
@@ -5762,6 +5858,7 @@ const DodgeGame = (() => {
         if(pauseBtn) pauseBtn.removeEventListener('click', togglePause);
         const clear=document.getElementById('dg-clear');
         if(clear) clear.removeEventListener('click', onClear);
+        if(countTimer){ clearInterval(countTimer); countTimer=0; }
         if(ro){ ro.disconnect(); ro=null; }
         if(pageObs){ pageObs.disconnect(); pageObs=null; }
         canvas=null; ctx=null; overlay=null; pauseBtn=null; player=null;
@@ -5800,7 +5897,12 @@ const DodgeGame = (() => {
         onResize();
         reset();
         best=loadScores().length?Math.floor(loadScores()[0].score):0;
-        renderScores();
+        globalErr='';
+        renderLocal();
+        renderGlobal();
+        loadGlobal();
+        if(countTimer) clearInterval(countTimer);
+        countTimer=setInterval(updateCountdown, 1000);
         showStart();
         draw();
     }
@@ -6088,27 +6190,67 @@ const DodgeGame = (() => {
           <h3>Game Over</h3>
           <p><b style="color:#e8c37a">${s}</b> Punkte · ${elapsed.toFixed(1)} s überlebt</p>
           <div class="dg-save"><input id="dg-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="dg-save">Speichern</button></div>
-          <p class="dg-msg mut" id="dg-msg">Trag dich in die lokale Bestenliste ein.</p>
+          <p class="dg-msg mut" id="dg-msg">Trag dich in die globale Wochen-Bestenliste ein.</p>
           <button class="b" id="dg-restart">Nochmal</button>
         </div>`;
         overlay.classList.add('on');
         const inp=overlay.querySelector('#dg-name');
         if(inp) inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); saveRun(); } });
     }
-    function saveRun(){
-        if(savedRun || !overlay) return;
+    async function saveRun(){
+        if(savedGlobal || !overlay) return;
         const inp=overlay.querySelector('#dg-name');
         const name=(inp?inp.value:'').trim()||'Gast';
-        try{ localStorage.setItem(LS_NAME,name); }catch(e){}
-        savedRun=true;
-        const rank=loadScores().filter(x=>x.score>score).length+1;
-        saveScore(name,score,elapsed);
-        const msg=overlay.querySelector('#dg-msg');
-        if(msg) msg.textContent='Gespeichert – Platz '+rank+'.';
-        const btn=overlay.querySelector('#dg-save');
+        if(!savedLocal){
+            try{ localStorage.setItem(LS_NAME,name); }catch(e){}
+            savedLocal=true;
+            saveScore(name,score,elapsed);
+            updateHud();
+        }
+        await submitGlobal(name);
+    }
+    async function submitGlobal(name){
+        if(savedGlobal) return;
+        const msg=overlay?overlay.querySelector('#dg-msg'):null;
+        const btn=overlay?overlay.querySelector('#dg-save'):null;
+        const inp=overlay?overlay.querySelector('#dg-name'):null;
+        if(!DODGE_ENDPOINT){
+            savedGlobal=true;
+            if(msg) msg.textContent='Lokal gespeichert – globale Bestenliste nicht konfiguriert.';
+            if(btn) btn.disabled=true;
+            if(inp) inp.disabled=true;
+            return;
+        }
         if(btn) btn.disabled=true;
-        if(inp) inp.disabled=true;
-        updateHud();
+        if(msg) msg.textContent='Wird in der globalen Bestenliste gespeichert …';
+        try{
+            const res=await fetch(DODGE_ENDPOINT,{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({name, score:Math.floor(score), time:Math.round(elapsed*10)/10})
+            });
+            const data=await res.json().catch(()=>null);
+            if(!res.ok || !data || !data.ok){
+                const reason=data&&(data.hint||data.error)?(data.hint||data.error):('HTTP '+res.status);
+                throw new Error(reason);
+            }
+            savedGlobal=true;
+            if(data.board){
+                globalBoard=data.board; globalAt=Date.now();
+                globalSkew=(Number(data.board.serverNow)||globalAt)-globalAt;
+                globalErr='';
+                renderGlobal(); updateCountdown();
+            }else{ loadGlobal(); }
+            if(inp) inp.disabled=true;
+            if(msg){
+                const r=data.rank?' – global Platz '+data.rank:'';
+                msg.textContent=(data.saved?'Gespeichert':'Deine Wochenbestzeit steht bereits')+r+'.';
+            }
+            updateHud();
+        }catch(e){
+            if(btn) btn.disabled=false;
+            if(msg) msg.textContent='Lokal gespeichert – global fehlgeschlagen ('+String(e&&e.message||e)+'). Nochmal versuchen.';
+        }
     }
     function onOverlay(e){
         const b=e.target.closest ? e.target.closest('button') : null;
@@ -6166,7 +6308,7 @@ const DodgeGame = (() => {
     function onClear(){
         if(!confirm('Lokale Bestenliste wirklich löschen?')) return;
         try{ localStorage.removeItem(LS_SCORES); }catch(e){}
-        best=0; renderScores(); updateHud();
+        best=0; renderLocal(); updateHud();
     }
 
     function burst(x,y,color,n){
@@ -6358,7 +6500,7 @@ const DodgeGame = (() => {
         }
     }
 
-    return {init, stop};
+    return {init, stop, reload: loadGlobal};
 })();
 
 function openDodge(){

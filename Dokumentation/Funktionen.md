@@ -27,7 +27,7 @@
 - **Suche** – durchsucht die Inhalte der Seite
 - **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee, Schneestärke und Weihnachtsdeko)
 - **Weihnachtsdeko** – dichte Lichterkette, Winterfest-Banner mit Countdown, Weihnachtsbaum mit Albion-Stern und Funkeln, Geschenke und Schneeboden; separat abschaltbar
-- **Dodge-Training** – Canvas-Minigame mit Meteor, Frostnova, Feuerwand, Giftpool und Powerups, über das Icon im Hauptbereich als Modal erreichbar, mit lokaler Bestenliste
+- **Dodge-Training** – Canvas-Minigame mit Meteor, Frostnova, Feuerwand, Giftpool und Powerups, über das Icon im Hauptbereich als Modal erreichbar; **globale Wochen-Bestenliste** über den Worker (`/dodge`) mit 7-Tage-Countdown (Montag 00:00 bis Montag 00:00 Europe/Berlin) und 5.000.000 Silver für Platz 1, lokale Bestenliste als Zweitliste/Absicherung
 - **Gildenwappen** – Silber-Schild von AlbionZvZ im Header, auf dem Splash, im Winterfest-Banner und auf beiden Geschenkboxen; zusätzlich als Favicon
 - **Feedback** – Feedback-Button mit Modal (Kategorie, Unterkategorie, Nachricht)
 - **Changelog & Ideen** – Versionshistorie mit Download-Buttons je Version, Ideen-Bereich

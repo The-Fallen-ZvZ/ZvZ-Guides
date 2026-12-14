@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-14 – Dodge-Training: Globale Wochen-Bestenliste mit 5 Mio. Silver für Platz 1
+
+- **Globale Bestenliste:** Neue Sektion „Globale Bestenliste“ im Dodge-Modal (Top 20 sichtbar, Worker speichert Top 50). Pro Spielername und Woche zählt der beste Lauf; Einträge liegen im KV `FEEDBACK_TF` unter `dodge:w:<Wochen-ID>:<Name-Hash>`.
+- **Wochenfenster & Countdown:** Woche läuft Montag 00:00 bis Montag 00:00 (Europe/Berlin, DST-sicher im Worker berechnet). Start heute: Mo 14.12.2026 00:00, Ende Mo 21.12.2026 00:00. Der Countdown aktualisiert sich sekündlich und läuft bis „0 Tage 00:00:00“ herunter; danach lädt die Liste automatisch die neue Woche.
+- **Preis:** Platz 1 erhält wöchentlich **5.000.000 Silver** (Anzeige im Kopf und in den Hinweisen; Konstante `DG_PRIZE` im Worker). Auszahlung erfolgt durch die Gildenleitung; die Vorwoche wird mit dem Sieger angezeigt.
+- **Worker-Route `/dodge`:** `GET` aktuelle Woche (Top 50, Vorwoche, Serverzeit, Start/Ende), `GET ?week=YYYY-MM-DD` Archiv, `POST {name, score, time}` Wochenbestwert. Prüfungen: Name bereinigt/16 Zeichen, Score plausibel zur Spielzeit (`dgMaxScore`), maximal 30 Einsendungen je IP und Stunde.
+- **Client:** `DODGE_ENDPOINT`; Laden per `fetch` beim Öffnen, Speichern im Game-Over (lokal + global, Fehler mit „Nochmal versuchen“), lokale Bestenliste bleibt als aufklappbare Zweitliste und Offline-Fallback erhalten.
+- **Dokumentation:** Worker-Kopfkommentar, Code-Landkarte, Funktionen, CHANGELOG; Sicherungen `Backups/The-Fallen_2026-12-14_index.html` und `Backups/worker_2026-12-14.js`.
+- **Tests:** `node --check` für Index-Script und Worker; Wochenberechnung (14.12.2026 → 21.12.2026, Sommerzeit, Wochenwechsel Sonntag/Montag) und Score-Obergrenze per Node geprüft.
+
 ### 2026-12-12 – Dodge-Training: Icon-Modal, faire Frostnova und Powerups
 
 - **Kein eigener Tab mehr:** Der `dodge`-Eintrag ist aus `N`/`N_ALL` und den Routen entfernt. Stattdessen ein festes Rundicon **rechts unter dem Einstellungen-Zahnrad**, aber außerhalb des Headers im Hauptbereich (`#dodge-fab`, `top:82px/right:18px`). Es öffnet das Spiel als Modal (`#dodge-modal`), schließt per X, Klick auf den Hintergrund oder Hash-Wechsel; Body-Scroll wird gesperrt.

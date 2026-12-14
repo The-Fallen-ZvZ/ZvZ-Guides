@@ -21,6 +21,10 @@
              GET  /regear                      (ohne Key)
              POST /regear                      (X-Lead-Name, X-Lead-Code; ohne LEAD_*: ?key=<mod-key>)
              POST /regear/auth                 { name, code }
+        - Dodge-Training (oeffentliche Wochen-Bestenliste, Montag 00:00 Europe/Berlin):
+             GET  /dodge                       (Top 50 der aktuellen Woche, Vorwoche, Countdown-Zeiten)
+             GET  /dodge?week=YYYY-MM-DD       (Archiv einer Woche)
+             POST /dodge                       { name, score, time }
        - Cron (scheduled), hoechstens 1x pro Stunde:
            1. letzte 3 Battles auf Mehrfach-Tode pruefen
            2. finale Zuweisung von AlbionZvZ in die Comp-Nachricht uebernehmen
@@ -2502,6 +2506,181 @@ async function handleRegear(request, env, url) {
   return rgJson({ ok: true, state: rgPublicState(st), result, leadConfigured: rgLeadConfigured(env) });
 }
 
+/* ============================================================
+   DODGE-TRAINING · GLOBALE WOCHEN-BESTENLISTE
+   ----------------------------------------------------------------------------
+   GET  /dodge                    -> aktuelle Woche (Top 50, Vorwoche, Zeiten)
+   GET  /dodge?week=YYYY-MM-DD    -> Archiv einer Woche (Top 50)
+   POST /dodge                    { name, score, time } -> Wochenbestwert speichern
+   Woche: Montag 00:00 bis Montag 00:00 (Europe/Berlin).
+   Speicherung: FEEDBACK_TF, ein KV-Eintrag je Spieler und Woche (Name-Hash).
+   ============================================================ */
+const DG_PRIZE = '5.000.000 Silver';
+const DG_NAME_MAX = 16;
+const DG_TOP_N = 50;
+const DG_RATE_MAX = 30;            // Einsendungen je IP und Stunde
+const DG_KEY_MS = 60 * 60 * 24 * 60 * 1000;   // Wochen-Einträge 60 Tage halten
+
+function dgJson(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json'
+    }
+  });
+}
+
+function dgBerlinOffset(ms) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', timeZoneName: 'shortOffset' })
+      .formatToParts(new Date(ms));
+    const tz = (parts.find(p => p.type === 'timeZoneName') || {}).value || 'GMT+1';
+    const m = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(tz);
+    if (!m) return 3600000;
+    return (m[1] === '-' ? -1 : 1) * ((Number(m[2]) || 0) * 60 + (Number(m[3]) || 0)) * 60000;
+  } catch (e) { return 3600000; }
+}
+
+/** Beginn der Woche (Montag 00:00 Europe/Berlin) als UTC-Millisekunden. */
+function dgWeekStart(now) {
+  const DAY = 86400000;
+  const d = new Date(now + dgBerlinOffset(now));
+  const sinceMon = (d.getUTCDay() + 6) % 7;
+  const localMid = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - sinceMon * DAY;
+  let start = localMid - dgBerlinOffset(localMid - dgBerlinOffset(now));
+  start = localMid - dgBerlinOffset(start);
+  return start;
+}
+
+function dgWeekBounds(now) {
+  const DAY = 86400000;
+  const start = dgWeekStart(now);
+  const end = dgWeekStart(now + 7 * DAY);
+  const weekId = new Date(start + dgBerlinOffset(start)).toISOString().slice(0, 10);
+  return { weekId, start, end };
+}
+
+function dgCleanName(v) {
+  return String(v == null ? '' : v)
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, DG_NAME_MAX);
+}
+
+/** Großzügige Obergrenze für einen ehrlichen Score bei gegebener Spielzeit. */
+function dgMaxScore(time) {
+  const n = Math.floor(time / 15);
+  let max = 15 * (10 * n + n * (n + 1));       // Grundpunkte je Level (10 + 2*Level pro Sekunde)
+  const rem = time - n * 15;
+  max += rem * (10 + 2 * (n + 1));
+  max += 90 * (time / 9 + 2);                   // Powerups (max. 90 Punkte, alle ~9 s)
+  return max + 250;
+}
+
+async function dgLoadWeek(env, weekId) {
+  if (!env.FEEDBACK_TF) return [];
+  const list = await env.FEEDBACK_TF.list({ prefix: 'dodge:w:' + weekId + ':', limit: 1000 });
+  const keys = list.keys || [];
+  if (!keys.length) return [];
+  const vals = await Promise.all(keys.map(k => env.FEEDBACK_TF.get(k.name).catch(() => null)));
+  const out = [];
+  vals.forEach(raw => {
+    if (!raw) return;
+    try {
+      const e = JSON.parse(raw);
+      if (e && typeof e.name === 'string' && isFinite(e.score)) {
+        out.push({ name: e.name, score: Math.floor(e.score), time: Number(e.time) || 0, at: Number(e.at) || 0 });
+      }
+    } catch (err) { /* kaputter Eintrag wird übersprungen */ }
+  });
+  out.sort((a, b) => (b.score - a.score) || (a.time - b.time) || (a.at - b.at));
+  return out;
+}
+
+function dgTop(list, n) {
+  return list.slice(0, n).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, time: e.time }));
+}
+
+async function dgBoardData(env, now) {
+  const wb = dgWeekBounds(now);
+  const list = await dgLoadWeek(env, wb.weekId);
+  const prevWb = dgWeekBounds(wb.start - 1000);
+  const prevList = await dgLoadWeek(env, prevWb.weekId);
+  const board = {
+    weekId: wb.weekId,
+    start: wb.start,
+    end: wb.end,
+    serverNow: now,
+    prize: DG_PRIZE,
+    total: list.length,
+    top: dgTop(list, DG_TOP_N),
+    previous: prevList.length ? { weekId: prevWb.weekId, top: dgTop(prevList, 3) } : null
+  };
+  return { board, list };
+}
+
+async function handleDodge(request, env, url) {
+  if (!env.FEEDBACK_TF) return dgJson({ error: 'kv_missing' }, 500);
+  const now = Date.now();
+
+  if (request.method === 'GET') {
+    const week = (url.searchParams.get('week') || '').trim();
+    if (week) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return dgJson({ error: 'bad_week' }, 400);
+      const list = await dgLoadWeek(env, week);
+      return dgJson({ weekId: week, prize: DG_PRIZE, total: list.length, top: dgTop(list, DG_TOP_N) });
+    }
+    const { board } = await dgBoardData(env, now);
+    return dgJson(board);
+  }
+
+  if (request.method !== 'POST') return dgJson({ error: 'method_not_allowed' }, 405);
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return dgJson({ error: 'bad_body' }, 400);
+
+  const name = dgCleanName(body.name);
+  if (!name) return dgJson({ error: 'name_missing' }, 400);
+
+  const score = Math.floor(Number(body.score));
+  const time = Math.round((Number(body.time) || 0) * 10) / 10;
+  if (!isFinite(score) || score <= 0 || score > 100000000) return dgJson({ error: 'bad_score' }, 400);
+  if (!isFinite(time) || time <= 0 || time > 86400) return dgJson({ error: 'bad_time' }, 400);
+  if (score > dgMaxScore(time)) return dgJson({ error: 'implausible_score' }, 400);
+
+  // Einfaches Rate-Limit je IP (30 Einsendungen pro Stunde)
+  const ip = (request.headers.get('CF-Connecting-IP') || 'unknown').slice(0, 64);
+  const rlKey = 'dodge:rl:' + Math.floor(now / 3600000) + ':' + ip;
+  const used = Number(await env.FEEDBACK_TF.get(rlKey)) || 0;
+  if (used >= DG_RATE_MAX) return dgJson({ error: 'rate_limited' }, 429);
+  await env.FEEDBACK_TF.put(rlKey, String(used + 1), { expirationTtl: 7200 });
+
+  const wb = dgWeekBounds(now);
+  const nameHash = (await rgSha256(name.toLowerCase())).slice(0, 20);
+  const key = 'dodge:w:' + wb.weekId + ':' + nameHash;
+
+  let prev = null;
+  try { prev = JSON.parse((await env.FEEDBACK_TF.get(key)) || 'null'); } catch (e) { prev = null; }
+
+  let saved = false;
+  const prevScore = prev ? Number(prev.score) || 0 : -1;
+  const prevTime = prev ? Number(prev.time) || 0 : 0;
+  if (!prev || score > prevScore || (score === prevScore && time < prevTime)) {
+    await env.FEEDBACK_TF.put(key, JSON.stringify({ name, score, time, at: now }), { expirationTtl: DG_KEY_MS });
+    saved = true;
+  }
+
+  const { board, list } = await dgBoardData(env, now);
+  const idx = list.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+  const rank = idx >= 0 ? idx + 1 : null;
+  const best = saved ? score : prevScore;
+
+  return dgJson({ ok: true, saved, name, best, rank, board });
+}
+
 async function handleAuth(request, env, url) {
   const headers = {
     'Access-Control-Allow-Origin': '*',
@@ -2547,6 +2726,14 @@ export default {
     if (url.pathname === '/regear') {
       try { return await handleRegear(request, env, url); }
       catch (e) { return rgJson({ error: 'regear_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    // ==========================================
+    // 0. DODGE-TRAINING (Globale Wochen-Bestenliste)
+    // ==========================================
+    if (url.pathname === '/dodge') {
+      try { return await handleDodge(request, env, url); }
+      catch (e) { return dgJson({ error: 'dodge_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     // ==========================================
