@@ -491,7 +491,7 @@ body.dodge-modal-open{overflow:hidden}
 .dg-lives .dg-heart.on{opacity:1;color:#ff6b7a;text-shadow:0 0 8px #ff6b7a66}
 .dg-top .b{margin-left:4px}
 .dg-stage{position:relative;overflow:hidden;border:1px solid #342943;border-radius:var(--r-md);background:#07060b;box-shadow:0 24px 60px -40px #000,inset 0 0 70px #000}
-#dg-canvas{display:block;width:100%;aspect-ratio:16/10;background:#07060b;touch-action:none;cursor:crosshair}
+#dg-canvas{display:block;width:100%;aspect-ratio:16/10;background:#07060b;touch-action:none;cursor:default}
 .dg-overlay{position:absolute;inset:0;display:none;place-items:center;padding:22px;text-align:center;background:rgba(4,3,8,.8);backdrop-filter:blur(4px);z-index:2;overflow:auto}
 .dg-overlay.on{display:grid}
 .dg-over{max-width:540px;width:100%;max-height:100%;overflow:auto;padding:2px 0}
@@ -5662,7 +5662,7 @@ function dodgeGameMarkup(){
     <canvas id="dg-canvas" tabindex="0" aria-label="Dodge-Spiel: weiche Meteor, Frostnova, Feuerwand und Giftpool aus"></canvas>
     <div class="dg-overlay" id="dg-overlay"></div>
   </div>
-  <div class="dg-help"><span><b>WASD</b> / Pfeile</span><span>oder Maus / Finger</span><span>3 Treffer</span><span>Alle 15 s ein Level schneller</span></div>
+  <div class="dg-help"><span><b>WASD</b> / Pfeiltasten</span><span>3 Treffer</span><span>Alle 15 s ein Level schneller</span></div>
 </div>
 <div class="dg-scores">
   <div class="dg-global-head">
@@ -5691,7 +5691,7 @@ const DodgeGame = (() => {
     let canvas=null, ctx=null, overlay=null, pauseBtn=null;
     let W=0, H=0, DPR=1, raf=0, running=false, paused=false, last=0;
     let elapsed=0, score=0, hp=3, invuln=0, spawnTimer=0, shake=0, best=0, savedLocal=false, savedGlobal=false;
-    let player=null, hazards=[], particles=[], powerups=[], keys={}, pointer={x:0,y:0,active:false};
+    let player=null, hazards=[], particles=[], powerups=[], keys={};
     let powerTimer=5, shieldTime=0, slowTime=0, speedTime=0;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
@@ -5699,8 +5699,7 @@ const DodgeGame = (() => {
     let bgLayer=null, bgLayerCtx=null, bgLayerW=0, bgLayerH=0, bgLayerPaint=0;
     let ambientRaf=0, goFxRaf=0, goRings=[], goCenter=null;
     let milestone=0, popups=[], scoreRings=[];
-    let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, pointerEvents=0;
-    let lastKeyAt=0, keyIntervalN=0, keyIntervalSum=0, keyIntervalSumSq=0, aiReason='';
+    let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
 
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const rand=(a,b)=>a+Math.random()*(b-a);
@@ -5924,13 +5923,12 @@ const DodgeGame = (() => {
         if(!canvas || !ctx) return;
         if(!W || !H) onResize();
         elapsed=0; score=0; hp=3; invuln=0; spawnTimer=1.1; shake=0;
-        hazards=[]; particles=[]; powerups=[]; keys={}; pointer.active=false;
+        hazards=[]; particles=[]; powerups=[]; keys={};
         powerTimer=5; shieldTime=0; slowTime=0; speedTime=0;
         bgT=0; bgFlash=0; bgLevel=1; bgGrid=0;
         goRings=[]; goCenter=null;
         milestone=0; popups=[]; scoreRings=[];
-        inputTrustedCount=0; inputSyntheticCount=0; inputActive=0; pointerEvents=0;
-        lastKeyAt=0; keyIntervalN=0; keyIntervalSum=0; keyIntervalSumSq=0; aiReason='';
+        inputTrustedCount=0; inputSyntheticCount=0; inputActive=0; aiReason='';
         initBg();
         player={x:W/2, y:H*.62, r:11};
         savedLocal=false; savedGlobal=false;
@@ -5943,7 +5941,7 @@ const DodgeGame = (() => {
           <h3>Weiche den Spells aus</h3>
           <p>Überlebe so lange wie möglich. Jede Sekunde bringt Punkte – mit der Zeit werden die Spells schneller und zahlreicher.</p>
           <div class="dg-spells">${SPELL_INFO.map(s=>`<span class="dg-spell"><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>
-          <div class="dg-keys"><span><kbd>WASD</kbd> / <kbd>Pfeile</kbd></span><span>oder Maus / Finger</span><span><kbd>Esc</kbd> Pause</span></div>
+          <div class="dg-keys"><span><kbd>WASD</kbd> / <kbd>Pfeiltasten</kbd></span><span>nur Tastatur</span><span><kbd>Esc</kbd> Pause</span></div>
           <button class="b" id="dg-start">Run starten</button>
           <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Treffer · Globale Wochen-Bestenliste · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
@@ -5999,12 +5997,7 @@ const DodgeGame = (() => {
         removeEventListener('keyup', onUp);
         removeEventListener('hashchange', stop);
         document.removeEventListener('visibilitychange', onVis);
-        if(canvas){
-            canvas.removeEventListener('pointermove', onPointer);
-            canvas.removeEventListener('pointerdown', onPointerDown);
-            canvas.removeEventListener('pointerup', onPointerUp);
-            canvas.removeEventListener('pointerleave', onPointerLeave);
-        }
+        removeEventListener('blur', onBlur);
         if(overlay) overlay.removeEventListener('click', onOverlay);
         if(pauseBtn) pauseBtn.removeEventListener('click', togglePause);
         const clear=document.getElementById('dg-clear');
@@ -6026,12 +6019,9 @@ const DodgeGame = (() => {
         addEventListener('resize', onResize);
         addEventListener('keydown', onKey);
         addEventListener('keyup', onUp);
+        addEventListener('blur', onBlur);
         addEventListener('hashchange', stop);
         document.addEventListener('visibilitychange', onVis);
-        canvas.addEventListener('pointermove', onPointer);
-        canvas.addEventListener('pointerdown', onPointerDown);
-        canvas.addEventListener('pointerup', onPointerUp);
-        canvas.addEventListener('pointerleave', onPointerLeave);
         overlay.addEventListener('click', onOverlay);
         if(pauseBtn) pauseBtn.addEventListener('click', togglePause);
         const clear=document.getElementById('dg-clear');
@@ -6116,7 +6106,7 @@ const DodgeGame = (() => {
     }
     function updatePlayer(dt){
         if(!player) return;
-        let dx=0, dy=0, used=false;
+        let dx=0, dy=0;
         if(keys['w']||keys['arrowup']) dy--;
         if(keys['s']||keys['arrowdown']) dy++;
         if(keys['a']||keys['arrowleft']) dx--;
@@ -6125,18 +6115,8 @@ const DodgeGame = (() => {
             const l=Math.hypot(dx,dy)||1;
             const spd=270*(speedTime>0?1.45:1);
             player.x+=dx/l*spd*dt; player.y+=dy/l*spd*dt;
-            pointer.active=false;
-            used=true;
-        }else if(pointer.active){
-            const ddx=pointer.x-player.x, ddy=pointer.y-player.y, d=Math.hypot(ddx,ddy);
-            if(d>3){
-                const spd=270*(speedTime>0?1.45:1);
-                const step=Math.min(spd*dt,d);
-                player.x+=ddx/d*step; player.y+=ddy/d*step;
-                used=true;
-            }
+            inputActive+=dt;
         }
-        if(used) inputActive+=dt;
         player.x=clamp(player.x,14+player.r,W-14-player.r);
         player.y=clamp(player.y,14+player.r,H-14-player.r);
     }
@@ -6350,15 +6330,13 @@ const DodgeGame = (() => {
     }
     /** Erkennt automatisierte / von KI gesteuerte Läufe anhand von Eingabe-Mustern. */
     function evaluateAI(){
+        // Echte, vom Menschen ausgelöste Tastendrücke zählen als manuelle Eingabe
         if(inputSyntheticCount>0 && inputTrustedCount===0) return 'synthetische Eingaben (nicht vom Menschen)';
         try{ if(navigator && navigator.webdriver) return 'Automatisierungs-Steuerung (WebDriver)'; }catch(e){}
-        if(elapsed>25 && inputActive<Math.min(1.2,elapsed*.03)) return 'keine manuelle Steuerung';
-        if(keyIntervalN>=40){
-            const mean=keyIntervalSum/keyIntervalN;
-            const varr=Math.max(0,keyIntervalSumSq/keyIntervalN-mean*mean);
-            const cv=Math.sqrt(varr)/(mean||1);
-            if(pointerEvents===0 && mean<1500 && cv<0.05) return 'maschineller Tastaturrhythmus';
-        }
+        // Niemand überlebt >25 s ohne echte Tastatur-Eingaben
+        if(elapsed>25 && inputTrustedCount===0 && inputActive<0.5) return 'keine manuelle Steuerung';
+        // Sehr langer Lauf mit fast keiner aktiven Steuerung
+        if(elapsed>45 && inputActive<Math.min(2,elapsed*.02)) return 'kaum manuelle Steuerung';
         return '';
     }
     function endGame(){
@@ -6527,7 +6505,7 @@ const DodgeGame = (() => {
         if(!running) return;
         if(paused) resume();
         else{
-            paused=true; keys={}; pointer.active=false;
+            paused=true; clearKeys();
             if(pauseBtn) pauseBtn.textContent='Weiter';
             if(overlay){
                 overlay.innerHTML=`<div class="dg-over"><span class="dg-eyebrow">Pausiert</span><h3>Kurz durchatmen</h3><p>Dein Run ist angehalten. Weiter, wenn du bereit bist.</p><button class="b" id="dg-resume">Weiter</button></div>`;
@@ -6538,49 +6516,37 @@ const DodgeGame = (() => {
     }
     function resume(){
         if(!running) return;
-        paused=false; last=0; keys={}; pointer.active=false;
+        paused=false; last=0; clearKeys();
         if(overlay){ overlay.classList.remove('on'); overlay.innerHTML=''; }
         if(pauseBtn) pauseBtn.textContent='Pause';
         updateHud();
     }
+    const KEY_BY_CODE = {KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'arrowup',ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright'};
+    const MOVE_KEYS = {w:1,a:1,s:1,d:1,arrowup:1,arrowdown:1,arrowleft:1,arrowright:1};
+    function keyName(e){
+        const k=String(e.key||'').toLowerCase();
+        if(MOVE_KEYS[k]) return k;
+        return KEY_BY_CODE[e.code]||null;
+    }
+    function clearKeys(){ keys={}; }
     function onKey(e){
-        const k=e.key.toLowerCase();
-        if(k==='escape' && running){ e.preventDefault(); togglePause(); return; }
-        if(!running || paused) return;
-        if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
-        if(!e.isTrusted) inputSyntheticCount++;
-        else if(!e.repeat){
-            inputTrustedCount++;
-            const now=performance.now();
-            if(lastKeyAt>0){
-                const d=now-lastKeyAt;
-                if(d>0 && d<2000){ keyIntervalN++; keyIntervalSum+=d; keyIntervalSumSq+=d*d; }
-            }
-            lastKeyAt=now;
+        const k=keyName(e);
+        if(!k){
+            if((e.key==='Escape'||e.key==='Esc') && running){ e.preventDefault(); togglePause(); }
+            return;
         }
+        if(!running || paused) return;
+        if(k.indexOf('arrow')===0) e.preventDefault();
+        if(!e.isTrusted) inputSyntheticCount++;
+        else if(!e.repeat) inputTrustedCount++;
         keys[k]=true;
     }
-    function onUp(e){ keys[e.key.toLowerCase()]=false; }
-    function pointerPos(e){
-        const r=canvas.getBoundingClientRect();
-        return {x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height)};
+    function onUp(e){
+        const k=keyName(e);
+        if(k) keys[k]=false;
     }
-    function onPointer(e){
-        if(!e.isTrusted) inputSyntheticCount++; else pointerEvents++;
-        const p=pointerPos(e);
-        pointer.x=p.x; pointer.y=p.y;
-        pointer.active=(e.pointerType==='mouse' || e.buttons>0);
-    }
-    function onPointerDown(e){
-        if(!e.isTrusted) inputSyntheticCount++; else{ pointerEvents++; if(running && !paused) inputTrustedCount++; }
-        const p=pointerPos(e);
-        pointer.x=p.x; pointer.y=p.y; pointer.active=true;
-        try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
-        e.preventDefault();
-    }
-    function onPointerUp(e){ if(e.pointerType!=='mouse') pointer.active=false; }
-    function onPointerLeave(){ pointer.active=false; }
-    function onVis(){ if(document.hidden && running && !paused) togglePause(); }
+    function onBlur(){ clearKeys(); if(running && !paused) togglePause(); }
+    function onVis(){ clearKeys(); if(document.hidden && running && !paused) togglePause(); }
     function onClear(){
         if(!confirm('Lokale Bestenliste wirklich löschen?')) return;
         try{ localStorage.removeItem(LS_SCORES); }catch(e){}

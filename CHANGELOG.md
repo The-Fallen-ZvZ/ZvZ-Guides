@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-14 – Dodge-Training: Nur noch Tastatur (WASD/Pfeiltasten), robuste Steuerung, KI-Erkennung überarbeitet
+
+- **Maus-/Finger-Steuerung entfernt:** Das Spiel reagiert nur noch auf **WASD und Pfeiltasten**. Der Cursor über der Arena zieht den Spieler nicht mehr hinter sich her (das war die Ursache für „geht nur nach oben“). Pointer-Listener, `pointer`-Status und Cursor-Crosshair sind raus; Hinweistexte und Startscreen angepasst.
+- **Robuste Tastenverarbeitung:** Tasten werden über `e.code` (KeyW/A/S/D, Arrow*) und `e.key` erkannt (layoutsicher, Groß-/Kleinschreibung egal). Bei Fensterfokus-Verlust (`blur`) oder Tab-Wechsel werden gedrückte Tasten gelöscht und das Spiel pausiert – keine hängenden Tasten mehr.
+- **KI-Erkennung überarbeitet:** Einfach und nachvollziehbar: (1) nur synthetische Eingaben ohne echte Eingaben, (2) WebDriver, (3) >25 s ohne jede echte Tastatureingabe und fast ohne Bewegung, (4) >45 s mit <2 % aktiver Steuerzeit. Die Rhythmus-/Intervall-Heuristik (konnte normale Spieler treffen) ist entfernt; echte Tastendrücke werden pro Lauf gezählt und erkennen manuelle Läufe zuverlässig.
+- **Tests:** Headless-Chrome mit echten CDP-Tastendrücken: S bewegt nach unten, W nach oben, Pfeil runter nach unten; Maus über der Arena bewegt den Spieler nicht mehr; normaler Lauf mit Tasteneingaben wird gespeichert (kein KI-Hinweis); keine Konsolenfehler; `node --check` OK.
+
 ### 2026-12-14 – Dodge-Training: KI-/Bot-Erkennung, 500-Punkte-Meilensteine, Hintergrundkreis entfernt
 
 - **KI-/Bot-Erkennung:** Lauf wird beim Game Over als automatisiert eingestuft (`evaluateAI`) bei: nur synthetischen Eingaben (`isTrusted=false`), erkanntem WebDriver (`navigator.webdriver`), fehlender manueller Steuerung (>25 s überlebt mit <3 % aktiver Eingabezeit) oder maschinellem Tastaturrhythmus (≥40 Tastendrücke, Variationskoeffizient <0,05 ohne Mausbewegung). Solche Läufe werden **weder lokal noch global gespeichert**; das Game Over zeigt „🤖 Automatisierter Lauf erkannt“ mit Grund statt der Speichern-Zeile. Hinweis auf dem Startbildschirm ergänzt. (Reine Client-Erkennung – ein manipulierter Client kann sie umgehen; Worker-Prüfungen auf Plausibilität und Rate-Limit bleiben.)
