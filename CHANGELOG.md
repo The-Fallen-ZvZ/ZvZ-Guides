@@ -12,6 +12,14 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-14 – Dodge-Training: Steuerungsauswahl (Maus/Tastatur), präzise Maussteuerung
+
+- **Einmalige Abfrage:** Beim ersten Öffnen fragt der Startbildschirm „Womit möchtest du spielen?“ mit zwei Buttons (⌨️ Tastatur – WASD/Pfeiltasten | 🖱️ Maus – Spieler folgt dem Cursor). Die Wahl wird in `localStorage` (`tf-dodge-control`) gespeichert und startet direkt den Run. Danach erscheint der normale Startknopf plus Link „Steuerung wechseln (…)“, der die Abfrage erneut öffnet.
+- **Maussteuerung 1:1 ohne Verzögerung:** Der Spieler springt direkt auf die Cursorposition (auf die Arena geklemmt) statt mit 270 px/s hinterherzulaufen – keine Beschleunigung, kein Lag. Cursor über der Arena ausgeblendet (`cursor:none`), damit der Spieler genau unter dem Zeiger liegt; Touch/Pen funktioniert über Pointerdown/Move ebenfalls.
+- **Modi getrennt:** Im Mausmodus werden Tasten für die Bewegung ignoriert, im Tastenmodus bewegt die Maus nicht (Esc/Pause gilt immer). Hinweiszeile unter der Arena und Startscreen zeigen den aktiven Modus.
+- **KI-Erkennung angepasst:** Im Mausmodus zählen echte Pointer-Events (move/down) als manuelle Eingaben, im Tastaturmodus echte Tastendrücke; synthetische Events werden weiterhin erkannt.
+- **Tests:** Headless-Chrome: Erststart zeigt Abfrage ohne Startknopf, Maus-Auswahl speichert + startet; Pointer-Ziel (0,30/0,80) → Spieler exakt dort (0,30/0,799); Tasten bewegen im Tastenmodus, werden im Mausmodus ignoriert; Wiederöffnen zeigt „Run starten“ + „Steuerung wechseln (Maus)“, Wechsel funktioniert; keine Konsolenfehler; `node --check` OK.
+
 ### 2026-12-14 – Dodge-Training: Nur noch Tastatur (WASD/Pfeiltasten), robuste Steuerung, KI-Erkennung überarbeitet
 
 - **Maus-/Finger-Steuerung entfernt:** Das Spiel reagiert nur noch auf **WASD und Pfeiltasten**. Der Cursor über der Arena zieht den Spieler nicht mehr hinter sich her (das war die Ursache für „geht nur nach oben“). Pointer-Listener, `pointer`-Status und Cursor-Crosshair sind raus; Hinweistexte und Startscreen angepasst.

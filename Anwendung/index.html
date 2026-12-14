@@ -528,6 +528,14 @@ body.dodge-modal-open{overflow:hidden}
 #dg-score.dg-score-pop{animation:dgScorePopHud .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes dgScorePopHud{0%{transform:scale(1)}35%{transform:scale(1.45);color:#ffd166;text-shadow:0 0 16px #ffd166aa}100%{transform:scale(1)}}
 .dg-ai-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;margin:6px 0 4px;border:1px solid #ff8a6b66;border-radius:999px;background:#ff6b5a1a;color:#ffb4a2;font-size:.85rem;font-weight:600}
+.dg-ctrl-q{margin:4px 0 10px;color:#f3e9d2;font-weight:600;font-size:1rem}
+.dg-ctrl-opts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:10px 0 8px}
+.dg-ctrl-opts .b{min-width:190px;flex-direction:column;gap:2px;padding:14px 20px;font-size:.95rem;border-color:#e8c37a66}
+.dg-ctrl-opts .b small{font-weight:400;font-size:.72rem;opacity:.8}
+.dg-ctrl-hint{font-size:.74rem!important;margin:4px 0 8px!important}
+.dg-link{border:0;background:transparent;color:var(--mut);font:inherit;font-size:.78rem;text-decoration:underline;cursor:pointer;padding:6px 8px}
+.dg-link:hover{color:var(--fg)}
+.dg-mouse-on #dg-canvas{cursor:none}
 /* Game-Over-Animation */
 .dg-over.dg-over-go{animation:dgGoPanel .42s cubic-bezier(.16,1,.3,1) both}
 @keyframes dgGoPanel{0%{transform:scale(1.06)}60%{transform:scale(.99)}100%{transform:scale(1)}}
@@ -5662,7 +5670,7 @@ function dodgeGameMarkup(){
     <canvas id="dg-canvas" tabindex="0" aria-label="Dodge-Spiel: weiche Meteor, Frostnova, Feuerwand und Giftpool aus"></canvas>
     <div class="dg-overlay" id="dg-overlay"></div>
   </div>
-  <div class="dg-help"><span><b>WASD</b> / Pfeiltasten</span><span>3 Treffer</span><span>Alle 15 s ein Level schneller</span></div>
+  <div class="dg-help"><span id="dg-help-ctrl"><b>WASD</b> / Pfeiltasten</span><span>3 Treffer</span><span>Alle 15 s ein Level schneller</span></div>
 </div>
 <div class="dg-scores">
   <div class="dg-global-head">
@@ -5681,7 +5689,7 @@ function dodgeGameMarkup(){
 }
 
 const DodgeGame = (() => {
-    const LS_SCORES = 'tf-dodge-scores', LS_NAME = 'tf-dodge-name';
+    const LS_SCORES = 'tf-dodge-scores', LS_NAME = 'tf-dodge-name', LS_CTRL = 'tf-dodge-control';
     const SPELL_INFO = [
         {name:'Meteor', color:'#ff9a4a'},
         {name:'Frostnova', color:'#7fd4ff'},
@@ -5691,7 +5699,7 @@ const DodgeGame = (() => {
     let canvas=null, ctx=null, overlay=null, pauseBtn=null;
     let W=0, H=0, DPR=1, raf=0, running=false, paused=false, last=0;
     let elapsed=0, score=0, hp=3, invuln=0, spawnTimer=0, shake=0, best=0, savedLocal=false, savedGlobal=false;
-    let player=null, hazards=[], particles=[], powerups=[], keys={};
+    let player=null, hazards=[], particles=[], powerups=[], keys={}, mouse={x:null,y:null}, controlMode='';
     let powerTimer=5, shieldTime=0, slowTime=0, speedTime=0;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
@@ -5923,7 +5931,7 @@ const DodgeGame = (() => {
         if(!canvas || !ctx) return;
         if(!W || !H) onResize();
         elapsed=0; score=0; hp=3; invuln=0; spawnTimer=1.1; shake=0;
-        hazards=[]; particles=[]; powerups=[]; keys={};
+        hazards=[]; particles=[]; powerups=[]; keys={}; mouse={x:null,y:null};
         powerTimer=5; shieldTime=0; slowTime=0; speedTime=0;
         bgT=0; bgFlash=0; bgLevel=1; bgGrid=0;
         goRings=[]; goCenter=null;
@@ -5934,15 +5942,44 @@ const DodgeGame = (() => {
         savedLocal=false; savedGlobal=false;
         updateHud();
     }
-    function showStart(){
+    function loadControl(){
+        try{
+            const v=localStorage.getItem(LS_CTRL);
+            return (v==='mouse'||v==='keys')?v:'';
+        }catch(e){ return ''; }
+    }
+    function saveControl(mode){
+        controlMode=(mode==='mouse'||mode==='keys')?mode:'';
+        try{ if(controlMode) localStorage.setItem(LS_CTRL,controlMode); }catch(e){}
+        updateCtrlHints();
+    }
+    function updateCtrlHints(){
+        const hs=document.getElementById('dg-help-ctrl');
+        if(hs) hs.innerHTML = controlMode==='mouse' ? '<b>Maus</b> – Spieler folgt dem Cursor' : '<b>WASD</b> / Pfeiltasten';
+        document.body.classList.toggle('dg-mouse-on', controlMode==='mouse' && running);
+    }
+    function showStart(ask){
         if(!overlay) return;
+        const needAsk = ask || !controlMode;
+        const keysHtml = controlMode==='mouse'
+            ? `<span><kbd>Maus</kbd> Spieler folgt dem Cursor</span><span><kbd>Esc</kbd> Pause</span>`
+            : `<span><kbd>WASD</kbd> / <kbd>Pfeiltasten</kbd></span><span><kbd>Esc</kbd> Pause</span>`;
+        const actionHtml = needAsk
+            ? `<p class="dg-ctrl-q">Womit möchtest du spielen?</p>
+               <div class="dg-ctrl-opts">
+                 <button class="b dg-ctrl-opt" type="button" data-ctrl="keys">⌨️ Tastatur<small>WASD / Pfeiltasten</small></button>
+                 <button class="b dg-ctrl-opt" type="button" data-ctrl="mouse">🖱️ Maus<small>Spieler folgt dem Cursor</small></button>
+               </div>
+               <p class="mut dg-ctrl-hint">Wählst du einmal – wird gespeichert und lässt sich jederzeit wechseln.</p>`
+            : `<button class="b" id="dg-start">Run starten</button>
+               <button class="dg-link" type="button" id="dg-ctrl-change">Steuerung wechseln (${controlMode==='mouse'?'Maus':'Tastatur'})</button>`;
         overlay.innerHTML=`<div class="dg-over">
           <span class="dg-eyebrow">Albion · Dodge-Training</span>
           <h3>Weiche den Spells aus</h3>
           <p>Überlebe so lange wie möglich. Jede Sekunde bringt Punkte – mit der Zeit werden die Spells schneller und zahlreicher.</p>
           <div class="dg-spells">${SPELL_INFO.map(s=>`<span class="dg-spell"><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>
-          <div class="dg-keys"><span><kbd>WASD</kbd> / <kbd>Pfeiltasten</kbd></span><span>nur Tastatur</span><span><kbd>Esc</kbd> Pause</span></div>
-          <button class="b" id="dg-start">Run starten</button>
+          ${needAsk?'':`<div class="dg-keys">${keysHtml}</div>`}
+          ${actionHtml}
           <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Treffer · Globale Wochen-Bestenliste · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
         overlay.classList.add('on');
@@ -5982,10 +6019,12 @@ const DodgeGame = (() => {
         running=true; paused=false; last=0;
         if(overlay){ overlay.classList.remove('on'); overlay.innerHTML=''; }
         if(pauseBtn){ pauseBtn.disabled=false; pauseBtn.textContent='Pause'; }
+        updateCtrlHints();
         raf=requestAnimationFrame(loop);
     }
     function stop(){
         running=false; paused=false;
+        document.body.classList.remove('dg-mouse-on');
         stopAmbient();
         if(goFxRaf) cancelAnimationFrame(goFxRaf);
         goFxRaf=0; goRings=[]; goCenter=null;
@@ -5998,6 +6037,12 @@ const DodgeGame = (() => {
         removeEventListener('hashchange', stop);
         document.removeEventListener('visibilitychange', onVis);
         removeEventListener('blur', onBlur);
+        if(canvas){
+            canvas.removeEventListener('pointermove', onPointer);
+            canvas.removeEventListener('pointerdown', onPointerDown);
+            canvas.removeEventListener('pointerup', onPointerUp);
+            canvas.removeEventListener('pointercancel', onPointerUp);
+        }
         if(overlay) overlay.removeEventListener('click', onOverlay);
         if(pauseBtn) pauseBtn.removeEventListener('click', togglePause);
         const clear=document.getElementById('dg-clear');
@@ -6015,6 +6060,8 @@ const DodgeGame = (() => {
         overlay=document.getElementById('dg-overlay');
         pauseBtn=document.getElementById('dg-pause');
         if(!ctx || !overlay) return;
+        controlMode=loadControl();
+        updateCtrlHints();
         document.body.classList.add('dodge-active');
         addEventListener('resize', onResize);
         addEventListener('keydown', onKey);
@@ -6022,6 +6069,10 @@ const DodgeGame = (() => {
         addEventListener('blur', onBlur);
         addEventListener('hashchange', stop);
         document.addEventListener('visibilitychange', onVis);
+        canvas.addEventListener('pointermove', onPointer);
+        canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointerup', onPointerUp);
+        canvas.addEventListener('pointercancel', onPointerUp);
         overlay.addEventListener('click', onOverlay);
         if(pauseBtn) pauseBtn.addEventListener('click', togglePause);
         const clear=document.getElementById('dg-clear');
@@ -6106,6 +6157,18 @@ const DodgeGame = (() => {
     }
     function updatePlayer(dt){
         if(!player) return;
+        if(controlMode==='mouse'){
+            // 1:1 zum Cursor: keine Beschleunigung, keine Verzögerung
+            if(mouse.x!=null && mouse.y!=null){
+                const nx=clamp(mouse.x,14+player.r,W-14-player.r);
+                const ny=clamp(mouse.y,14+player.r,H-14-player.r);
+                if(Math.abs(nx-player.x)>0.01 || Math.abs(ny-player.y)>0.01){
+                    player.x=nx; player.y=ny;
+                    inputActive+=dt;
+                }
+            }
+            return;
+        }
         let dx=0, dy=0;
         if(keys['w']||keys['arrowup']) dy--;
         if(keys['s']||keys['arrowdown']) dy++;
@@ -6497,9 +6560,15 @@ const DodgeGame = (() => {
     function onOverlay(e){
         const b=e.target.closest ? e.target.closest('button') : null;
         if(!b) return;
+        if(b.getAttribute('data-ctrl')){
+            saveControl(b.getAttribute('data-ctrl'));
+            start();
+            return;
+        }
         if(b.id==='dg-start'||b.id==='dg-restart') start();
         else if(b.id==='dg-resume') resume();
         else if(b.id==='dg-save') saveRun();
+        else if(b.id==='dg-ctrl-change') showStart(true);
     }
     function togglePause(){
         if(!running) return;
@@ -6535,6 +6604,7 @@ const DodgeGame = (() => {
             if((e.key==='Escape'||e.key==='Esc') && running){ e.preventDefault(); togglePause(); }
             return;
         }
+        if(controlMode!=='keys') return;
         if(!running || paused) return;
         if(k.indexOf('arrow')===0) e.preventDefault();
         if(!e.isTrusted) inputSyntheticCount++;
@@ -6545,6 +6615,32 @@ const DodgeGame = (() => {
         const k=keyName(e);
         if(k) keys[k]=false;
     }
+    function pointerPos(e){
+        const r=canvas.getBoundingClientRect();
+        return {
+            x:(e.clientX-r.left)*(W/(r.width||1)),
+            y:(e.clientY-r.top)*(H/(r.height||1))
+        };
+    }
+    function onPointer(e){
+        if(e.pointerType!=='mouse' && e.buttons===0 && e.pointerType!=='pen') return;
+        if(controlMode!=='mouse') return;
+        if(!running || paused) return;
+        if(!e.isTrusted) inputSyntheticCount++;
+        else inputTrustedCount++;
+        const p=pointerPos(e);
+        mouse.x=p.x; mouse.y=p.y;
+    }
+    function onPointerDown(e){
+        if(controlMode!=='mouse') return;
+        if(!running || paused) return;
+        if(!e.isTrusted) inputSyntheticCount++;
+        else inputTrustedCount++;
+        const p=pointerPos(e);
+        mouse.x=p.x; mouse.y=p.y;
+        e.preventDefault();
+    }
+    function onPointerUp(){ /* Position bleibt stehen */ }
     function onBlur(){ clearKeys(); if(running && !paused) togglePause(); }
     function onVis(){ clearKeys(); if(document.hidden && running && !paused) togglePause(); }
     function onClear(){
