@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-14 – Dodge-Training: KI-/Bot-Erkennung, 500-Punkte-Meilensteine, Hintergrundkreis entfernt
+
+- **KI-/Bot-Erkennung:** Lauf wird beim Game Over als automatisiert eingestuft (`evaluateAI`) bei: nur synthetischen Eingaben (`isTrusted=false`), erkanntem WebDriver (`navigator.webdriver`), fehlender manueller Steuerung (>25 s überlebt mit <3 % aktiver Eingabezeit) oder maschinellem Tastaturrhythmus (≥40 Tastendrücke, Variationskoeffizient <0,05 ohne Mausbewegung). Solche Läufe werden **weder lokal noch global gespeichert**; das Game Over zeigt „🤖 Automatisierter Lauf erkannt“ mit Grund statt der Speichern-Zeile. Hinweis auf dem Startbildschirm ergänzt. (Reine Client-Erkennung – ein manipulierter Client kann sie umgehen; Worker-Prüfungen auf Plausibilität und Rate-Limit bleiben.)
+- **Hintergrund:** Die wiederkehrenden expandierenden Tiefenringe wurden entfernt (waren irreführend).
+- **500-Punkte-Meilensteine:** Alle 500 Punkte (`milestoneFx`): aufsteigender Punktestand-Text am Spieler (Canvas), goldener Ring, Partikel-Burst (Gold/Cyan), kurzer HUD-Pop der Punkteanzeige (`dg-score-pop`), dezenter Impuls – ohne das Gameplay zu beeinflussen.
+- **Tests:** Headless-Chrome: Modal/Liste/Start/Game Over ohne Konsolenfehler, normale Läufe bleiben speicherbar; `node --check` OK.
+
 ### 2026-12-14 – Dodge-Training: Game-Over- und Start-Animationen, aufgewerteter Hintergrund
 
 - **Game-Over-Animation:** Titel „Game Over“ stempelt sich mit Blur/Scale/Rotation ein (CSS `dgStamp`), Punkte zählen per rAF von 0 hoch (`animateNumber`), Panel zoomt weich auf; im Canvas Schockwellen-Ringe (`goRings`) + größerer Partikel-Burst am Todesort und kurzer Screen-Shake. Kurze Effekt-Schleife `startGoFx()` (max. ~1,7 s, danach steht das Bild) – kein Dauer-Loop.

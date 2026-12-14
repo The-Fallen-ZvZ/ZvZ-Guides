@@ -525,6 +525,9 @@ body.dodge-modal-open{overflow:hidden}
 @keyframes dgChipFloat{from{transform:translateY(0)}to{transform:translateY(-3px)}}
 #dg-start,#dg-restart{animation:dgRise .48s cubic-bezier(.2,.8,.2,1) .3s both, dgBtnGlow 2.4s ease-in-out .9s infinite}
 @keyframes dgBtnGlow{0%,100%{box-shadow:0 0 0 0 #e8c37a00}50%{box-shadow:0 0 22px 2px #e8c37a4d}}
+#dg-score.dg-score-pop{animation:dgScorePopHud .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes dgScorePopHud{0%{transform:scale(1)}35%{transform:scale(1.45);color:#ffd166;text-shadow:0 0 16px #ffd166aa}100%{transform:scale(1)}}
+.dg-ai-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;margin:6px 0 4px;border:1px solid #ff8a6b66;border-radius:999px;background:#ff6b5a1a;color:#ffb4a2;font-size:.85rem;font-weight:600}
 /* Game-Over-Animation */
 .dg-over.dg-over-go{animation:dgGoPanel .42s cubic-bezier(.16,1,.3,1) both}
 @keyframes dgGoPanel{0%{transform:scale(1.06)}60%{transform:scale(.99)}100%{transform:scale(1)}}
@@ -5695,6 +5698,9 @@ const DodgeGame = (() => {
     let bgT=0, bgFlash=0, bgLevel=1, bgGrid=0, bgStars=[], bgStreaks=[], bgEmbers=[], bgNeb=[];
     let bgLayer=null, bgLayerCtx=null, bgLayerW=0, bgLayerH=0, bgLayerPaint=0;
     let ambientRaf=0, goFxRaf=0, goRings=[], goCenter=null;
+    let milestone=0, popups=[], scoreRings=[];
+    let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, pointerEvents=0;
+    let lastKeyAt=0, keyIntervalN=0, keyIntervalSum=0, keyIntervalSumSq=0, aiReason='';
 
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const rand=(a,b)=>a+Math.random()*(b-a);
@@ -5922,6 +5928,9 @@ const DodgeGame = (() => {
         powerTimer=5; shieldTime=0; slowTime=0; speedTime=0;
         bgT=0; bgFlash=0; bgLevel=1; bgGrid=0;
         goRings=[]; goCenter=null;
+        milestone=0; popups=[]; scoreRings=[];
+        inputTrustedCount=0; inputSyntheticCount=0; inputActive=0; pointerEvents=0;
+        lastKeyAt=0; keyIntervalN=0; keyIntervalSum=0; keyIntervalSumSq=0; aiReason='';
         initBg();
         player={x:W/2, y:H*.62, r:11};
         savedLocal=false; savedGlobal=false;
@@ -5936,7 +5945,7 @@ const DodgeGame = (() => {
           <div class="dg-spells">${SPELL_INFO.map(s=>`<span class="dg-spell"><i style="background:${s.color}"></i>${s.name}</span>`).join('')}</div>
           <div class="dg-keys"><span><kbd>WASD</kbd> / <kbd>Pfeile</kbd></span><span>oder Maus / Finger</span><span><kbd>Esc</kbd> Pause</span></div>
           <button class="b" id="dg-start">Run starten</button>
-          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Treffer · Globale Wochen-Bestenliste · Platz 1 gewinnt wöchentlich</p>
+          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Treffer · Globale Wochen-Bestenliste · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
         overlay.classList.add('on');
         if(pauseBtn) pauseBtn.disabled=true;
@@ -6071,6 +6080,15 @@ const DodgeGame = (() => {
         bgFlash=Math.max(0,bgFlash-dt*1.6);
         bgGrid=(bgGrid+dt*(18+lvl*4)*(reduced()?.25:1))%42;
         score+=dt*(10+lvl*2);
+        const msNow=Math.floor(score/500);
+        if(msNow>milestone){
+            milestone=msNow;
+            milestoneFx(milestone*500);
+        }
+        for(const p of popups){ p.y+=p.vy*dt; p.vy*=.95; p.life-=dt; }
+        popups=popups.filter(p=>p.life>0);
+        for(const r of scoreRings){ r.r+=(r.max-r.r)*Math.min(1,dt*7)+120*dt; r.life-=dt; }
+        scoreRings=scoreRings.filter(r=>r.life>0);
         invuln=Math.max(0, invuln-dt);
         shieldTime=Math.max(0, shieldTime-dt);
         slowTime=Math.max(0, slowTime-dt);
@@ -6098,7 +6116,7 @@ const DodgeGame = (() => {
     }
     function updatePlayer(dt){
         if(!player) return;
-        let dx=0, dy=0;
+        let dx=0, dy=0, used=false;
         if(keys['w']||keys['arrowup']) dy--;
         if(keys['s']||keys['arrowdown']) dy++;
         if(keys['a']||keys['arrowleft']) dx--;
@@ -6108,16 +6126,30 @@ const DodgeGame = (() => {
             const spd=270*(speedTime>0?1.45:1);
             player.x+=dx/l*spd*dt; player.y+=dy/l*spd*dt;
             pointer.active=false;
+            used=true;
         }else if(pointer.active){
             const ddx=pointer.x-player.x, ddy=pointer.y-player.y, d=Math.hypot(ddx,ddy);
             if(d>3){
                 const spd=270*(speedTime>0?1.45:1);
                 const step=Math.min(spd*dt,d);
                 player.x+=ddx/d*step; player.y+=ddy/d*step;
+                used=true;
             }
         }
+        if(used) inputActive+=dt;
         player.x=clamp(player.x,14+player.r,W-14-player.r);
         player.y=clamp(player.y,14+player.r,H-14-player.r);
+    }
+    function milestoneFx(points){
+        if(!player) return;
+        popups.push({x:player.x, y:player.y-26, vy:-34, life:1.15, max:1.15, text:points.toLocaleString('de-DE'), color:'#ffd166'});
+        if(popups.length>6) popups.splice(0, popups.length-6);
+        scoreRings.push({x:player.x, y:player.y, r:12, max:Math.min(W,H)*.5, life:.65, maxLife:.65});
+        burst(player.x,player.y,'#ffd166',reduced()?6:22);
+        burst(player.x,player.y,'#7fd4ff',reduced()?3:10);
+        if(!reduced()) shake=Math.max(shake,2.2);
+        const sc=document.getElementById('dg-score');
+        if(sc && !reduced()){ sc.classList.remove('dg-score-pop'); void sc.offsetWidth; sc.classList.add('dg-score-pop'); }
     }
     function spawn(){
         if(hazards.length>20) return;
@@ -6316,8 +6348,22 @@ const DodgeGame = (() => {
         burst(player.x,player.y,'#ff6b5a',14);
         if(hp<=0) endGame();
     }
+    /** Erkennt automatisierte / von KI gesteuerte Läufe anhand von Eingabe-Mustern. */
+    function evaluateAI(){
+        if(inputSyntheticCount>0 && inputTrustedCount===0) return 'synthetische Eingaben (nicht vom Menschen)';
+        try{ if(navigator && navigator.webdriver) return 'Automatisierungs-Steuerung (WebDriver)'; }catch(e){}
+        if(elapsed>25 && inputActive<Math.min(1.2,elapsed*.03)) return 'keine manuelle Steuerung';
+        if(keyIntervalN>=40){
+            const mean=keyIntervalSum/keyIntervalN;
+            const varr=Math.max(0,keyIntervalSumSq/keyIntervalN-mean*mean);
+            const cv=Math.sqrt(varr)/(mean||1);
+            if(pointerEvents===0 && mean<1500 && cv<0.05) return 'maschineller Tastaturrhythmus';
+        }
+        return '';
+    }
     function endGame(){
         if(!running) return;
+        aiReason=evaluateAI();
         running=false; paused=false;
         if(raf) cancelAnimationFrame(raf);
         raf=0;
@@ -6396,14 +6442,18 @@ const DodgeGame = (() => {
     function showGameOver(){
         if(!overlay) return;
         const s=Math.floor(score);
+        const ai=!!aiReason;
         let prev='';
         try{ prev=localStorage.getItem(LS_NAME)||''; }catch(e){}
         overlay.innerHTML=`<div class="dg-over dg-over-go">
           <span class="dg-eyebrow">Run beendet</span>
           <h3 class="dg-go-title">Game Over</h3>
           <div class="dg-go-score"><b id="dg-final-score">0</b><span>Punkte</span><em>· ${elapsed.toFixed(1)} s überlebt</em></div>
-          <div class="dg-save"><input id="dg-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="dg-save">Speichern</button></div>
-          <p class="dg-msg mut" id="dg-msg">Trag dich in die globale Wochen-Bestenliste ein.</p>
+          ${ai
+            ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div>
+               <p class="dg-msg mut" id="dg-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
+            : `<div class="dg-save"><input id="dg-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="dg-save">Speichern</button></div>
+               <p class="dg-msg mut" id="dg-msg">Trag dich in die globale Wochen-Bestenliste ein.</p>`}
           <button class="b" id="dg-restart">Nochmal</button>
         </div>`;
         overlay.classList.add('on');
@@ -6412,7 +6462,7 @@ const DodgeGame = (() => {
         if(inp) inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); saveRun(); } });
     }
     async function saveRun(){
-        if(savedGlobal || !overlay) return;
+        if(aiReason || savedGlobal || !overlay) return;
         const inp=overlay.querySelector('#dg-name');
         const name=(inp?inp.value:'').trim()||'Gast';
         if(!savedLocal){
@@ -6424,7 +6474,7 @@ const DodgeGame = (() => {
         await submitGlobal(name);
     }
     async function submitGlobal(name){
-        if(savedGlobal) return;
+        if(aiReason || savedGlobal) return;
         const msg=overlay?overlay.querySelector('#dg-msg'):null;
         const btn=overlay?overlay.querySelector('#dg-save'):null;
         const inp=overlay?overlay.querySelector('#dg-name'):null;
@@ -6498,6 +6548,16 @@ const DodgeGame = (() => {
         if(k==='escape' && running){ e.preventDefault(); togglePause(); return; }
         if(!running || paused) return;
         if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+        if(!e.isTrusted) inputSyntheticCount++;
+        else if(!e.repeat){
+            inputTrustedCount++;
+            const now=performance.now();
+            if(lastKeyAt>0){
+                const d=now-lastKeyAt;
+                if(d>0 && d<2000){ keyIntervalN++; keyIntervalSum+=d; keyIntervalSumSq+=d*d; }
+            }
+            lastKeyAt=now;
+        }
         keys[k]=true;
     }
     function onUp(e){ keys[e.key.toLowerCase()]=false; }
@@ -6506,11 +6566,13 @@ const DodgeGame = (() => {
         return {x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height)};
     }
     function onPointer(e){
+        if(!e.isTrusted) inputSyntheticCount++; else pointerEvents++;
         const p=pointerPos(e);
         pointer.x=p.x; pointer.y=p.y;
         pointer.active=(e.pointerType==='mouse' || e.buttons>0);
     }
     function onPointerDown(e){
+        if(!e.isTrusted) inputSyntheticCount++; else{ pointerEvents++; if(running && !paused) inputTrustedCount++; }
         const p=pointerPos(e);
         pointer.x=p.x; pointer.y=p.y; pointer.active=true;
         try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
@@ -6551,8 +6613,28 @@ const DodgeGame = (() => {
         drawPowerups();
         if(player && (running || hp>0)) drawPlayer();
         drawGoRings();
+        drawMilestones();
         drawParticles();
         ctx.restore();
+    }
+    function drawMilestones(){
+        for(const r of scoreRings){
+            const k=clamp(r.life/r.maxLife,0,1);
+            ctx.strokeStyle=`rgba(255,209,102,${(k*.8).toFixed(3)})`;
+            ctx.lineWidth=2.5*k+.8;
+            ctx.beginPath(); ctx.arc(r.x,r.y,r.r,0,Math.PI*2); ctx.stroke();
+        }
+        for(const p of popups){
+            const k=clamp(p.life/p.max,0,1);
+            ctx.save();
+            ctx.globalAlpha=Math.min(1,k*2);
+            ctx.font='700 18px system-ui,sans-serif';
+            ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.shadowColor=p.color; ctx.shadowBlur=14;
+            ctx.fillStyle=p.color;
+            ctx.fillText(p.text,p.x,p.y);
+            ctx.restore();
+        }
     }
     function drawGoRings(){
         if(!goRings.length || !goCenter) return;
@@ -6589,19 +6671,6 @@ const DodgeGame = (() => {
         if(bgLayerPaint<0 || bgT-bgLayerPaint>0.065 || bgT<bgLayerPaint) paintBgLayer();
         ctx.imageSmoothingEnabled=true;
         ctx.drawImage(bgLayer,0,0,W,H);
-
-        // Expandierende Tiefenringe (Gefühl von Geschwindigkeit / Strecke)
-        if(!reduced()){
-            const cx=W*.5, cy=H*.55, maxR=Math.max(W,H)*.62;
-            const ringSpeed=.11+Math.min(.12,lvl*.012);
-            for(let i=0;i<2;i++){
-                const t=((bgT*ringSpeed)+i*.5)%1;
-                const rr=maxR*t;
-                ctx.strokeStyle=`hsla(${h01(hue5)},75%,80%,${a01((1-t)*.08)})`;
-                ctx.lineWidth=1.5;
-                ctx.beginPath(); ctx.arc(cx,cy,rr,0,Math.PI*2); ctx.stroke();
-            }
-        }
 
         // Scrollendes Raster – wirkt wie Vorwärtsbewegung
         ctx.strokeStyle=`hsla(${h01(hue4)},60%,78%,${a01(.032+.02*Math.min(1,(lvl-1)/8))})`;
