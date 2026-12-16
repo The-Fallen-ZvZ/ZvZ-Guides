@@ -180,11 +180,18 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `DODGE_ENDPOINT` | Worker `/dodge` für die globale Wochen-Bestenliste |
 | `loadGlobal()` / `renderGlobal()` | Wochenboard laden, Top 20 rendern, Vorwochensieger, Fehler-Fallback auf lokale Liste |
 | `updateCountdown()` | Sekündlicher Countdown bis Wochenende (`#dg-count`), lädt bei 0 automatisch neu |
-| `saveRun()` / `submitGlobal()` | Lokal speichern und Score per `POST /dodge` global eintragen |
+| `saveRun()` / `submitGlobal()` | Lokal speichern und Score per `POST /dodge` global eintragen (mit Run-Token + Guard-Telemetrie) |
+| `scanGuardEnv()` / `guardBlockReason()` / `showBlocked()` | KI-/Bot-Schutz: Umgebungsprüfung (WebDriver, Automatisierungs-Objekte, Headless, Software-Grafik); blockiert Start mit „Nur für Menschen“ |
+| `guardTick()` | Prüft während des Runs alle 600 ms auf harte Automatisierungsmerkmale und beendet den Lauf |
+| `guardKeyDown()` / `guardKeyUp()` / `guardPointer()` | Erfasst echte Eingaben, Tastenabstände und Haltedauern für die Menschlichkeitsprüfung |
+| `guardTelemetry()` / `evaluateAI()` | Bewertet Lauf (synthetische Events, Rhythmus, Haltedauer, fehlende Steuerung) und liefert Telemetrie an den Worker |
+| `requestGuardToken()` | Holt beim Run-Start das signierte Einmal-Run-Token vom Worker (`POST /dodge {action:"start"}`) |
 | `#dg-canvas`, `.dg-*` | Arena (16:10, mobil 1:1), HUD, Buffs, Overlays, Tabelle |
 | `tf-dodge-scores` / `tf-dodge-name` | lokale Top 20 bzw. letzter Spielername |
 | `body.dodge-active` | blendet Schnee, Baum, Geschenke und Schneeboden während des Runs aus |
 | `body.dodge-modal-open` | sperrt den Seiten-Scroll und blendet das Icon aus |
+| `meta[name="app-version"]` + Head-Script | Versionsschutz: vergleicht mit `version.json` und lädt bei Abweichung mit `?v=` neu; `file://`-Kopien werden beim Dodge-Start auf die Live-Seite umgeleitet |
+| `Anwendung/version.json` | wird vom Pages-Workflow aus `app-version` erzeugt |
 | Frostnova | `maxR` 100–170 px, `maxR`-Warnkreis, außerhalb des Kreises sicher |
 | Powerups | Heal, Schild (ein Treffer), Zeitlupe, Punkte, Tempo; Chips in `#dg-buffs` |
 
@@ -210,7 +217,8 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `/content` | POST | `key` im Body | Seite speichern (`pageId`, `html`) |
 | `/content` | DELETE | `key` im Body | Seite zurücksetzen (`pageId`) |
 | `/dodge` | GET (optional `?week=YYYY-MM-DD`) | nein | Dodge-Wochenbestenliste (Top 50, Vorwoche, Start/Ende, Preis) bzw. Wochenarchiv |
-| `/dodge` | POST | nein (Rate-Limit je IP) | Dodge-Score `{name, score, time}` als Wochenbestwert eintragen |
+| `/dodge` | POST `{action:"start"}` | nein (Rate-Limit 60/h/IP) | KI-/Bot-Schutz: signiertes Run-Token (HMAC, IP-gebunden, 30 min, Einmal-Nonce) |
+| `/dodge` | POST | Run-Token + Rate-Limit je IP | Dodge-Score `{name, score, time, token, guard}` prüfen und als Wochenbestwert eintragen |
 
 ## Daten & Konstanten
 

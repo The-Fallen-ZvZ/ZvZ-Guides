@@ -12,6 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="app-version" content="2026-12-16-2">
 <script>
 (function(){
     try{
@@ -35,6 +36,65 @@
         root.dataset.compact = s.compact ? '1' : '0';
         root.dataset.motion = s.reduceMotion ? 'off' : 'on';
     }catch(e){}
+})();
+</script>
+<script>
+/* Versionsschutz: erzwingt die aktuelle Seite (kein Spielen auf alten gespeicherten/offenen Ständen).
+   - Online: vergleicht meta app-version mit version.json und lädt mit Cache-Buster neu.
+   - Lokale gespeicherte HTML-Kopie (file://): Dodge-Spiel wird auf die Live-Seite umgeleitet. */
+(function(){
+    var meta=document.querySelector('meta[name="app-version"]');
+    var CURRENT=meta?String(meta.getAttribute('content')||''):'';
+    var LIVE='https://the-fallen-zvz.github.io/ZvZ-Guides/';
+    if(location.protocol==='file:'){
+        var goLive=function(){ try{ location.replace(LIVE+'#dodge'); }catch(e){} };
+        document.addEventListener('DOMContentLoaded', function(){
+            if(location.hash==='#dodge'){ goLive(); return; }
+            var dm=document.getElementById('dodge-modal');
+            if(dm && dm.classList.contains('open')){ goLive(); return; }
+            document.addEventListener('click', function(e){
+                var t=e.target;
+                if(t && t.closest && (t.closest('#dodge-fab') || t.closest('a[href="#dodge"]'))){ e.preventDefault(); e.stopPropagation(); goLive(); }
+            }, true);
+        });
+        return;
+    }
+    if(!CURRENT || (location.protocol!=='http:' && location.protocol!=='https:')) return;
+    var checking=false, forced=false;
+    var bust=function(remote){
+        if(forced) return;
+        try{
+            var prev=JSON.parse(sessionStorage.getItem('tf-version-try')||'null');
+            var now=Date.now();
+            if(prev && prev.v===remote && (now-prev.t)<15000){ forced=true; return; }
+            sessionStorage.setItem('tf-version-try', JSON.stringify({v:remote,t:now}));
+        }catch(e){}
+        forced=true;
+        try{
+            var u=new URL(location.href);
+            u.searchParams.set('v', remote);
+            location.replace(u.toString());
+        }catch(e){ location.reload(); }
+    };
+    var check=async function(){
+        if(checking || forced) return;
+        checking=true;
+        try{
+            var res=await fetch('version.json?ts='+Date.now(),{cache:'no-store'});
+            if(res.ok){
+                var data=await res.json();
+                var remote=data && data.version ? String(data.version) : '';
+                if(remote && remote!==CURRENT) bust(remote);
+            }
+        }catch(e){}
+        checking=false;
+    };
+    window.__tfVersionCheck=check;
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', check);
+    else check();
+    setInterval(function(){ if(!document.hidden) check(); }, 60000);
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden) check(); });
+    window.addEventListener('focus', check);
 })();
 </script>
 <style>
@@ -6197,6 +6257,7 @@ const DodgeGame = (() => {
     let ambientRaf=0, goFxRaf=0, goRings=[], goCenter=null;
     let milestone=0, popups=[], scoreRings=[];
     let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
+    let guardState=null, guardToken=null, guardTokenPromise=null;
 
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6416,6 +6477,148 @@ const DodgeGame = (() => {
         }
         bgLayerPaint=bgT;
     }
+
+    /* ---------- KI-/Bot-Schutz (Client): Umgebung, Eingabe-Muster, Run-Token ---------- */
+    const GUARD_AUTO_PROPS = ['__playwright','__pw_manual','__puppeteer_evaluation_script__','_Selenium_IDE_Recorder','_selenium','calledSelenium','__selenium_unwrapped','__webdriver_evaluate','__driver_evaluate','__webdriver_unwrapped','__fxdriver_evaluate','__nightmare','domAutomation','domAutomationController','callPhantom','_phantom','__lastWatirAlert','__coverage'];
+    /** Prüft die Browser-Umgebung auf Automatisierungs-/KI-Steuerung. deep=true zusätzlich auf schwache Merkmale (WebGL, Sprachen, Plugins). */
+    function scanGuardEnv(deep){
+        const hard=[], soft=[];
+        try{ if(navigator.webdriver) hard.push('Automatisierungs-Steuerung (WebDriver)'); }catch(e){}
+        try{
+            for(const n of GUARD_AUTO_PROPS){
+                if(n in window || n in document){ hard.push('Automatisierungs-Schnittstelle ('+n+')'); break; }
+            }
+            for(const k of Object.keys(window)){
+                if(/^\$cdc_|^__\$webdriver|^__webdriver|^__driver|^cdc_/.test(k)){ hard.push('Automatisierungs-Schnittstelle im Browser'); break; }
+            }
+        }catch(e){}
+        const ua=String((navigator&&navigator.userAgent)||'');
+        if(/HeadlessChrome|Electron\/|PhantomJS|SlimerJS/i.test(ua)) hard.push('Headless-/Automatisierungs-Browser');
+        try{ if(!window.screen || window.screen.width<200 || window.screen.height<200) hard.push('kein sichtbarer Bildschirm'); }catch(e){}
+        try{ if(window.outerWidth===0 && window.outerHeight===0) hard.push('kein sichtbares Browserfenster (Headless)'); }catch(e){}
+        if(deep){
+            try{
+                if(!navigator.languages || !navigator.languages.length) soft.push('keine Browser-Sprachen');
+                if(!navigator.plugins || navigator.plugins.length===0) soft.push('keine Browser-Plugins');
+                if(!window.chrome && /Chrome\//.test(ua) && !/Edg\/|OPR\/|Firefox\//.test(ua)) soft.push('keine Chrome-Laufzeit');
+            }catch(e){}
+            try{
+                const c=document.createElement('canvas');
+                const gl=c.getContext('webgl')||c.getContext('experimental-webgl');
+                if(gl){
+                    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+                    const ren=String(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):(gl.getParameter(gl.RENDERER)||''));
+                    if(/SwiftShader|llvmpipe|softpipe|Software|Headless|Basic Render Driver/i.test(ren)) soft.push('Software-Grafik');
+                }
+            }catch(e){}
+        }
+        return {hard:Array.from(new Set(hard)), soft:Array.from(new Set(soft))};
+    }
+    function guardSoftBlock(soft){ return !!(soft && soft.length>=3); }
+    function guardBlockReason(){
+        const env=scanGuardEnv(true);
+        if(env.hard.length) return env.hard.join(' · ');
+        if(guardSoftBlock(env.soft)) return 'Automatisierungs-Merkmale ('+env.soft.join(', ')+')';
+        return '';
+    }
+    function newGuardState(){
+        const env=scanGuardEnv(true);
+        return {
+            envHard:env.hard.slice(), envSoft:env.soft.slice(), lastScan:performance.now(),
+            keyDowns:0, keyUps:0, keyIntervals:[], downAt:{}, holdDur:[],
+            pointerMoves:0
+        };
+    }
+    function guardKeyDown(e,k){
+        if(!guardState) return;
+        const t=performance.now();
+        if(guardState.keyDowns>0 && guardState.keyDowns<120){
+            const dt=t-guardState.lastDownAt;
+            if(dt>0 && dt<5000) guardState.keyIntervals.push(Math.round(dt*10)/10);
+        }
+        guardState.lastDownAt=t;
+        guardState.downAt[k]=t;
+        guardState.keyDowns++;
+    }
+    function guardKeyUp(e,k){
+        if(!guardState) return;
+        const s=guardState.downAt[k];
+        if(s==null) return;
+        delete guardState.downAt[k];
+        const d=performance.now()-s;
+        guardState.keyUps++;
+        if(d>0 && guardState.holdDur.length<80) guardState.holdDur.push(Math.round(d*10)/10);
+    }
+    function guardPointer(){
+        if(guardState) guardState.pointerMoves++;
+    }
+    /** Prüft während des Runs wiederholt (günstig) auf harte Automatisierungsmerkmale. */
+    function guardTick(){
+        if(!guardState) return;
+        const now=performance.now();
+        if(now-guardState.lastScan<600) return;
+        guardState.lastScan=now;
+        const env=scanGuardEnv(false);
+        for(const f of env.hard){ if(guardState.envHard.indexOf(f)<0) guardState.envHard.push(f); }
+        if(guardState.envHard.length && running) endGame();
+    }
+    function guardTimingCv(){
+        if(!guardState) return null;
+        const a=guardState.keyIntervals||[];
+        if(a.length<6) return null;
+        const n=a.length; let mean=0; for(const x of a) mean+=x; mean/=n;
+        if(!(mean>0)) return null;
+        let v=0; for(const x of a) v+=(x-mean)*(x-mean); v/=n;
+        return Math.sqrt(v)/mean;
+    }
+    function guardHoldStats(){
+        if(!guardState) return {n:0,tiny:0};
+        const h=guardState.holdDur||[];
+        return {n:h.length, tiny:h.filter(x=>x<4).length};
+    }
+    function guardTelemetry(){
+        const cv=guardTimingCv(), ho=guardHoldStats();
+        return {
+            v:1,
+            trusted:inputTrustedCount|0,
+            synthetic:inputSyntheticCount|0,
+            keys:guardState?guardState.keyDowns|0:0,
+            keyUps:guardState?guardState.keyUps|0:0,
+            pointers:guardState?guardState.pointerMoves|0:0,
+            activeMs:Math.max(0,Math.round((inputActive||0)*1000)),
+            cv:cv==null?null:Math.round(cv*1000)/1000,
+            holdN:ho.n,
+            holdTiny:ho.tiny,
+            envHard:guardState?guardState.envHard.slice(0,8):[],
+            envSoft:guardState?guardState.envSoft.slice(0,8):[]
+        };
+    }
+    async function requestGuardToken(){
+        if(!DODGE_ENDPOINT) return null;
+        try{
+            const res=await fetch(DODGE_ENDPOINT,{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({action:'start', guardVersion:1})
+            });
+            const data=await res.json().catch(()=>null);
+            if(res.ok && data && data.ok && typeof data.token==='string') return data.token;
+        }catch(e){}
+        return null;
+    }
+    function showBlocked(reason){
+        if(!overlay) return;
+        overlay.innerHTML=`<div class="dg-over dg-over-go">
+          <span class="dg-eyebrow">KI-/Bot-Schutz</span>
+          <h3 class="dg-go-title">Nur für Menschen</h3>
+          <div class="dg-ai-badge">🤖 Automatisierter Zugriff erkannt</div>
+          <p class="dg-msg mut" id="dg-msg">${esc(reason)}. Das Dodge-Training kann nur von einem Menschen gespielt werden.</p>
+          <button class="b" id="dg-restart">Erneut prüfen</button>
+        </div>`;
+        overlay.classList.add('on');
+        if(pauseBtn) pauseBtn.disabled=true;
+        stopAmbient();
+    }
     function reset(){
         if(!canvas || !ctx) return;
         if(!W || !H) onResize();
@@ -6426,6 +6629,7 @@ const DodgeGame = (() => {
         goRings=[]; goCenter=null;
         milestone=0; popups=[]; scoreRings=[];
         inputTrustedCount=0; inputSyntheticCount=0; inputActive=0; aiReason='';
+        guardState=newGuardState();
         initBg();
         player={x:W/2, y:H*.62, r:11};
         savedLocal=false; savedGlobal=false;
@@ -6449,6 +6653,8 @@ const DodgeGame = (() => {
     }
     function showStart(ask){
         if(!overlay) return;
+        const blocked=guardBlockReason();
+        if(blocked){ showBlocked(blocked); return; }
         const needAsk = ask || !controlMode;
         const keysHtml = controlMode==='mouse'
             ? `<span><kbd>Maus</kbd> Spieler folgt dem Cursor</span><span><kbd>Esc</kbd> Pause</span>`
@@ -6498,6 +6704,8 @@ const DodgeGame = (() => {
     }
     function start(){
         if(!canvas || !ctx) return;
+        const blocked=guardBlockReason();
+        if(blocked){ showBlocked(blocked); return; }
         stopAmbient();
         if(goFxRaf) cancelAnimationFrame(goFxRaf);
         goFxRaf=0; goRings=[]; goCenter=null;
@@ -6505,6 +6713,8 @@ const DodgeGame = (() => {
         raf=0;
         onResize();
         reset();
+        guardToken=null;
+        guardTokenPromise=requestGuardToken();
         running=true; paused=false; last=0;
         if(overlay){ overlay.classList.remove('on'); overlay.innerHTML=''; }
         if(pauseBtn){ pauseBtn.disabled=false; pauseBtn.textContent='Pause'; }
@@ -6604,6 +6814,8 @@ const DodgeGame = (() => {
     }
     function update(dt){
         elapsed+=dt;
+        guardTick();
+        if(!running) return;
         const lvl=1+Math.floor(elapsed/15);
         bgT+=dt;
         if(lvl>bgLevel){ bgLevel=lvl; bgFlash=1; }
@@ -6880,11 +7092,18 @@ const DodgeGame = (() => {
         burst(player.x,player.y,'#ff6b5a',14);
         if(hp<=0) endGame();
     }
-    /** Erkennt automatisierte / von KI gesteuerte Läufe anhand von Eingabe-Mustern. */
+    /** Erkennt automatisierte / von KI gesteuerte Läufe anhand von Umgebung, Eingabe-Mustern und Steuerung. */
     function evaluateAI(){
-        // Echte, vom Menschen ausgelöste Tastendrücke zählen als manuelle Eingabe
-        if(inputSyntheticCount>0 && inputTrustedCount===0) return 'synthetische Eingaben (nicht vom Menschen)';
-        try{ if(navigator && navigator.webdriver) return 'Automatisierungs-Steuerung (WebDriver)'; }catch(e){}
+        // Jede synthetische Eingabe (nicht vom Menschen ausgelöst) sperrt den Lauf
+        if(inputSyntheticCount>0) return 'synthetische Eingaben (nicht vom Menschen)';
+        const env=guardState?{hard:guardState.envHard,soft:guardState.envSoft}:scanGuardEnv(true);
+        if(env.hard.length) return env.hard[0];
+        if(guardSoftBlock(env.soft)) return 'Automatisierungs-Merkmale ('+env.soft.join(', ')+')';
+        // Unmenschlich gleichmäßige Tastenabstände bzw. Tastendrücke ohne Haltedauer
+        const cv=guardTimingCv();
+        if(cv!=null && cv<0.02) return 'unmenschlich gleichmäßige Eingaben';
+        const ho=guardHoldStats();
+        if(ho.n>=5 && ho.tiny/ho.n>=0.8) return 'unmenschlich kurze Tastendrücke';
         // Niemand überlebt >25 s ohne echte Tastatur-Eingaben
         if(elapsed>25 && inputTrustedCount===0 && inputActive<0.5) return 'keine manuelle Steuerung';
         // Sehr langer Lauf mit fast keiner aktiven Steuerung
@@ -7017,11 +7236,19 @@ const DodgeGame = (() => {
         }
         if(btn) btn.disabled=true;
         if(msg) msg.textContent='Wird in der globalen Bestenliste gespeichert …';
+        // Run-Token vom Worker (beweist Startzeit + Einmal-Verwendung; ohne Token keine globale Speicherung)
+        const token=guardToken || (guardTokenPromise ? await guardTokenPromise : null);
+        guardToken=token;
+        if(!token){
+            if(btn) btn.disabled=false;
+            if(msg) msg.textContent='KI-/Bot-Schutz: Prüfung fehlgeschlagen – globale Speicherung nicht möglich. Bitte Seite neu laden.';
+            return;
+        }
         try{
             const res=await fetch(DODGE_ENDPOINT,{
                 method:'POST',
                 headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({name, score:Math.floor(score), time:Math.round(elapsed*10)/10})
+                body:JSON.stringify({name, score:Math.floor(score), time:Math.round(elapsed*10)/10, token, guard:guardTelemetry()})
             });
             const data=await res.json().catch(()=>null);
             if(!res.ok || !data || !data.ok){
@@ -7097,12 +7324,15 @@ const DodgeGame = (() => {
         if(!running || paused) return;
         if(k.indexOf('arrow')===0) e.preventDefault();
         if(!e.isTrusted) inputSyntheticCount++;
-        else if(!e.repeat) inputTrustedCount++;
+        else if(!e.repeat){ inputTrustedCount++; guardKeyDown(e,k); }
         keys[k]=true;
     }
     function onUp(e){
         const k=keyName(e);
-        if(k) keys[k]=false;
+        if(k){
+            keys[k]=false;
+            if(e.isTrusted) guardKeyUp(e,k);
+        }
     }
     function pointerPos(e){
         const r=canvas.getBoundingClientRect();
@@ -7116,7 +7346,7 @@ const DodgeGame = (() => {
         if(controlMode!=='mouse') return;
         if(!running || paused) return;
         if(!e.isTrusted) inputSyntheticCount++;
-        else inputTrustedCount++;
+        else { inputTrustedCount++; guardPointer(); }
         const p=pointerPos(e);
         mouse.x=p.x; mouse.y=p.y;
     }
@@ -7124,7 +7354,7 @@ const DodgeGame = (() => {
         if(controlMode!=='mouse') return;
         if(!running || paused) return;
         if(!e.isTrusted) inputSyntheticCount++;
-        else inputTrustedCount++;
+        else { inputTrustedCount++; guardPointer(); }
         const p=pointerPos(e);
         mouse.x=p.x; mouse.y=p.y;
         e.preventDefault();
@@ -7464,6 +7694,8 @@ function copyDodgeLink(btn){
     return false;
 }
 function openDodge(fromHash){
+    if(location.protocol==='file:'){ try{ location.replace('https://the-fallen-zvz.github.io/ZvZ-Guides/#dodge'); }catch(e){} return; }
+    if(typeof window.__tfVersionCheck==='function') window.__tfVersionCheck();
     const modal=document.getElementById('dodge-modal');
     const box=document.getElementById('dodge-modal-box');
     if(!modal || !box) return;

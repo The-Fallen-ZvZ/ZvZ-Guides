@@ -68,6 +68,12 @@ Die Website wird aus dem Unterordner `Anwendung/` veröffentlicht; Notizen und D
 
 **Wichtig:** Es gibt keine Echtzeit-Übertragung. Obsidian speichert lokal, GitHub Pages baut erst nach dem Push. Für „automatisch“ müsste ein Watcher regelmäßig committen und pushen.
 
+### Versionsschutz (automatischer Reload)
+
+- `Anwendung/index.html` enthält im `<head>` `<meta name="app-version" content="…">`; der Pages-Workflow erzeugt daraus beim Deploy `Anwendung/version.json`.
+- **Bei jeder Änderung an `index.html` die app-version hochzählen** (z. B. `2026-12-16-3`). Beim nächsten Deploy laden offene/gecachte Seiten automatisch mit Cache-Buster `?v=<version>` neu.
+- Lokale gespeicherte HTML-Kopien (`file://`) leiten beim Öffnen des Dodge-Spiels auf die Live-Seite um; der Guide selbst bleibt offline lesbar.
+
 ## Moderator-Zugang & Worker
 
 Zwei getrennte Ebenen – das ist wichtig, wenn ein Passwort geändert wird:

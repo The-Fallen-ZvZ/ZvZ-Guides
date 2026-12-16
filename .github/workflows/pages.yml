@@ -21,6 +21,14 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@v4
 
+      # Versionsdatei fuer den automatischen Seiten-Reload aus der index.html erzeugen
+      - name: Versionsdatei erzeugen
+        run: |
+          VER=$(grep -oP '<meta name="app-version" content="\K[^"]+' Anwendung/index.html | head -n1)
+          if [ -z "$VER" ]; then echo "meta app-version fehlt in Anwendung/index.html"; exit 1; fi
+          printf '{"version":"%s"}\n' "$VER" > Anwendung/version.json
+          echo "Version: $VER"
+
       - name: Pages konfigurieren
         uses: actions/configure-pages@v5
 

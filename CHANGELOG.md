@@ -12,6 +12,25 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-16 – Automatischer Versionsschutz (alte Seiten/Tabs müssen neu laden)
+
+- **Versionskennung:** `<meta name="app-version" content="2026-12-16-2">` im `<head>`; neue `Anwendung/version.json` mit derselben Version. Der GitHub-Pages-Workflow erzeugt `version.json` beim Deploy automatisch aus der Meta-Angabe (Schritt „Versionsdatei erzeugen“) – bei jeder künftigen Änderung nur die Meta-Version in `index.html` hochzählen.
+- **Online-Zwang:** Head-Script prüft beim Laden, bei Fokus, bei Rückkehr in den Tab (visibilitychange) und alle 60 s `version.json?ts=…` mit `cache:'no-store'`. Weicht die Server-Version ab, wird die Seite sofort per `location.replace` mit Cache-Buster `?v=<version>` (Hash bleibt erhalten) neu geladen. SessionStorage-Merker `tf-version-try` verhindert Endlosschleifen, falls der Server kurzzeitig noch die alte Datei ausliefert.
+- **Gespeicherte HTML-Kopien (file://):** Beim Öffnen von Dodge (`#dodge`, Dodge-Icon oder bereits offenes Modal) wird eine lokale gespeicherte Seite auf `https://the-fallen-zvz.github.io/ZvZ-Guides/#dodge` umgeleitet; der Rest des heruntergeladenen Guides bleibt offline lesbar. Zusätzlich prüft `openDodge()` den `file:`-Fall und stößt den Versionscheck an.
+- **Bereits offene alte Tabs ohne diesen Code:** können technisch nicht von außen zum Reload gezwungen werden; ihre globale Speicherung scheitert aber am Worker-Token (`guard_token_missing` mit Hinweis „Bitte Seite neu laden …“). Sobald sie neu geladen werden, greift der Versionsschutz dauerhaft. Browser-Cache alter Seiten (GitHub Pages max-age 600 s) läuft nach spätestens 10 Minuten ab.
+- **Tests:** `node --check` aller 3 Inline-Script-Blöcke OK; lokaler HTTP-Test mit abweichender `version.json`: Reload auf `/?v=2099-01-01-test` erfolgt, keine Endlosschleife (2 Seitenaufrufe).
+- **Sicherung:** `Backups/The-Fallen_2026-12-16_versionsschutz-vor_index.html`, `Backups/pages_2026-12-16.yml`.
+
+### 2026-12-16 – Dodge-Training: KI-/Bot-Schutz deutlich verschärft (Client + Worker)
+
+- **Ziel:** Dodge-Training so weit wie technisch möglich gegen KI-/Bot-Steuerung absichern; kein automatisierter Lauf soll spielen oder in die globale Bestenliste gelangen. (Hinweis: 100 % Unmöglichkeit gibt es nicht – ein Mensch mit Fernsteuerung oder ein KI-Agent mit echten Betriebssystem-Eingaben ist nicht sicher von einem Menschen unterscheidbar. Umgesetzt ist deshalb mehrschichtiger Schutz mit klaren Grenzen.)
+- **Client-Umgebungssperre (`scanGuardEnv`, `guardBlockReason`, `showBlocked`):** Das Spiel startet erst gar nicht bzw. blockiert mit „Nur für Menschen“, wenn `navigator.webdriver`, bekannte Automatisierungs-Objekte (`__playwright`, `__puppeteer…`, Selenium/CDP-Marker, `$cdc_`-Keys), Headless-/Electron-UA, fehlender Bildschirm, kein sichtbares Browserfenster (`outerWidth/outerHeight = 0`) oder drei schwache Merkmale (keine Sprachen/Plugins/Chrome-Laufzeit, Software-Grafik wie SwiftShader/Basic Render Driver) erkannt werden. Während des Runs prüft `guardTick()` alle 600 ms erneut auf harte Merkmale und beendet den Lauf sofort.
+- **Eingabe-Prüfung (`guardKeyDown/Up`, `guardPointer`, `guardTelemetry`, `evaluateAI`):** Jede synthetische Eingabe (`isTrusted=false`) sperrt den Lauf (nicht mehr nur „ohne echte Eingabe“). Zusätzlich: gleichmäßige Tastenabstände (Variationskoeffizient < 0,02 ab 6 Abständen), Tastendrücke ohne natürliche Haltedauer (≥ 80 % unter 4 ms ab 5 Messungen) sowie die bisherigen Checks (>25 s ohne Eingabe, >45 s kaum Steuerung).
+- **Run-Token (`requestGuardToken`):** Beim Run-Start wird per `POST /dodge {action:"start"}` ein signiertes Token geholt (HMAC-SHA-256, 30 min gültig, an IP gebunden, Einmal-Nonce). Ohne Token keine globale Speicherung; lokale Liste funktioniert weiter offline.
+- **Worker (`handleDodge`):** Neue Endpunkte/Prüfungen – Token-Ausgabe (max. 60/h/IP), HMAC-Prüfung, IP-Bindung, Ablauf, Einmalverwendung (`dodge:tok:*`), Laufzeit-Plausibilität gegen Token-Start (`time <= Wandzeit + 1,5 s`), Eingabe-Plausibilität (`dgValidateGuard`: keine synthetischen Events, mindestens eine echte Eingabe bei > 4 s, keine Automatisierungs-Flags, aktive Zeit plausibel, kein Roboter-Rhythmus, keine 4-ms-Tastendrücke). Secret: `env.DODGE_SECRET`, Fallback `env.MOD_KEY`.
+- **Tests:** `node --check` (Inline-JS + Worker) OK; Worker-Test mit KV-Attrappe: Token-Start 200, zu schneller Lauf 403 (`time_exceeds_token`), synthetische/roboterhafte Telemetrie abgelehnt, gültiger Lauf gespeichert, Replay 403 (`guard_token_used`), Board GET 200. Headless-Chrome: Spiel öffnet `#dodge`, Schutz blockiert mit „Nur für Menschen – Headless-/Automatisierungs-Browser“.
+- **Sicherung:** `Backups/The-Fallen_2026-12-16_anti-ki-vor_index.html`, `Backups/worker_2026-12-16.js`.
+
 ### 2026-12-16 – Regear-Lager & Meta-Vergleich in die Erweiterte Ansicht verschoben
 
 - **Sidebar (`N`):** „Meta-Vergleich“ und „Regear-Lager“ als eigene Hauptpunkte entfernt. Sichtbare Navigation: Start, ZvZ-Basics, Comps, Rollen, Waffen & BMs, Erklärvideos, Erweiterte Ansicht.

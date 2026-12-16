@@ -24,7 +24,8 @@
         - Dodge-Training (oeffentliche Wochen-Bestenliste, Montag 00:00 Europe/Berlin):
              GET  /dodge                       (Top 50 der aktuellen Woche, Vorwoche, Countdown-Zeiten)
              GET  /dodge?week=YYYY-MM-DD       (Archiv einer Woche)
-             POST /dodge                       { name, score, time }
+             POST /dodge                       { action:"start" } -> signiertes Run-Token (KI-/Bot-Schutz)
+             POST /dodge                       { name, score, time, token, guard }
        - Cron (scheduled), hoechstens 1x pro Stunde:
            1. letzte 3 Battles auf Mehrfach-Tode pruefen
            2. finale Zuweisung von AlbionZvZ in die Comp-Nachricht uebernehmen
@@ -2511,7 +2512,8 @@ async function handleRegear(request, env, url) {
    ----------------------------------------------------------------------------
    GET  /dodge                    -> aktuelle Woche (Top 50, Vorwoche, Zeiten)
    GET  /dodge?week=YYYY-MM-DD    -> Archiv einer Woche (Top 50)
-   POST /dodge                    { name, score, time } -> Wochenbestwert speichern
+   POST /dodge                    { action:"start" } -> signiertes Run-Token (KI-/Bot-Schutz)
+   POST /dodge                    { name, score, time, token, guard } -> Wochenbestwert speichern
    Woche: Montag 00:00 bis Montag 00:00 (Europe/Berlin).
    Speicherung: FEEDBACK_TF, ein KV-Eintrag je Spieler und Woche (Name-Hash).
    ============================================================ */
@@ -2519,6 +2521,9 @@ const DG_PRIZE = '5.000.000 Silver';
 const DG_NAME_MAX = 16;
 const DG_TOP_N = 50;
 const DG_RATE_MAX = 30;            // Einsendungen je IP und Stunde
+const DG_TOKEN_MAX = 60;           // KI-/Bot-Schutz: Run-Tokens je IP und Stunde
+const DG_TOKEN_TTL = 30 * 60 * 1000;    // Millisekunden: ein Run-Token gilt 30 Minuten
+const DG_TOKEN_KEY_TTL = 60 * 60;  // Sekunden: verbrauchte Tokens 1 Stunde merken
 const DG_KEY_TTL = 60 * 60 * 24 * 60;   // Sekunden: Wochen-Einträge 60 Tage halten
 
 function dgJson(data, status = 200) {
@@ -2622,9 +2627,83 @@ async function dgBoardData(env, now) {
   return { board, list };
 }
 
+/* --- KI-/Bot-Schutz: signierte Run-Tokens + Eingabe-Plausibilität --- */
+function dgB64u(str) {
+  return btoa(String(str)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function dgB64uDecode(str) {
+  let s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return atob(s);
+}
+async function dgHmac(secret, data) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(secret)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(String(data)));
+  const bytes = new Uint8Array(sig);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function dgGuardSecret(env) { return env.DODGE_SECRET || env.MOD_KEY || ''; }
+function dgClientIp(request) { return (request.headers.get('CF-Connecting-IP') || 'unknown').slice(0, 64); }
+async function dgIpHash(ip) { return (await rgSha256('dodge-ip:' + ip)).slice(0, 16); }
+
+/** Erstellt ein HMAC-signiertes Run-Token (Bindung an Startzeit, IP und Einmal-Nonce). */
+async function dgIssueRunToken(env, ip, now) {
+  const secret = dgGuardSecret(env);
+  if (!secret) return null;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const nonce = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  const payload = { v: 1, iat: now, exp: now + DG_TOKEN_TTL, n: nonce, ip: await dgIpHash(ip) };
+  const body = dgB64u(JSON.stringify(payload));
+  const sig = await dgHmac(secret + ':dodge-guard:v1', body);
+  return { token: 'dg1.' + body + '.' + sig, payload };
+}
+
+async function dgVerifyRunToken(env, token, ip, now) {
+  const secret = dgGuardSecret(env);
+  if (!secret) return { error: 'guard_unconfigured' };
+  if (typeof token !== 'string' || token.length < 20 || token.length > 1200) return { error: 'guard_token_invalid' };
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'dg1') return { error: 'guard_token_invalid' };
+  const expect = await dgHmac(secret + ':dodge-guard:v1', parts[1]);
+  if (expect !== parts[2]) return { error: 'guard_token_invalid' };
+  let payload = null;
+  try { payload = JSON.parse(dgB64uDecode(parts[1])); } catch (e) { return { error: 'guard_token_invalid' }; }
+  if (!payload || payload.v !== 1 || !payload.n || !isFinite(payload.iat) || !isFinite(payload.exp)) return { error: 'guard_token_invalid' };
+  if (now > payload.exp) return { error: 'guard_token_expired' };
+  if (payload.iat > now + 60000) return { error: 'guard_token_invalid' };
+  if (payload.ip !== await dgIpHash(ip)) return { error: 'guard_token_ip' };
+  return { ok: true, payload };
+}
+
+/** Prüft die vom Client gemeldeten Menschlichkeits-Merkmale (harte Sperren). */
+function dgValidateGuard(g, time) {
+  if (!g || typeof g !== 'object') return 'guard_missing';
+  if (Number(g.v) !== 1) return 'guard_version';
+  if ((Number(g.synthetic) || 0) > 0) return 'synthetic_input';
+  const trusted = Number(g.trusted) || 0;
+  if (trusted < 1 && time > 4) return 'no_human_input';
+  if (Array.isArray(g.envHard) && g.envHard.length) return 'automation_environment';
+  if (Array.isArray(g.envSoft) && g.envSoft.length >= 3) return 'automation_environment';
+  const activeMs = Number(g.activeMs) || 0;
+  if (activeMs > time * 1000 + 1500) return 'guard_inconsistent';
+  if (time > 25 && activeMs < 500) return 'no_human_activity';
+  const keys = Number(g.keys) || 0;
+  const cvRaw = g.cv;
+  if (cvRaw !== null && cvRaw !== undefined && cvRaw !== '' && isFinite(Number(cvRaw)) && Number(cvRaw) < 0.02 && keys >= 6) return 'robotic_timing';
+  const holdN = Number(g.holdN) || 0;
+  const holdTiny = Number(g.holdTiny) || 0;
+  if (holdN >= 5 && holdTiny / holdN >= 0.8) return 'robotic_holds';
+  return '';
+}
+
 async function handleDodge(request, env, url) {
   if (!env.FEEDBACK_TF) return dgJson({ error: 'kv_missing' }, 500);
   const now = Date.now();
+  const ip = dgClientIp(request);
 
   if (request.method === 'GET') {
     const week = (url.searchParams.get('week') || '').trim();
@@ -2642,6 +2721,17 @@ async function handleDodge(request, env, url) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== 'object') return dgJson({ error: 'bad_body' }, 400);
 
+  // KI-/Bot-Schutz: Startsignal (signiertes Run-Token) anfordern
+  if (body.action === 'start') {
+    const tKey = 'dodge:rlt:' + Math.floor(now / 3600000) + ':' + ip;
+    const tUsed = Number(await env.FEEDBACK_TF.get(tKey)) || 0;
+    if (tUsed >= DG_TOKEN_MAX) return dgJson({ error: 'rate_limited' }, 429);
+    await env.FEEDBACK_TF.put(tKey, String(tUsed + 1), { expirationTtl: 7200 });
+    const tok = await dgIssueRunToken(env, ip, now);
+    if (!tok) return dgJson({ error: 'guard_unconfigured' }, 500);
+    return dgJson({ ok: true, token: tok.token, guardVersion: 1 });
+  }
+
   const name = dgCleanName(body.name);
   if (!name) return dgJson({ error: 'name_missing' }, 400);
 
@@ -2651,12 +2741,31 @@ async function handleDodge(request, env, url) {
   if (!isFinite(time) || time <= 0 || time > 86400) return dgJson({ error: 'bad_time' }, 400);
   if (score > dgMaxScore(time)) return dgJson({ error: 'implausible_score' }, 400);
 
+  // KI-/Bot-Schutz: gültiges, unverbrauchtes Run-Token + menschliche Eingabemerkmale verlangen
+  if (!body.token) return dgJson({ error: 'guard_token_missing', hint: 'KI-/Bot-Schutz: Bitte Seite neu laden, einen neuen Run starten und erneut speichern.' }, 403);
+  const tokCheck = await dgVerifyRunToken(env, body.token, ip, now);
+  if (!tokCheck.ok) {
+    if (tokCheck.error === 'guard_unconfigured') return dgJson({ error: 'guard_unconfigured' }, 500);
+    const hint = tokCheck.error === 'guard_token_expired'
+      ? 'KI-/Bot-Schutz: Startsignal abgelaufen. Bitte einen neuen Run starten.'
+      : 'KI-/Bot-Schutz: Ungültiges Startsignal. Bitte Seite neu laden und einen neuen Run starten.';
+    return dgJson({ error: tokCheck.error, hint }, 403);
+  }
+  const wallSec = (now - tokCheck.payload.iat) / 1000;
+  if (time > wallSec + 1.5) return dgJson({ error: 'time_exceeds_token', hint: 'KI-/Bot-Schutz: Laufzeit passt nicht zum Startsignal. Bitte neuen Run starten.' }, 403);
+  const guardErr = dgValidateGuard(body.guard, time);
+  if (guardErr) return dgJson({ error: guardErr, hint: 'KI-/Bot-Schutz: Lauf nicht als menschlich eingestuft (' + guardErr + ').' }, 403);
+
   // Einfaches Rate-Limit je IP (30 Einsendungen pro Stunde)
-  const ip = (request.headers.get('CF-Connecting-IP') || 'unknown').slice(0, 64);
   const rlKey = 'dodge:rl:' + Math.floor(now / 3600000) + ':' + ip;
   const used = Number(await env.FEEDBACK_TF.get(rlKey)) || 0;
   if (used >= DG_RATE_MAX) return dgJson({ error: 'rate_limited' }, 429);
   await env.FEEDBACK_TF.put(rlKey, String(used + 1), { expirationTtl: 7200 });
+
+  // Run-Token ist Einmal-Artikel: Wiederverwendung blockieren
+  const tokKey = 'dodge:tok:' + String(tokCheck.payload.n).slice(0, 64);
+  if (await env.FEEDBACK_TF.get(tokKey)) return dgJson({ error: 'guard_token_used', hint: 'KI-/Bot-Schutz: Startsignal bereits verbraucht. Bitte neuen Run starten.' }, 403);
+  await env.FEEDBACK_TF.put(tokKey, '1', { expirationTtl: DG_TOKEN_KEY_TTL });
 
   const wb = dgWeekBounds(now);
   const nameHash = (await rgSha256(name.toLowerCase())).slice(0, 20);
