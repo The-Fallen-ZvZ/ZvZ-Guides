@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-16 – Regear-Lager & Meta-Vergleich in die Erweiterte Ansicht verschoben
+
+- **Sidebar (`N`):** „Meta-Vergleich“ und „Regear-Lager“ als eigene Hauptpunkte entfernt. Sichtbare Navigation: Start, ZvZ-Basics, Comps, Rollen, Waffen & BMs, Erklärvideos, Erweiterte Ansicht.
+- **Erweiterte Ansicht (`P.erweitert`):** zwei neue Kacheln – „Regear-Lager“ (nach „Lootsplit & Regear“) und „Meta-Vergleich“ (vor „VODs“).
+- **Subpages:** `vergleich` und `regear` in beide `subPages`-Listen (`renderSidebar`, `go()`) aufgenommen, damit die Sidebar „Erweiterte Ansicht“ markiert bleibt und die Seiten weiter direkt per `#vergleich` / `#regear` erreichbar sind. `rb-wide` für beide Seiten unverändert. Suchindex `N_ALL`/`X` unverändert, beide Seiten bleiben über die Suche auffindbar.
+- **Live-Editor:** Seitenauswahl nutzt jetzt `N.find(...) || N_ALL.find(...)`, damit die Labels der verschobenen Seiten erhalten bleiben.
+- **Tests:** Syntaxprüfung beider Script-Blöcke per Node OK.
+- **Sicherung:** `Backups/The-Fallen_2026-12-16_nav-vor-erweitert_index.html`.
+
 ### 2026-12-16 – Meta-Vergleich 2.0: interaktives Dashboard (Top-Gilden, 7 Tage, alle Archetypen)
 
 - **Umbau der Seite `#vergleich`** zum interaktiven Dashboard; ersetzt die statische 84s-Gegenüberstellung. Breite Ansicht: `rb-wide` in `go()` gilt jetzt auch für `vergleich`.

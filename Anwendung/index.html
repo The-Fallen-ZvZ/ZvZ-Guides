@@ -1716,7 +1716,7 @@ function initAdminEditor() {
             <label style="display:block; margin-bottom:8px; font-weight:600;">Welche Seite möchtest du bearbeiten?</label>
             <select id="editor-page-select" class="n" style="width:100%; padding:10px; margin-bottom:16px;">
                 <option value="">Bitte wählen...</option>
-                ${Object.keys(P).filter(k => k !== 'admin' && k !== 'settings' && k !== 'changelog' && k !== 'admin-feedback' && k !== 'admin-editor' && k !== 'admin-brainstorm' && k !== 'admin-roster' && k !== 'admin-guild' && k !== 'admin-stats' && k !== 'admin-regear').map(k => `<option value="${k}">${N.find(n=>n[0]===k)?.[1] || k}</option>`).join('')}
+                ${Object.keys(P).filter(k => k !== 'admin' && k !== 'settings' && k !== 'changelog' && k !== 'admin-feedback' && k !== 'admin-editor' && k !== 'admin-brainstorm' && k !== 'admin-roster' && k !== 'admin-guild' && k !== 'admin-stats' && k !== 'admin-regear').map(k => `<option value="${k}">${(N.find(n=>n[0]===k) || N_ALL.find(n=>n[0]===k))?.[1] || k}</option>`).join('')}
             </select>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="b" onclick="loadEditorContent('${modKey}')">Laden</button>
@@ -1887,7 +1887,7 @@ const SVG_TERR = {
     res2: `<svg viewBox="0 0 200 120" style="width:100%; display:block;"><polygon points="100,10 190,60 100,110 10,60" fill="#2d3a2e" stroke="#1a241b" stroke-width="2"/><polygon points="100,25 160,55 100,85 40,55" fill="#9b7bb8"/><polygon points="100,45 130,60 100,75 70,60" fill="#9b7bb8"/><polygon points="50,70 80,85 60,95 30,80" fill="#4a2b5c"/><polygon points="65,50 75,55 75,60 65,55" fill="#d4af37"/><polygon points="125,50 135,55 135,60 125,55" fill="#d4af37"/><polygon points="100,10 110,15 110,20 100,15" fill="#d4af37"/><polygon points="180,55 190,60 190,65 180,60" fill="#d4af37"/><polygon points="100,100 110,105 110,110 100,105" fill="#d4af37"/><polygon points="20,55 30,60 30,65 20,60" fill="#d4af37"/></svg>`
 };
 
-const N=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['vergleich','Meta-Vergleich','Top-Gilden, Archetypen & Größen'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['regear','Regear-Lager','Bestand, Soll und Historie']];
+const N=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.']];
 const N_ALL=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['vergleich','Meta-Vergleich','Top-Gilden, Archetypen & Größen'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['settings','Einstellungen','Theme, Rahmen, Akzent, Schrift'],['buffs','Buffs und Debuffs','Mit Rechnern zum Ausprobieren'],['disarray','Disarray','Disarray, Homesick, Battlemounts'],['glossar','Call-Glossar','Begriffe aus dem Voice'],['castles','Castles','Gates, Kisten, Strategien'],['terris','Territories','Mauern, Mage, Angriffsplan'],['outposts','Outposts','Wellen, Cap-Kreis'],['open-world','Open World','Offene Fights, Catchen'],['regeln','Regeln','Verhalten und Standards'],['lootsplit','Lootsplit & Regear','Erstattung und Loot'],['regear','Regear-Lager','Bestand, Soll und Historie'],['vod','VODs','Videos und Aufzeichnungen']];
 
 const WEAPON_CATS = {
@@ -2526,6 +2526,8 @@ erweitert:()=>`<h2>Erweiterte Ansicht</h2><p class=s>Alle detaillierten Mechanik
     <a href="#open-world"><b>Open World</b><span>Offene Fights, Chokes</span></a>
     <a href="#regeln"><b>Regeln</b><span>Verhalten und Standards</span></a>
     <a href="#lootsplit"><b>Lootsplit & Regear</b><span>Erstattung und Vaults</span></a>
+    <a href="#regear"><b>Regear-Lager</b><span>Bestand, Soll und Historie</span></a>
+    <a href="#vergleich"><b>Meta-Vergleich</b><span>Top-Gilden, Archetypen & Größen</span></a>
     <a href="#vod"><b>VODs</b><span>Aufzeichnungen</span></a>
 </div>`,
 
@@ -2831,7 +2833,7 @@ function setNav(open){
 
 function renderSidebar() {
     let navHtml='';
-    const subPages = ['buffs','disarray','glossar','castles','terris','outposts','open-world','regeln','lootsplit','vod','settings'];
+    const subPages = ['buffs','disarray','glossar','castles','terris','outposts','open-world','regeln','lootsplit','regear','vergleich','vod','settings'];
     if (isAdmin) {
         navHtml += `<a href="#admin" data-p="admin" class="${location.hash === '#admin' ? 'on' : ''}" style="color:#ff6b6b; font-weight:bold;">Admin Panel</a>`;
         navHtml += `<a href="#admin-editor" data-p="admin-editor" class="${location.hash === '#admin-editor' ? 'on' : ''}">Live-Editor</a>`;
@@ -2890,7 +2892,7 @@ function go(){
         try { I[id](); } catch(e) { console.warn("Init Error for", id, e); }
     }
     
-    const subPages = ['buffs','disarray','glossar','castles','terris','outposts','open-world','regeln','lootsplit','vod','settings'];
+    const subPages = ['buffs','disarray','glossar','castles','terris','outposts','open-world','regeln','lootsplit','regear','vergleich','vod','settings'];
     A('nav a').forEach(a => { const targetId = subPages.includes(id) && id !== 'settings' ? 'erweitert' : id; a.classList.toggle('on', a.dataset.p == targetId); });
     nv.classList.remove('o'); document.body.classList.remove('nav-open'); const mbEl=$('#mb'); if(mbEl){ mbEl.setAttribute('aria-expanded','false'); mbEl.classList.remove('on'); } $('#q').value=''; scrollTo(0,0);
     // Direktlink auf das Dodge-Training (z. B. …/#dodge für Discord)
