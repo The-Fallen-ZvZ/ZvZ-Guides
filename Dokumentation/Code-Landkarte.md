@@ -4,6 +4,16 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 
 > Nach größeren Änderungen verschieben sich die Zeilen. Die Karte wird dann neu erzeugt.
 
+## Meta-Vergleich (neu, 16.12.2026)
+
+| Element | Ort |
+| --- | --- |
+| CSS `.mv-*` | `<style>`-Block, direkt vor `</style>` |
+| `MV_ICONS`, `mvIcon(name, size)` | vor `const P={`, Albion-Item-Icons über `render.albiononline.com` (wie Regear-Lager) |
+| Seite `vergleich` | Renderer in `P` zwischen `comps` und `buffs`; Menüeintrag in `N` und `N_ALL` direkt nach `comps` |
+| Inhalte | The Fallen (41 Slots) · 84s (54) · zvzmeta EU 40/20 · AlbionZVZ Comp-Meta-Board (Clap), Stand 16.12.2026 |
+| Tabellen | Waffenspiegel mit 32 Waffen (Icons, Anzahl, Δ), Clap-Metas mit 5 Einträgen |
+
 ## Regear-Lager (neu, 01.12.2026)
 
 | Bereich | Ort |

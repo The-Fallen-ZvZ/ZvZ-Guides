@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-16 – Meta-Vergleich auf der Website (#vergleich)
+
+- **Neue Seite „Meta-Vergleich“ (`#vergleich`):** in `N` und `N_ALL` aufgenommen (Sidebar-Punkt zwischen „Comps“ und „Rollen“), Renderer `P.vergleich` zwischen `comps` und `buffs`, CSS `.mv-*` vor `</style>`.
+- **Inhalt:** Rollenverteilung als Karten mit Balken für The Fallen (41 Slots, 14.11.2026), 84s (54, 05.11.2026), zvzmeta EU 40 (Stand 16.12.2026) und zvzmeta EU 20; Waffenspiegel The Fallen ↔ 84s (32 Waffen mit Icon, Anzahl, Δ); Clap-Metas des AlbionZVZ-Comp-Meta-Boards (alle Server, 14 Tage, Abruf 16.12.2026); Abschnitt „Was auffällt“; Quellen/Stand als `<details>`.
+- **Rollen-Normalisierung:** sechs Körbe (Caller, Tank, Support, DPS, Healer, Battlemount) – bei The Fallen zählt der 1H Mace als Caller, Support DPS als DPS; 84s-Rollen wörtlich vom Board, mit ⚠️ als eigene Zuordnung gekennzeichnet.
+- **Icons:** Albion-Item-Icons über `render.albiononline.com` wie im Regear-Lager; eigener Helfer `MV_ICONS` / `mvIcon()` mit `?`-Fallback.
+- **Tests:** `node --check` beider Script-Blöcke OK; Headless-Chrome auf `#vergleich`: Titel da, 4 Rollenkarten, 37/37 Icons geladen (0 defekt), keine Konsolenfehler; Sichtprüfung 1280 px.
+- **Sicherung:** `Backups/The-Fallen_2026-12-16_index.html` (Stand vor der Änderung, aus Git `0df19c6`).
+
 ### 2026-12-14 – Dodge-Training: Direktlink für Discord & Link-Vorschau
 
 - **Direktlink:** `https://the-fallen-zvz.github.io/ZvZ-Guides/#dodge` öffnet die Seite und automatisch das Dodge-Modal. `go()` erkennt `#dodge` (Startseite dahinter), der Hash bleibt beim Öffnen über das Icon als `#dodge` in der Adresszeile stehen, damit man die URL direkt kopieren kann. Schließen setzt den Hash auf die vorherige Seite zurück (`dodgeReturnHash`); Hash-Wechsel auf `#dodge` öffnet das Spiel, Wechsel auf eine andere Seite schließt es.

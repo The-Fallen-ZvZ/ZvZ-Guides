@@ -604,6 +604,35 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
   .dg-overlay{padding:12px}
 }
 
+/* ============================================================
+   META-VERGLEICH
+   ============================================================ */
+.mv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:16px 0}
+.mv-comp{border:var(--bw) solid var(--ln);border-radius:var(--r-md);padding:14px;background:var(--cd)}
+.mv-comp h4{margin:0;font-size:1rem;letter-spacing:-.01em}
+.mv-comp .mv-sub{color:var(--mut);font-size:.78rem;line-height:1.35;margin:2px 0 10px}
+.mv-comp .mv-total{font-size:.78rem;color:var(--mut);margin-bottom:10px}
+.mv-comp .mv-total b{color:var(--fg);font-size:1.05rem}
+.mv-role{margin:7px 0}
+.mv-role-head{display:flex;align-items:center;gap:6px;font-size:.82rem}
+.mv-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.mv-role-head .mv-cnt{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mv-role-head .mv-cnt b{color:var(--fg)}
+.mv-bar{height:5px;background:var(--hv);border-radius:99px;margin-top:4px;overflow:hidden}
+.mv-bar i{display:block;height:100%;border-radius:99px}
+.mv-table td,.mv-table th{padding:7px 10px;vertical-align:middle}
+.mv-table td.mv-num{font-variant-numeric:tabular-nums}
+.mv-w{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.mv-ico{width:28px;height:28px;border-radius:6px;background:var(--bg);border:var(--bw) solid var(--ln);display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.mv-ico img{width:100%;height:100%;object-fit:contain;display:block}
+.mv-fb{color:var(--mut);font-size:.7rem;font-weight:600}
+.mv-zero{color:var(--mut)}
+.mv-pos{color:#5fd38a}
+.mv-neg{color:#ff6b6b}
+@media(max-width:600px){
+  .mv-grid{grid-template-columns:1fr 1fr}
+  .mv-ico{width:24px;height:24px}
+}
 </style></head><body>
 <div id="splash"><div id="splash-box"><img class="splash-logo" src="assets/the-fallen-banner.svg" alt=""><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><div class="splash-xmas">Winterfest</div><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
 <canvas id="snowfall" aria-hidden="true"></canvas>
@@ -1772,8 +1801,8 @@ const SVG_TERR = {
     res2: `<svg viewBox="0 0 200 120" style="width:100%; display:block;"><polygon points="100,10 190,60 100,110 10,60" fill="#2d3a2e" stroke="#1a241b" stroke-width="2"/><polygon points="100,25 160,55 100,85 40,55" fill="#9b7bb8"/><polygon points="100,45 130,60 100,75 70,60" fill="#9b7bb8"/><polygon points="50,70 80,85 60,95 30,80" fill="#4a2b5c"/><polygon points="65,50 75,55 75,60 65,55" fill="#d4af37"/><polygon points="125,50 135,55 135,60 125,55" fill="#d4af37"/><polygon points="100,10 110,15 110,20 100,15" fill="#d4af37"/><polygon points="180,55 190,60 190,65 180,60" fill="#d4af37"/><polygon points="100,100 110,105 110,110 100,105" fill="#d4af37"/><polygon points="20,55 30,60 30,65 20,60" fill="#d4af37"/></svg>`
 };
 
-const N=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['regear','Regear-Lager','Bestand, Soll und Historie']];
-const N_ALL=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['settings','Einstellungen','Theme, Rahmen, Akzent, Schrift'],['buffs','Buffs und Debuffs','Mit Rechnern zum Ausprobieren'],['disarray','Disarray','Disarray, Homesick, Battlemounts'],['glossar','Call-Glossar','Begriffe aus dem Voice'],['castles','Castles','Gates, Kisten, Strategien'],['terris','Territories','Mauern, Mage, Angriffsplan'],['outposts','Outposts','Wellen, Cap-Kreis'],['open-world','Open World','Offene Fights, Catchen'],['regeln','Regeln','Verhalten und Standards'],['lootsplit','Lootsplit & Regear','Erstattung und Loot'],['regear','Regear-Lager','Bestand, Soll und Historie'],['vod','VODs','Videos und Aufzeichnungen']];
+const N=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['vergleich','Meta-Vergleich','The Fallen vs. fremde Gilden'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['regear','Regear-Lager','Bestand, Soll und Historie']];
+const N_ALL=[['start','Start',''],['basics','ZvZ-Basics','Ablauf, Grundregeln, Rollenkategorien'],['comps','Comps','Melee Clap'],['vergleich','Meta-Vergleich','The Fallen vs. fremde Gilden'],['rollen','Rollen','Übersicht und Aufgaben'],['weapons-bms','Waffen & BMs','Details zu Waffen und Mounts'],['videos','Erklärvideos','Guides und Praktik'],['erweitert','Erweiterte Ansicht','Buffs, Regeln, Objectives, etc.'],['settings','Einstellungen','Theme, Rahmen, Akzent, Schrift'],['buffs','Buffs und Debuffs','Mit Rechnern zum Ausprobieren'],['disarray','Disarray','Disarray, Homesick, Battlemounts'],['glossar','Call-Glossar','Begriffe aus dem Voice'],['castles','Castles','Gates, Kisten, Strategien'],['terris','Territories','Mauern, Mage, Angriffsplan'],['outposts','Outposts','Wellen, Cap-Kreis'],['open-world','Open World','Offene Fights, Catchen'],['regeln','Regeln','Verhalten und Standards'],['lootsplit','Lootsplit & Regear','Erstattung und Loot'],['regear','Regear-Lager','Bestand, Soll und Historie'],['vod','VODs','Videos und Aufzeichnungen']];
 
 const WEAPON_CATS = {
     'Tanks': { color: 'tanks', items: ['1H Mace', 'Earthrune', '1H Hammer (Setup)', 'Stillgaze (Setup)', '1H Arcane (Tank)', 'Dreadstorm', 'Staff of Balance', '1H Mace Control', 'HeavyMace', 'Icicle', 'Great Arcane (Beam)'] },
@@ -1920,6 +1949,26 @@ function xmasHeroHTML(){
 </div>`;
 }
 
+const MV_ICONS = {
+    'Longbow':'2H_LONGBOW', 'Hallowfall':'MAIN_HOLYSTAFF_AVALON', '1H Mace':'MAIN_MACE',
+    'Exalted Staff':'2H_HOLYSTAFF_CRYSTAL', 'Malevolent Locus':'2H_ENIGMATICORB_MORGANA', '1H Arcane':'MAIN_ARCANESTAFF',
+    'Hammer':'MAIN_HAMMER', 'Heavy Mace':'2H_MACE', 'Staff of Balance':'2H_ROCKSTAFF_KEEPER',
+    'Carving Sword':'2H_CLEAVER_HELL', 'Shadowcaller':'MAIN_CURSEDSTAFF_AVALON', 'Lifecurse Staff':'MAIN_CURSEDSTAFF_UNDEAD',
+    'Hellfire Hands':'2H_KNUCKLES_HELL', 'Bloodletter':'MAIN_RAPIER_MORGANA', 'Demonfang':'MAIN_DAGGER_HELL',
+    'Earthrune Staff':'2H_SHAPESHIFTER_KEEPER', 'Great Arcane Staff':'2H_ARCANESTAFF', 'Stillgaze Staff':'2H_SHAPESHIFTER_CRYSTAL',
+    'Dreadstorm Monarch':'MAIN_MACE_CRYSTAL', 'Rootbound Staff':'2H_SHAPESHIFTER_SET2', 'Damnation Staff':'2H_CURSEDSTAFF_MORGANA',
+    'Incubus Mace':'MAIN_MACE_HELL', 'Realmbreaker':'2H_AXE_AVALON', 'Spiked Gauntlets':'2H_KNUCKLES_SET3',
+    'Permafrost Prism':'2H_ICECRYSTAL_UNDEAD', 'Dawnsong':'2H_FIRE_RINGPAIR_AVALON', 'Nature Staff':'MAIN_NATURESTAFF',
+    'Energy Shaper':'2H_CROSSBOW_CANNON_AVALON', 'Infernal Scythe':'2H_SCYTHE_HELL', 'Icicle Staff':'2H_ICEGAUNTLETS_HELL',
+    'Battle Bracers':'2H_KNUCKLES_SET2', 'Enigmatic Staff':'2H_ENIGMATICSTAFF', 'Rift Glaive':'2H_GLAIVE_CRYSTAL',
+    'Wailing Bow':'2H_BOW_HELL', 'Galatine Pair':'2H_DUALSCIMITAR_UNDEAD'
+};
+function mvIcon(name, size){
+    const id = MV_ICONS[name], s = size || 28;
+    if(!id) return `<span class="mv-ico mv-fb" style="width:${s}px;height:${s}px">?</span>`;
+    return `<span class="mv-ico" style="width:${s}px;height:${s}px" title="${name}"><img src="https://render.albiononline.com/v1/item/T8_${id}@0.png?size=64&quality=1" alt="${name}" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('mv-fb');this.parentNode.textContent='?'"></span>`;
+}
+
 const P={
 start:()=>`${xmasHeroHTML()}<h1>The-Fallen<br>ZvZ-Guide</h1><p class=s>Alles zu Rollen, Comps und Mechaniken in Albion Online, für unsere Gilde. <a href="https://www.albionzvz.com/g/the-fallen" target=_blank rel=noopener>Gilde auf AlbionZvZ</a></p><div class=grid>${N.slice(1).map(n=>`<a href="#${n[0]}"><b>${n[1]}</b><span>${n[2]}</span></a>`).join('')}</div>`,
 admin:()=>`<h1>Moderatoren Bereich</h1><p class=s>Hier kannst du neue Kategorien anlegen und bestehende verwalten.</p><div class=grid><div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;border-style:dashed;cursor:pointer;color:var(--mut);" onclick="alert('Funktion zum Erstellen von Themen folgt in Kürze!')"><span style="font-size:2.5rem;margin-bottom:8px;">+</span><b>Neues Thema einrichten</b></div><div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;border-style:dashed;cursor:pointer;color:var(--mut);" onclick="alert('Funktion zum Erstellen von Themen folgt in Kürze!')"><span style="font-size:2.5rem;margin-bottom:8px;">+</span><b>Neues Thema einrichten</b></div></div>`,
@@ -1975,6 +2024,92 @@ comps:()=>`<h2>Comps</h2><p class=s>Unsere aktuelle Comp: Melee Clap. <a href="h
     ${D('Gegen Clap Kite', `<p><b>Verhalten:</b> Das Matchup ist anspruchsvoller als es aussieht. Es erfordert Disziplin bei der Positionierung und darf nicht als "einfach" abgetan werden.</p><p><b>Taktik:</b> Spielt an den Seiten, lasst euch nicht auf einen sinnlosen Chase ein. Wenn sie engagen, killen sie nur sehr wenige Leute. Danach brawlt ihr einfach die Seiten und holt euch den Druck zurück.</p><p><b>Wichtig (Eigenständiges Handeln):</b> Unsere Tanks müssen hier selbstständig agieren, da der Caller nicht alles frühzeitig sehen kann. Wenn eine Kite-Situation eintritt, müssen Def- und Offensive Tanks sofort aufmounten und dem gegnerischen Zerg den Weg zu Chokes abschneiden. Lasst euch nicht abschießen, sondern zwingt sie in einen direkten Kampf.</p>`)}
     ${D('Gegen Full Brawl', `<p><b>Realität:</b> Zergs, die Full Brawl spielen und gleich groß oder größer sind, sind sehr schwer zu schlagen.</p><p><b>Verhalten:</b> Oberste Regel: <b>Nicht stacken!</b> Spielt an den Seiten und sterbt nicht durch die Dauer-DoTs und den Flächenschaden des Brawls.</p>`)}
 </div>`,
+
+vergleich:()=>{
+    const roles = [
+        ['caller','Caller','#c4a1ff'],
+        ['tank','Tank','#6cb2ff'],
+        ['support','Support','#ffa94d'],
+        ['dps','DPS','#ff6b6b'],
+        ['healer','Healer','#5fd38a'],
+        ['bm','Battlemount','#9ca3af']
+    ];
+    const comps = [
+        {name:'The Fallen', sub:'eigene Comp · Melee Clap', stand:'14.11.2026', total:41, n:{caller:1,tank:8,support:7,dps:15,healer:9,bm:1}},
+        {name:'84s', sub:'ZOUZ · Board · Europe', stand:'05.11.2026', total:54, n:{caller:2,tank:7,support:8,dps:25,healer:12,bm:0}},
+        {name:'zvzmeta EU 40', sub:'Empfehlung · 40 Spieler', stand:'16.12.2026', total:40, n:{caller:1,tank:6,support:6,dps:19,healer:8,bm:0}},
+        {name:'zvzmeta EU 20', sub:'Empfehlung · 20 Spieler', stand:'16.12.2026', total:20, n:{caller:1,tank:3,support:3,dps:9,healer:4,bm:0}}
+    ];
+    const cards = comps.map(c => {
+        const rows = roles.map(([k,label,color]) => {
+            const n = c.n[k] || 0, pct = Math.round(n / c.total * 100), w = (n / c.total * 100).toFixed(1);
+            return `<div class="mv-role"><div class="mv-role-head"><i class="mv-dot" style="background:${color}"></i><span>${label}</span><span class="mv-cnt"><b>${n}</b> · ${pct} %</span></div><div class="mv-bar"><i style="width:${w}%;background:${color}"></i></div></div>`;
+        }).join('');
+        return `<div class="mv-comp"><h4>${c.name}</h4><div class="mv-sub">${c.sub}</div><div class="mv-total"><b>${c.total}</b> Slots · Stand ${c.stand}</div>${rows}</div>`;
+    }).join('');
+
+    const weapons = [
+        ['Longbow',7,9],['Hallowfall',6,9],['1H Mace',5,2],['Exalted Staff',2,2],['Malevolent Locus',2,2],['1H Arcane',2,0],
+        ['Hammer',1,2],['Heavy Mace',0,2],['Staff of Balance',1,2],['Carving Sword',1,2],['Shadowcaller',1,2],['Lifecurse Staff',0,2],['Hellfire Hands',0,2],['Bloodletter',0,2],['Demonfang',0,1],
+        ['Earthrune Staff',1,0],['Great Arcane Staff',1,0],['Stillgaze Staff',1,0],['Dreadstorm Monarch',1,1],['Rootbound Staff',1,1],['Damnation Staff',1,1],['Incubus Mace',1,1],['Realmbreaker',1,1],['Spiked Gauntlets',1,1],['Permafrost Prism',1,0],['Dawnsong',1,1],['Nature Staff',1,1],
+        ['Energy Shaper',0,1],['Infernal Scythe',0,1],['Icicle Staff',0,1],['Battle Bracers',0,1],['Enigmatic Staff',0,1]
+    ];
+    weapons.sort((a,b) => (b[1]+b[2]) - (a[1]+a[2]) || b[1] - a[1] || a[0].localeCompare(b[0]));
+    const weaponRows = weapons.map(([w,a,b]) => {
+        const d = a - b;
+        const dHtml = d === 0 ? '<span class="mv-zero">=</span>' : `<span class="${d > 0 ? 'mv-pos' : 'mv-neg'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`;
+        const cell = n => n === 0 ? '<span class="mv-zero">–</span>' : `<b>${n}</b>`;
+        return `<tr><td><div class="mv-w">${mvIcon(w)}<span>${w}${w === 'Demonfang' ? ' *' : ''}</span></div></td><td class="mv-num">${cell(a)}</td><td class="mv-num">${cell(b)}</td><td class="mv-num">${dHtml}</td></tr>`;
+    }).join('');
+
+    const metas = [
+        ['Permafrost Prism','Ranged','Clap, Sustain','6 %','1.429','50 %','0'],
+        ['Realmbreaker','Melee','Clap, Sustain','4 %','945','50 %','0'],
+        ['Rift Glaive','Melee','Clap, Sustain','3 %','639','52 %','+2'],
+        ['Wailing Bow','Ranged','Clap, Sustain','3 %','619','52 %','+2'],
+        ['Battle Bracers','Melee','Clap, Sustain','2 %','405','54 %','+4']
+    ];
+    const metaRows = metas.map(([w,range,style,share,parties,win,avg]) =>
+        `<tr><td><div class="mv-w">${mvIcon(w)}<span>${w}</span></div></td><td>${range}</td><td>${style}</td><td class="mv-num">${share}</td><td class="mv-num">${parties}</td><td class="mv-num">${win}</td><td class="mv-num">${avg}</td></tr>`
+    ).join('');
+
+    return `<h2>Meta-Vergleich</h2>
+<p class=s>Unsere Melee Clap im Vergleich mit fremden Gilden und Meta-Daten. Stand: 16.12.2026.</p>
+<div class="card">
+    <b>So liest du die Übersicht</b>
+    <p class="mut" style="margin:6px 0 0;font-size:.9em">Für den Vergleich sind die Rollen in sechs Körbe normalisiert (⚠️ eigene Zuordnung): <b>Caller</b>, <b>Tank</b> (inkl. DTank/Offtank), <b>Support</b>, <b>DPS</b> (inkl. Clap DD, Support DPS, Brawl), <b>Healer</b> und <b>Battlemount</b>. Bei The Fallen zählt der 1H Mace als Caller, Carving / Damnation / Shadowcaller / Incubus / Realmbreaker zählen als DPS. Das 84s-Board führt Carving, Lifecurse, Rootbound, Enigmatic und Locus als „Support“ – sie stehen hier unter Support. Die Icons sind Albion-Item-Icons (gleicher Render-Dienst wie im Regear-Lager).</p>
+</div>
+<h3>Rollenverteilung</h3>
+<div class="mv-grid">${cards}</div>
+<h3>Waffenspiegel: The Fallen vs. 84s</h3>
+<p class="mut" style="margin-top:-4px">Gleiche Waffen mit Item-Icon und Anzahl der Slots. Δ = The Fallen minus 84s.</p>
+<div class="tw"><table class="mv-table"><tr><th>Waffe</th><th>The Fallen</th><th>84s</th><th>Δ</th></tr>${weaponRows}</table></div>
+<p class="mut" style="font-size:.82em;margin-top:-4px">* Bei The Fallen tragen alle 7 Longbow-Slots zusätzlich Demonfang als Zweitwaffe; 84s führt Demonfang als Einzelwaffe. Der Battlemount-Slot (1) ist in der Tabelle nicht enthalten.</p>
+<h3>Was die aktivsten Gilden gerade spielen</h3>
+<p class="mut" style="margin-top:-4px">AlbionZVZ Comp-Meta-Board – Clap-Metas, alle Server, letzte 14 Tage (Abruf 16.12.2026). „Parties“ = gesehene Parties dieses Metas, „Zerg-Siege“ = Siege gegen den Durchschnitt.</p>
+<div class="tw"><table class="mv-table"><tr><th>Meta</th><th>Reichweite</th><th>Stil</th><th>Anteil</th><th>Parties</th><th>Zerg-Siege</th><th>± avg</th></tr>${metaRows}</table></div>
+<p class="mut" style="font-size:.82em;margin-top:-4px">Häufigste Metas insgesamt sind Brawl: #1 Longbow (19 % der Parties, Brawl, 48 % Siege, −2 vs. avg), #2 Galatine Pair (10 %, Brawl, 58 %, +8).</p>
+<h3>Was auffällt</h3>
+<div class="card">
+<ul style="margin:0">
+<li><b>DPS-Anteil niedriger, Tank-Anteil höher:</b> 37 % DPS bei uns gegen 46 % (84s) und 48 % (zvzmeta 40). Dafür 20 % Tank gegen 13–15 %.</li>
+<li><b>Heilung gleich breit:</b> 22 % bei uns und 84s, 20 % in der zvzmeta-40er-Empfehlung.</li>
+<li><b>Longbow ist bei beiden Gilden die Nummer 1:</b> je 17 % der Slots (7 von 41 bei uns, 9 von 54 bei 84s) – bei uns immer mit Demonfang als Zweitwaffe.</li>
+<li><b>Curse-lastiger Support bei 84s:</b> 2× Shadowcaller, 2× Lifecurse, 2× Locus, 1× Damnation, 1× Enigmatic – bei uns 1× Shadowcaller, 1× Damnation, 2× Locus, kein Lifecurse.</li>
+<li><b>Battlemount:</b> Nur unsere Comp hat einen festen BM-Slot (1 von 41); 84s und die zvzmeta-Empfehlungen führen keinen.</li>
+</ul>
+<p class="mut" style="font-size:.82em;margin:10px 0 0">⚠️ Eigene Auswertung der Tabellen oben, keine Aussage der Gilden.</p>
+</div>
+<details><summary>Quellen und Stand</summary><div class="db">
+<ul>
+<li><b>The Fallen</b> – eigene Composition, Screenshot 14.11.2026, 41 feste Slots (2 × 20 + 1 Battlemount). <a href="https://www.albionzvz.com/g/the-fallen/compositions/f730f3e1-87cb-4b2d-b1f8-b743cc887cf3" target="_blank" rel="noopener" style="text-decoration:underline">Composition auf AlbionZvZ</a></li>
+<li><b>84s</b> (ZOUZ, Europe) – Battleboard zu den Battles 458198098 und 458202740, Stand 05.11.2026, 54 Slots.</li>
+<li><b>zvzmeta Europe</b> – empfohlene Comps für 40 und 20 Spieler, Stand 16.12.2026 01:33 UTC. <a href="https://zvzmeta.com/en/europe/comps/40/" target="_blank" rel="noopener" style="text-decoration:underline">zvzmeta 40 Spieler</a></li>
+<li><b>AlbionZVZ Comp-Meta-Board</b> – aus den Kämpfen der 50 aktivsten ZvZ-Gilden je Server; Filter „Alle Server“ und 14 Tage, Abruf 16.12.2026. <a href="https://www.albionzvz.com/battles/comps/europe" target="_blank" rel="noopener" style="text-decoration:underline">Meta-Board</a></li>
+</ul>
+<p class="mut" style="font-size:.82em;margin:0">Meta-Zahlen ändern sich mit neuen Battles; Rollen-Zuordnung und Beobachtungen sind eigene Auswertung ⚠️.</p>
+</div></details>`;
+},
 
 buffs:()=>`<h2>Buffs und Debuffs</h2><p class=s>Mechaniken, die jeden Fight bestimmen. Werte aus Community-Quellen, nach Patches prüfen.</p>
 <div class="warn-box" style="margin-bottom:24px;"><b>Wichtiger Zusatzpunkt (Dragonfire Patch)</b> Seit Patch 32.000.1 (31. August 2026) ist die Resilience auf 0 gesetzt worden. Trotzdem dominiert Melee Clap aktuell weiterhin bzw. eine Rückänderung wird erwartet. <a href="https://albiononline.com/news" target="_blank" rel="noopener" style="text-decoration:underline">Zu den offiziellen Patchnotes</a>.</div>
