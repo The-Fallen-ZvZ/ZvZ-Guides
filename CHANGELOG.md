@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-16 – Meta-Vergleich 2.0: interaktives Dashboard (Top-Gilden, 7 Tage, alle Archetypen)
+
+- **Umbau der Seite `#vergleich`** zum interaktiven Dashboard; ersetzt die statische 84s-Gegenüberstellung. Breite Ansicht: `rb-wide` in `go()` gilt jetzt auch für `vergleich`.
+- **Daten:** öffentliche zvzmeta-API (Europa): `/api/v1/europe/party-comps` (7/14/28 Tage × Stichproben `all`/`elite`, 12 Archetypen mit n_parties, share_pct, zerg_win_pct, win_delta_pts, rising_pts, avg_players, team_hit_pct, Kernwaffen, Top-8-Gilden) und `/api/v1/europe/party-comps/<ARCHETYP>` (14 Tage: typische 20-Spieler-Party, Top-Gilden mit Parties/Win-Rate, gewonnene Gilden-Comps, Kampflängen, Wochentrend, DPS-Picks). Kompakt als `MV_DATA` eingebettet (≈ 63 KB), Stand 16.12.2026 01:33 UTC; 51 Waffen-IDs mit Namen.
+- **Interaktiv:** Filter Zeitraum (7/14/28), Stichprobe (Alle Parties / Proven Guilds), Stil (Clap / Brawl / Kite · FTB), Reichweite (Melee / Ranged), Sortierung (Meistgespielt / Zerg-Siege / Trend); Gilden-Suche und Gilden-Klick als Filter; Highlight-Karten (Meistgespielt, Höchste Zerg-Siege, Stärkster Trend); Detail-Modal je Archetyp (KPI, typische 20er-Party mit Icons, Top-Gilden mit Link auf die zvzmeta-Gilden-Comps, Fight-Report-Links, Kampflängen, Waffen-Picks, Trend); Größenvergleich 10–60 Spieler mit Rollenmix, „The Fallen“-Referenz und „41 gegen 40“; ESC und Klick auf den Hintergrund schließen das Modal.
+- **Icons:** weiter Albion-Item-Render (`render.albiononline.com`, wie Regear-Lager); `MV.icon()` mit `?`-Fallback; alle 51 verwendeten IDs mit HTTP 200 geprüft, im Test 60/60 Icons geladen.
+- **Code:** `MV_DATA` + IIFE `MV` (`shell`, `mount`, `update`, `openModal`, `closeModal`, `searchText`, `state`) ersetzen `MV_ICONS`, `mvIcon` und den alten `P.vergleich`; `P.vergleich:()=>MV.shell()`, `I.vergleich(){ MV.mount(); }`; `getText` um `MV.searchText()` ergänzt; CSS `.mv-*` neu geschrieben.
+- **Tests:** `node --check` beider Script-Blöcke OK; Headless-Chrome: 12 Karten, 57 Gilden (7 Tage), Clap-Filter → 4 Clap-Archetypen (inkl. Bomb Squad), Gildenfilter Squirtle Squad → 5 Archetypen, 14-Tage-Wechsel → 10.130 Parties / 47 Gilden, Größenwechsel 60, Gilden-Suche „Woof“ → 1 Treffer, Modal mit 6 Abschnitten, ESC/Backdrop schließen, mobil 390 px ohne Overflow, keine Konsolenfehler; Sichtprüfung 1400 px und Mobil-Modal.
+- **Sicherung:** `Backups/The-Fallen_2026-12-16_meta-v1_index.html` (Stand der 1.0-Seite).
+
 ### 2026-12-16 – Meta-Vergleich auf der Website (#vergleich)
 
 - **Neue Seite „Meta-Vergleich“ (`#vergleich`):** in `N` und `N_ALL` aufgenommen (Sidebar-Punkt zwischen „Comps“ und „Rollen“), Renderer `P.vergleich` zwischen `comps` und `buffs`, CSS `.mv-*` vor `</style>`.
