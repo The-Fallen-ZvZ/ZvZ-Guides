@@ -2679,11 +2679,21 @@ async function dgVerifyRunToken(env, token, ip, now) {
   return { ok: true, payload };
 }
 
-/** Prüft die vom Client gemeldeten Menschlichkeits-Merkmale (harte Sperren). */
+function dgNum(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Prüft die vom Client gemeldeten Schutz-Merkmale.
+    Akzeptiert Guard v1 (ältere, noch gecachte Seite) und v2 (aktuell).
+    Nur eindeutige Fälle werden abgelehnt – Rhythmus-/Haltedauer-Heuristiken wurden wegen Fehlalarmen bei Menschen entfernt. */
 function dgValidateGuard(g, time) {
   if (!g || typeof g !== 'object') return 'guard_missing';
-  if (Number(g.v) !== 1) return 'guard_version';
+  const v = Number(g.v);
+  if (v !== 1 && v !== 2) return 'guard_version';
   if ((Number(g.synthetic) || 0) > 0) return 'synthetic_input';
+  if (Array.isArray(g.sessionFlags) && g.sessionFlags.length) return 'automation_session';
   const trusted = Number(g.trusted) || 0;
   if (trusted < 1 && time > 4) return 'no_human_input';
   if (Array.isArray(g.envHard) && g.envHard.length) return 'automation_environment';
@@ -2691,12 +2701,6 @@ function dgValidateGuard(g, time) {
   const activeMs = Number(g.activeMs) || 0;
   if (activeMs > time * 1000 + 1500) return 'guard_inconsistent';
   if (time > 25 && activeMs < 500) return 'no_human_activity';
-  const keys = Number(g.keys) || 0;
-  const cvRaw = g.cv;
-  if (cvRaw !== null && cvRaw !== undefined && cvRaw !== '' && isFinite(Number(cvRaw)) && Number(cvRaw) < 0.02 && keys >= 6) return 'robotic_timing';
-  const holdN = Number(g.holdN) || 0;
-  const holdTiny = Number(g.holdTiny) || 0;
-  if (holdN >= 5 && holdTiny / holdN >= 0.8) return 'robotic_holds';
   return '';
 }
 
@@ -2729,7 +2733,7 @@ async function handleDodge(request, env, url) {
     await env.FEEDBACK_TF.put(tKey, String(tUsed + 1), { expirationTtl: 7200 });
     const tok = await dgIssueRunToken(env, ip, now);
     if (!tok) return dgJson({ error: 'guard_unconfigured' }, 500);
-    return dgJson({ ok: true, token: tok.token, guardVersion: 1 });
+    return dgJson({ ok: true, token: tok.token, guardVersion: 2 });
   }
 
   const name = dgCleanName(body.name);
@@ -2754,7 +2758,7 @@ async function handleDodge(request, env, url) {
   const wallSec = (now - tokCheck.payload.iat) / 1000;
   if (time > wallSec + 1.5) return dgJson({ error: 'time_exceeds_token', hint: 'KI-/Bot-Schutz: Laufzeit passt nicht zum Startsignal. Bitte neuen Run starten.' }, 403);
   const guardErr = dgValidateGuard(body.guard, time);
-  if (guardErr) return dgJson({ error: guardErr, hint: 'KI-/Bot-Schutz: Lauf nicht als menschlich eingestuft (' + guardErr + ').' }, 403);
+  if (guardErr) return dgJson({ error: guardErr, hint: 'Lauf konnte nicht gespeichert werden (' + guardErr + '). Bitte lade die Seite neu und versuche es erneut.' }, 403);
 
   // Einfaches Rate-Limit je IP (30 Einsendungen pro Stunde)
   const rlKey = 'dodge:rl:' + Math.floor(now / 3600000) + ':' + ip;

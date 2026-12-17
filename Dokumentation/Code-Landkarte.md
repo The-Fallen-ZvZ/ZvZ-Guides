@@ -181,10 +181,12 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `loadGlobal()` / `renderGlobal()` | Wochenboard laden, Top 20 rendern, Vorwochensieger, Fehler-Fallback auf lokale Liste |
 | `updateCountdown()` | Sekündlicher Countdown bis Wochenende (`#dg-count`), lädt bei 0 automatisch neu |
 | `saveRun()` / `submitGlobal()` | Lokal speichern und Score per `POST /dodge` global eintragen (mit Run-Token + Guard-Telemetrie) |
-| `scanGuardEnv()` / `guardBlockReason()` / `showBlocked()` | KI-/Bot-Schutz: Umgebungsprüfung (WebDriver, Automatisierungs-Objekte, Headless, Software-Grafik); blockiert Start mit „Nur für Menschen“ |
+| `scanGuardEnv()` / `guardIntegrityIssues()` / `guardBlockReason()` / `showBlocked()` | KI-/Bot-Schutz: Umgebungsprüfung (WebDriver, Automatisierungs-Objekte in window/document, `webdriver`-Getter-Manipulation, Headless, Software-Grafik); andere Navigator-Patches nur weich; blockiert Start mit „Nur für Menschen“ |
 | `guardTick()` | Prüft während des Runs alle 600 ms auf harte Automatisierungsmerkmale und beendet den Lauf |
-| `guardKeyDown()` / `guardKeyUp()` / `guardPointer()` | Erfasst echte Eingaben, Tastenabstände und Haltedauern für die Menschlichkeitsprüfung |
-| `guardTelemetry()` / `evaluateAI()` | Bewertet Lauf (synthetische Events, Rhythmus, Haltedauer, fehlende Steuerung) und liefert Telemetrie an den Worker |
+| `onDocPointerGuard()` | Seitenweite Pointer-Diagnose (`pressure=0` wird nur gezählt, blockiert nicht mehr) |
+| `guardKeyDown()` / `guardKeyUp()` / `guardPointer()` | Erfasst echte Eingaben und Pointer-Sprünge (>220 px) |
+| `guardTrapHit()` + `#dg-trap-btn` / `#dg-trap-input` | Versteckter Honeypot im Modal; Klick/Fokus/Eingabe markiert Automatisierung |
+| `guardTelemetry()` / `evaluateAI()` | Bewertet Lauf (synthetische Events, harte Umweltmerkmale, extreme Maus-Sprünge, fehlende Steuerung); `guardSession` wird je Versuch zurückgesetzt, Telemetrie v2 mit konservativen Werten |
 | `requestGuardToken()` | Holt beim Run-Start das signierte Einmal-Run-Token vom Worker (`POST /dodge {action:"start"}`) |
 | `#dg-canvas`, `.dg-*` | Arena (16:10, mobil 1:1), HUD, Buffs, Overlays, Tabelle |
 | `tf-dodge-scores` / `tf-dodge-name` | lokale Top 20 bzw. letzter Spielername |
@@ -218,7 +220,7 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `/content` | DELETE | `key` im Body | Seite zurücksetzen (`pageId`) |
 | `/dodge` | GET (optional `?week=YYYY-MM-DD`) | nein | Dodge-Wochenbestenliste (Top 50, Vorwoche, Start/Ende, Preis) bzw. Wochenarchiv |
 | `/dodge` | POST `{action:"start"}` | nein (Rate-Limit 60/h/IP) | KI-/Bot-Schutz: signiertes Run-Token (HMAC, IP-gebunden, 30 min, Einmal-Nonce) |
-| `/dodge` | POST | Run-Token + Rate-Limit je IP | Dodge-Score `{name, score, time, token, guard}` prüfen und als Wochenbestwert eintragen |
+| `/dodge` | POST | Run-Token + Rate-Limit je IP | Dodge-Score `{name, score, time, token, guard}` prüfen (Guard v1 und v2 akzeptiert; nur eindeutige Fälle werden abgelehnt) und als Wochenbestwert eintragen |
 
 ## Daten & Konstanten
 

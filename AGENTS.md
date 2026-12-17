@@ -33,6 +33,10 @@ Bearbeite meine bestehende Anwendung schrittweise. Erzeuge nicht bei jeder Aufga
 
 Erkläre vor größeren Änderungen kurz, welche Dateien du verändern möchtest und warum. Melde danach die tatsächlich vorgenommenen Änderungen.
 
+## Dauerhafte Regel: Worker in die Zwischenablage
+
+Nach jeder Änderung an `Worker/worker.js` (und spätestens vor jedem Deploy-Hinweis) den vollständigen aktuellen Inhalt von `Worker/worker.js` per `Set-Clipboard` in die Windows-Zwischenablage kopieren und kurz bestätigen, dass der aktuelle Worker dort liegt.
+
 ## Projektkontext
 
 | Pfad | Zweck |

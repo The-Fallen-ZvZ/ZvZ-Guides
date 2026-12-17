@@ -12,6 +12,30 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-17 – Fix: Menschen wurden fälschlich als KI eingestuft (Guard-Mismatch + Fehlalarm-Heuristiken)
+
+- **Ursache gefunden:** Die live deployte Website lief noch auf Version `2026-12-16-2` (Client sendet Guard **v1**), der live deployte Worker verlangte aber bereits Guard **v2**. Dadurch lehnte der Worker **jeden menschlichen Lauf** mit `guard_version` ab – die Meldung „Lauf nicht als menschlich eingestuft (guard_version)“ erschien auch bei normalen Spielern. Zusätzlich blieben `guardSession`-Flags innerhalb einer geöffneten Modal-Sitzung über mehrere Runs erhalten (einmaliger Fehlalarm sperrte alle weiteren menschlichen Versuche).
+- **Worker:** `dgValidateGuard` akzeptiert jetzt Guard **v1 und v2** (ältere gecachte Seiten funktionieren weiter); `dgNum` behandelt `null` korrekt als „kein Wert“; Rhythmus-/Haltedauer-/Maus-Teleport-/Druck-Heuristiken aus der Server-Ablehnung entfernt (nur eindeutige Fälle: synthetische Eingaben, Session-Flags, fehlende echte Eingabe, Umgebungs-Flags, unplausible Aktivzeit). Fehlermeldung neutral: „Lauf konnte nicht gespeichert werden (…). Bitte lade die Seite neu …“ statt „als menschlich eingestuft“.
+- **Client (`index.html`):**
+  - `guardSession` wird jetzt bei jedem neuen Versuch zurückgesetzt (`showStart`, `showGameOver`, „Erneut prüfen“) – alte Flags sperren keine späteren menschlichen Läufe mehr.
+  - `pressure===0`-Mauserkennung blockiert nicht mehr (nur noch Diagnose); `navigator`-Patches außer `webdriver` und manipulierte `Function.prototype.toString` sind nur noch weiche Merkmale; „Fenster größer als Bildschirm“-Kombination entfernt.
+  - Rhythmus-/Haltedauer-/Mausbewegungs-Heuristiken aus `evaluateAI` entfernt; es bleiben: synthetische Eingaben, harte Umgebungsmerkmale (WebDriver/Headless/Automation-Marker), Honeypot/synthetischer Klick, extreme Maus-Sprünge (≥10 Sprünge >220 px und >50 % der Bewegungen), fehlende manuelle Steuerung.
+  - Telemetrie v2 sendet nur noch konservative Werte (keine CV-/Hold-/Pressure-Felder), damit auch der bereits live laufende v2-Worker menschliche Läufe nicht mehr fälschlich ablehnt.
+- **Version:** `app-version` auf `2026-12-17-1` erhöht → alte Seiten laden automatisch neu.
+- **Tests:** `node --check` Inline-JS + Worker OK; Worker-Test: v1 und v2 werden akzeptiert, synthetische Eingaben/Session-Flags/unplausible Aktivzeit abgelehnt; Headless blockiert weiterhin.
+
+### 2026-12-16 – KI-/Bot-Schutz Stufe 2 (Stealth-/CDP-Erkennung, Maus-/Tasten-Muster, Honeypot)
+
+- **Version:** `app-version` auf `2026-12-16-3` erhöht (löst bei alten Seiten automatisch Reload aus).
+- **Umgebung (`scanGuardEnv`, `guardIntegrityIssues`):** Breite Suche nach Automatisierungs-Markern in `window`/`document` (Playwright/Puppeteer/Selenium/WebDriver/CDP/Phantom usw.); Prüfung auf überschriebene `navigator`-Eigenschaften (eigene Properties oder nicht-native Getter für `webdriver`, `userAgent`, `languages`, `plugins`, `platform`) und manipulierte `Function.prototype.toString`; zusätzliches Soft-Merkmal „Fenster größer als Bildschirm“; Sperre bei Software-Grafik + Fenster größer als Bildschirm (z. B. Headless mit `--window-size` und gefälschter UA).
+- **Pointer-Artefakte (`onDocPointerGuard`):** Jeder echte Maus-Pointer mit gedrückter Taste und `pressure === 0` wird als drucklose CDP-Eingabe gewertet und blockiert (Spec verlangt bei Hardware ohne Drucksensor 0,5; viele Automationen senden 0). Gilt seitenweit auch für Klicks auf Start/Steuerung.
+- **Synthetische Klicks:** `onOverlay` lehnt nicht vertrauenswürdige Klicks (`isTrusted=false`, z. B. `element.click()` per Skript/Konsole) ab und blockiert.
+- **Mausmodus (`guardPointer`, `evaluateAI`):** Zählt Pointer-Ereignisse und Sprünge > 220 px zwischen zwei Ereignissen; > 8 s Laufzeit mit < 20 Bewegungen oder ≥ 3 Sprüngen (> 20 % der Bewegungen) wird als automatisiert gewertet.
+- **Tastatur (`guardTimingCv`, `guardHoldStats`):** Intervall-CV erst ab 12 Messungen (Schwelle 0,035), Haltedauer-CV ab 6 Messungen (Schwelle 0,06) – gleichmäßige Roboter-Tastendrücke werden erkannt.
+- **Honeypot:** Unsichtbarer, nicht fokussierbarer Köder-Button/-Input im Modal (`#dg-trap-btn`, `#dg-trap-input`, `aria-hidden`, außerhalb des Bildschirms); Klick/Fokus/Eingabe markiert den Lauf als automatisiert.
+- **Worker (`dgValidateGuard`, v2):** Guard-Telemetrie-Version 2; lehnt alte v1-Clients ab (`guard_version`), prüft zusätzlich `sessionFlags`, `pressureZero`, `intervals/cv`, `holdCv`, `mouseMode`, `pointers`, `teleports`.
+- **Tests:** `node --check` aller 3 Inline-Script-Blöcke + Worker OK; Headless default blockiert („Headless-/Automatisierungs-Browser“), Headless mit gefälschter UA + `--window-size` blockiert („Fenster größer als Bildschirm, Software-Grafik“); Worker-Test: v1 abgelehnt, pressureZero/sessionFlags/robotic_holds/mouse_not_human/mouse_teleport abgelehnt, v2-Start liefert Token, gültige v2-Speicherung OK.
+
 ### 2026-12-16 – Automatischer Versionsschutz (alte Seiten/Tabs müssen neu laden)
 
 - **Versionskennung:** `<meta name="app-version" content="2026-12-16-2">` im `<head>`; neue `Anwendung/version.json` mit derselben Version. Der GitHub-Pages-Workflow erzeugt `version.json` beim Deploy automatisch aus der Meta-Angabe (Schritt „Versionsdatei erzeugen“) – bei jeder künftigen Änderung nur die Meta-Version in `index.html` hochzählen.

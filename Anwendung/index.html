@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-16-2">
+<meta name="app-version" content="2026-12-17-1">
 <script>
 (function(){
     try{
@@ -6234,6 +6234,10 @@ function dodgeGameMarkup(){
     <div id="dg-local-body"></div>
     <button class="b dg-clear" id="dg-clear">Liste zurücksetzen</button>
   </details>
+</div>
+<div aria-hidden="true" style="position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none">
+  <button type="button" id="dg-trap-btn" tabindex="-1">Menschliche Bestätigung fortsetzen</button>
+  <input type="text" id="dg-trap-input" tabindex="-1" autocomplete="off">
 </div>`;
 }
 
@@ -6257,7 +6261,7 @@ const DodgeGame = (() => {
     let ambientRaf=0, goFxRaf=0, goRings=[], goCenter=null;
     let milestone=0, popups=[], scoreRings=[];
     let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
-    let guardState=null, guardToken=null, guardTokenPromise=null;
+    let guardState=null, guardToken=null, guardTokenPromise=null, guardSession=null, guardBlockedShown=false;
 
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
     const rand=(a,b)=>a+Math.random()*(b-a);
@@ -6479,17 +6483,44 @@ const DodgeGame = (() => {
     }
 
     /* ---------- KI-/Bot-Schutz (Client): Umgebung, Eingabe-Muster, Run-Token ---------- */
-    const GUARD_AUTO_PROPS = ['__playwright','__pw_manual','__puppeteer_evaluation_script__','_Selenium_IDE_Recorder','_selenium','calledSelenium','__selenium_unwrapped','__webdriver_evaluate','__driver_evaluate','__webdriver_unwrapped','__fxdriver_evaluate','__nightmare','domAutomation','domAutomationController','callPhantom','_phantom','__lastWatirAlert','__coverage'];
+    const GUARD_AUTO_PROPS = ['__playwright','__playwright__binding__','__pw_manual','__puppeteer_evaluation_script__','_Selenium_IDE_Recorder','_selenium','calledSelenium','__selenium_unwrapped','__webdriver_evaluate','__driver_evaluate','__webdriver_unwrapped','__fxdriver_evaluate','__nightmare','domAutomation','domAutomationController','callPhantom','_phantom','__lastWatirAlert','__coverage'];
+    const GUARD_AUTO_KEY_RE = /playwright|puppeteer|selenium|webdriver|cdc_|domautomation|nightmare|phantomjs|callphantom|__pw|__fxdriver|__driver_|chrome\.automation|automationextension/i;
+    function guardNativeCode(fn){
+        try{ return /\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(fn)); }catch(e){ return false; }
+    }
+    /** Erkennt nachträglich überschriebene Browser-Eigenschaften (typisch für Stealth-/Automation-Patches).
+        Nur webdriver-Manipulation ist ein harter Ausschluss; andere Patches (Privacy-/Übersetzer-Extensions) zählen nur als weiches Merkmal. */
+    function guardIntegrityIssues(){
+        const hard=[], soft=[];
+        try{ if(!guardNativeCode(Function.prototype.toString)) soft.push('JavaScript-Umgebung manipuliert'); }catch(e){}
+        try{
+            const proto=Object.getPrototypeOf(navigator);
+            for(const prop of ['webdriver','userAgent','languages','plugins','platform']){
+                let bad=false;
+                if(Object.prototype.hasOwnProperty.call(navigator, prop)) bad=true;
+                const d=Object.getOwnPropertyDescriptor(proto, prop);
+                if(d && typeof d.get==='function' && !guardNativeCode(d.get)) bad=true;
+                if(!bad) continue;
+                if(prop==='webdriver') hard.push('Navigator-Eigenschaft manipuliert (webdriver)');
+                else soft.push('Navigator-Eigenschaft überschrieben ('+prop+')');
+            }
+        }catch(e){}
+        return {hard:Array.from(new Set(hard)), soft:Array.from(new Set(soft))};
+    }
     /** Prüft die Browser-Umgebung auf Automatisierungs-/KI-Steuerung. deep=true zusätzlich auf schwache Merkmale (WebGL, Sprachen, Plugins). */
     function scanGuardEnv(deep){
         const hard=[], soft=[];
         try{ if(navigator.webdriver) hard.push('Automatisierungs-Steuerung (WebDriver)'); }catch(e){}
+        try{ const ii=guardIntegrityIssues(); for(const f of ii.hard) hard.push(f); for(const f of ii.soft) soft.push(f); }catch(e){}
         try{
             for(const n of GUARD_AUTO_PROPS){
                 if(n in window || n in document){ hard.push('Automatisierungs-Schnittstelle ('+n+')'); break; }
             }
             for(const k of Object.keys(window)){
-                if(/^\$cdc_|^__\$webdriver|^__webdriver|^__driver|^cdc_/.test(k)){ hard.push('Automatisierungs-Schnittstelle im Browser'); break; }
+                if(GUARD_AUTO_KEY_RE.test(k)){ hard.push('Automatisierungs-Schnittstelle im Browser'); break; }
+            }
+            for(const k of Object.keys(document)){
+                if(GUARD_AUTO_KEY_RE.test(k)){ hard.push('Automatisierungs-Schnittstelle im Dokument'); break; }
             }
         }catch(e){}
         const ua=String((navigator&&navigator.userAgent)||'');
@@ -6501,6 +6532,7 @@ const DodgeGame = (() => {
                 if(!navigator.languages || !navigator.languages.length) soft.push('keine Browser-Sprachen');
                 if(!navigator.plugins || navigator.plugins.length===0) soft.push('keine Browser-Plugins');
                 if(!window.chrome && /Chrome\//.test(ua) && !/Edg\/|OPR\/|Firefox\//.test(ua)) soft.push('keine Chrome-Laufzeit');
+                if(window.screen && (window.outerWidth > window.screen.width + 64 || window.outerHeight > window.screen.height + 64)) soft.push('Fenster größer als Bildschirm');
             }catch(e){}
             try{
                 const c=document.createElement('canvas');
@@ -6515,7 +6547,16 @@ const DodgeGame = (() => {
         return {hard:Array.from(new Set(hard)), soft:Array.from(new Set(soft))};
     }
     function guardSoftBlock(soft){ return !!(soft && soft.length>=3); }
+    function newGuardSession(){
+        return { flags:[], pressureZero:0, nativeIssues:guardIntegrityIssues() };
+    }
+    function guardFlag(msg){
+        if(!guardSession) return;
+        if(guardSession.flags.indexOf(msg)<0) guardSession.flags.push(msg);
+        if(running) endGame();
+    }
     function guardBlockReason(){
+        if(guardSession && guardSession.flags.length) return guardSession.flags[0];
         const env=scanGuardEnv(true);
         if(env.hard.length) return env.hard.join(' · ');
         if(guardSoftBlock(env.soft)) return 'Automatisierungs-Merkmale ('+env.soft.join(', ')+')';
@@ -6526,7 +6567,8 @@ const DodgeGame = (() => {
         return {
             envHard:env.hard.slice(), envSoft:env.soft.slice(), lastScan:performance.now(),
             keyDowns:0, keyUps:0, keyIntervals:[], downAt:{}, holdDur:[],
-            pointerMoves:0
+            pointerMoves:0, pointerTeleports:0, pointerPath:0,
+            lastPtrX:null, lastPtrY:null
         };
     }
     function guardKeyDown(e,k){
@@ -6549,8 +6591,28 @@ const DodgeGame = (() => {
         guardState.keyUps++;
         if(d>0 && guardState.holdDur.length<80) guardState.holdDur.push(Math.round(d*10)/10);
     }
-    function guardPointer(){
-        if(guardState) guardState.pointerMoves++;
+    function guardPointer(e){
+        if(!guardState) return;
+        guardState.pointerMoves++;
+        if(e && typeof e.clientX==='number' && typeof e.clientY==='number'){
+            if(guardState.lastPtrX!=null){
+                const d=Math.hypot(e.clientX-guardState.lastPtrX, e.clientY-guardState.lastPtrY);
+                if(d>0 && guardState.pointerPath<200000) guardState.pointerPath+=d;
+                // Ein einzelnes Sprung-Ereignis über >220 px ist für eine echte Maus untypisch (Automation bewegt den Cursor in Sprüngen)
+                if(d>220) guardState.pointerTeleports++;
+            }
+            guardState.lastPtrX=e.clientX; guardState.lastPtrY=e.clientY;
+        }
+    }
+    /** Überwacht alle echten Pointer-Eingaben der Seite (auch Klicks auf Start/Steuerung) auf CDP-Artefakte. */
+    function onDocPointerGuard(e){
+        if(!guardSession || !e.isTrusted) return;
+        if(e.pointerType==='mouse' && e.buttons>0 && typeof e.pressure==='number' && e.pressure===0){
+            guardSession.pressureZero++;   // nur Diagnose – blockiert keine menschlichen Läufe
+        }
+    }
+    function guardTrapHit(){
+        guardFlag('Honeypot ausgelöst (Automatisierung)');
     }
     /** Prüft während des Runs wiederholt (günstig) auf harte Automatisierungsmerkmale. */
     function guardTick(){
@@ -6562,33 +6624,40 @@ const DodgeGame = (() => {
         for(const f of env.hard){ if(guardState.envHard.indexOf(f)<0) guardState.envHard.push(f); }
         if(guardState.envHard.length && running) endGame();
     }
+    const guardCv=arr=>{
+        if(!arr || arr.length<6) return null;
+        const n=arr.length; let mean=0; for(const x of arr) mean+=x; mean/=n;
+        if(!(mean>0)) return null;
+        let v=0; for(const x of arr) v+=(x-mean)*(x-mean); v/=n;
+        return Math.sqrt(v)/mean;
+    };
     function guardTimingCv(){
         if(!guardState) return null;
         const a=guardState.keyIntervals||[];
-        if(a.length<6) return null;
-        const n=a.length; let mean=0; for(const x of a) mean+=x; mean/=n;
-        if(!(mean>0)) return null;
-        let v=0; for(const x of a) v+=(x-mean)*(x-mean); v/=n;
-        return Math.sqrt(v)/mean;
+        return a.length>=12 ? guardCv(a) : null;
     }
     function guardHoldStats(){
-        if(!guardState) return {n:0,tiny:0};
+        if(!guardState) return {n:0,tiny:0,cv:null};
         const h=guardState.holdDur||[];
-        return {n:h.length, tiny:h.filter(x=>x<4).length};
+        return {n:h.length, tiny:h.filter(x=>x<4).length, cv:guardCv(h)};
     }
     function guardTelemetry(){
-        const cv=guardTimingCv(), ho=guardHoldStats();
         return {
-            v:1,
+            v:2,
             trusted:inputTrustedCount|0,
             synthetic:inputSyntheticCount|0,
             keys:guardState?guardState.keyDowns|0:0,
             keyUps:guardState?guardState.keyUps|0:0,
             pointers:guardState?guardState.pointerMoves|0:0,
+            teleports:0,
+            intervals:0,
+            mouseMode:0,
             activeMs:Math.max(0,Math.round((inputActive||0)*1000)),
-            cv:cv==null?null:Math.round(cv*1000)/1000,
-            holdN:ho.n,
-            holdTiny:ho.tiny,
+            cv:null,
+            holdN:0,
+            holdTiny:0,
+            holdCv:1,
+            sessionFlags:guardSession?guardSession.flags.slice(0,8):[],
             envHard:guardState?guardState.envHard.slice(0,8):[],
             envSoft:guardState?guardState.envSoft.slice(0,8):[]
         };
@@ -6599,7 +6668,7 @@ const DodgeGame = (() => {
             const res=await fetch(DODGE_ENDPOINT,{
                 method:'POST',
                 headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({action:'start', guardVersion:1})
+                body:JSON.stringify({action:'start', guardVersion:2})
             });
             const data=await res.json().catch(()=>null);
             if(res.ok && data && data.ok && typeof data.token==='string') return data.token;
@@ -6608,6 +6677,7 @@ const DodgeGame = (() => {
     }
     function showBlocked(reason){
         if(!overlay) return;
+        guardBlockedShown=true;
         overlay.innerHTML=`<div class="dg-over dg-over-go">
           <span class="dg-eyebrow">KI-/Bot-Schutz</span>
           <h3 class="dg-go-title">Nur für Menschen</h3>
@@ -6653,6 +6723,8 @@ const DodgeGame = (() => {
     }
     function showStart(ask){
         if(!overlay) return;
+        guardSession=newGuardSession();
+        guardBlockedShown=false;
         const blocked=guardBlockReason();
         if(blocked){ showBlocked(blocked); return; }
         const needAsk = ask || !controlMode;
@@ -6735,6 +6807,8 @@ const DodgeGame = (() => {
         removeEventListener('keyup', onUp);
         removeEventListener('hashchange', stop);
         document.removeEventListener('visibilitychange', onVis);
+        document.removeEventListener('pointerdown', onDocPointerGuard, true);
+        document.removeEventListener('pointermove', onDocPointerGuard, true);
         removeEventListener('blur', onBlur);
         if(canvas){
             canvas.removeEventListener('pointermove', onPointer);
@@ -6759,6 +6833,7 @@ const DodgeGame = (() => {
         overlay=document.getElementById('dg-overlay');
         pauseBtn=document.getElementById('dg-pause');
         if(!ctx || !overlay) return;
+        guardSession=newGuardSession();
         controlMode=loadControl();
         updateCtrlHints();
         document.body.classList.add('dodge-active');
@@ -6768,6 +6843,15 @@ const DodgeGame = (() => {
         addEventListener('blur', onBlur);
         addEventListener('hashchange', stop);
         document.addEventListener('visibilitychange', onVis);
+        document.addEventListener('pointerdown', onDocPointerGuard, true);
+        document.addEventListener('pointermove', onDocPointerGuard, true);
+        const trapBtn=document.getElementById('dg-trap-btn');
+        if(trapBtn) trapBtn.addEventListener('click', guardTrapHit);
+        const trapInp=document.getElementById('dg-trap-input');
+        if(trapInp){
+            trapInp.addEventListener('focus', guardTrapHit);
+            trapInp.addEventListener('input', guardTrapHit);
+        }
         canvas.addEventListener('pointermove', onPointer);
         canvas.addEventListener('pointerdown', onPointerDown);
         canvas.addEventListener('pointerup', onPointerUp);
@@ -7096,14 +7180,17 @@ const DodgeGame = (() => {
     function evaluateAI(){
         // Jede synthetische Eingabe (nicht vom Menschen ausgelöst) sperrt den Lauf
         if(inputSyntheticCount>0) return 'synthetische Eingaben (nicht vom Menschen)';
+        if(guardSession && guardSession.flags.length) return guardSession.flags[0];
         const env=guardState?{hard:guardState.envHard,soft:guardState.envSoft}:scanGuardEnv(true);
         if(env.hard.length) return env.hard[0];
         if(guardSoftBlock(env.soft)) return 'Automatisierungs-Merkmale ('+env.soft.join(', ')+')';
-        // Unmenschlich gleichmäßige Tastenabstände bzw. Tastendrücke ohne Haltedauer
-        const cv=guardTimingCv();
-        if(cv!=null && cv<0.02) return 'unmenschlich gleichmäßige Eingaben';
-        const ho=guardHoldStats();
-        if(ho.n>=5 && ho.tiny/ho.n>=0.8) return 'unmenschlich kurze Tastendrücke';
+        // Nur noch eindeutige Fälle: extreme Maus-Sprünge, keine manuelle Steuerung.
+        // Rhythmus-/Haltedauer-Heuristiken sind bewusst entfernt (zu viele Fehlalarme bei Menschen).
+        if(controlMode==='mouse' && elapsed>8){
+            const pm=guardState?guardState.pointerMoves:0;
+            const tp=guardState?guardState.pointerTeleports:0;
+            if(tp>=10 && tp>pm*0.5) return 'sprungartige Mausbewegung (Automatisierung)';
+        }
         // Niemand überlebt >25 s ohne echte Tastatur-Eingaben
         if(elapsed>25 && inputTrustedCount===0 && inputActive<0.5) return 'keine manuelle Steuerung';
         // Sehr langer Lauf mit fast keiner aktiven Steuerung
@@ -7192,6 +7279,9 @@ const DodgeGame = (() => {
         if(!overlay) return;
         const s=Math.floor(score);
         const ai=!!aiReason;
+        // Neuer Versuch = frischer Schutzstatus (alte Flags dürfen keinen Menschen dauerhaft sperren)
+        guardSession=newGuardSession();
+        guardBlockedShown=false;
         let prev='';
         try{ prev=localStorage.getItem(LS_NAME)||''; }catch(e){}
         overlay.innerHTML=`<div class="dg-over dg-over-go">
@@ -7276,12 +7366,23 @@ const DodgeGame = (() => {
     function onOverlay(e){
         const b=e.target.closest ? e.target.closest('button') : null;
         if(!b) return;
+        if(!e.isTrusted){
+            guardFlag('synthetischer Klick (nicht vom Menschen)');
+            showBlocked('synthetischer Klick (nicht vom Menschen)');
+            return;
+        }
         if(b.getAttribute('data-ctrl')){
             saveControl(b.getAttribute('data-ctrl'));
             start();
             return;
         }
-        if(b.id==='dg-start'||b.id==='dg-restart') start();
+        if(b.id==='dg-start'||b.id==='dg-restart'){
+            if(b.id==='dg-restart' && guardBlockedShown){
+                guardSession=newGuardSession();
+                guardBlockedShown=false;
+            }
+            start();
+        }
         else if(b.id==='dg-resume') resume();
         else if(b.id==='dg-save') saveRun();
         else if(b.id==='dg-ctrl-change') showStart(true);
@@ -7346,7 +7447,7 @@ const DodgeGame = (() => {
         if(controlMode!=='mouse') return;
         if(!running || paused) return;
         if(!e.isTrusted) inputSyntheticCount++;
-        else { inputTrustedCount++; guardPointer(); }
+        else { inputTrustedCount++; guardPointer(e); }
         const p=pointerPos(e);
         mouse.x=p.x; mouse.y=p.y;
     }
@@ -7354,7 +7455,7 @@ const DodgeGame = (() => {
         if(controlMode!=='mouse') return;
         if(!running || paused) return;
         if(!e.isTrusted) inputSyntheticCount++;
-        else { inputTrustedCount++; guardPointer(); }
+        else { inputTrustedCount++; guardPointer(e); }
         const p=pointerPos(e);
         mouse.x=p.x; mouse.y=p.y;
         e.preventDefault();
