@@ -38,7 +38,7 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 
 - Neue Discord-Rollen: **⚔️・DPS**, **🛡️・Tank**, **❤️・Heal**, **🔮・Support**, **🧩・Fill** (aus dem Discord-Setup).
 - Im Kanal `🎭・rollen` pinnt das Discord-Setup eine Nachricht mit den Reaktionen ⚔️ 🛡️ ❤️ 🔮 🧩.
-- **Freigabe:** Rollen gibt es nur für Mitglieder mit **Rekrut, Gefallener (alt Veteran) oder Gildenleitung** – andere Reaktionen werden ignoriert.
+- **Freigabe:** Rollen gibt es nur für Mitglieder mit **Rekrut, Mitglied (bisherige Rolle „Gefallener“) oder Gefallener (Staff-Rolle, bisher „Offizier“) oder Gildenleitung** – andere Reaktionen werden ignoriert.
 - **Abgleich:** `GET/POST /roles?key=<MOD_KEY>` – `sync` (jetzt abgleichen) · `enable`/`disable` (Auto im Cron). Im Admin-Panel **Prio & Anmeldung** gibt es dafür das Panel **Rollen per Reaktion** (Status, gebundene Rollen, Freigabe-Rollen, letzte Änderungen, Knöpfe **Jetzt abgleichen** / **Auto-Abgleich an/aus**).
 - Entfernt werden nur Rollen, die per Reaktion vergeben wurden (KV `granted`); manuell vergebene Rollen bleiben unberührt. Reaktion weg = Rolle weg.
 - **Kosten:** Ist Auto aus (Standard, bis einmal abgeglichen/aktiviert), ruft der Cron **nichts** für Rollen ab. Ist Auto an, läuft der Abgleich bei jedem Cron-Trigger (mindestens 2 Minuten Abstand); Cron-Takt z. B. `*/5 * * * *` für schnellere Vergabe (bestehende Stunden-Sperre für Todeswarnungen/finale Zuweisung bleibt).
@@ -49,7 +49,7 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 | Rolle | Verwendung |
 | --- | --- |
 | 🎉・Gast | Nur Informationen + Lobby + Community-Gaming sichtbar (keine gildeninternen Kanäle) |
-| 🌱・Rekrut, 👻・Gefallener, 👑・Gildenleitung | Dürfen Rollen per Reaktion holen |
+| 🌱・Rekrut, ⚔️・Mitglied, 👻・Gefallener (Staff), 👑・Gildenleitung | Dürfen Rollen per Reaktion holen |
 | ⚔️・DPS, 🛡️・Tank, ❤️・Heal, 🔮・Support, 🧩・Fill | Selbst wählbare Rollen per Reaktion |
 
 **Gast-Sichtbarkeit:** In `discord-setup.config.mjs` sind die Kategorien ⚔️・ZVZ, 💬・COMMUNITY und 🎧・VOICE für `gast` auf `VIEW_CHANNEL` verboten; in VOICE sind nur `🔊・lobby` und `🎮・community-gaming` für Gäste freigegeben; ℹ️・INFORMATIONEN bleibt sichtbar, 🛡️・LEITUNG ist ohnehin nur für Staff. Discord erlaubt **keine** rollenbasierte Sperre der serverweiten Mitgliederliste/Online-Anzeige – Gäste sehen aber keine Mitglieder in versteckten Sprachkanälen; die Server-Mitgliederliste selbst lässt sich nur serverweit (nicht pro Rolle) einschränken.

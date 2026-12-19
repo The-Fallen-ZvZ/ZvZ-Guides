@@ -524,7 +524,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-6';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-7';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -3768,7 +3768,7 @@ const ROLE_ASSIGN_DEFS = [
   { emoji: '🔮', keys: ['support'], label: 'Support' },
   { emoji: '🧩', keys: ['fill', 'flex'], label: 'Fill' }
 ];
-const ROLE_ALLOW_KEYS = ['rekrut', 'gefallener', 'veteran', 'gildenleitung'];
+const ROLE_ALLOW_KEYS = ['rekrut', 'mitglied', 'gefallener', 'veteran', 'gildenleitung'];
 
 function roleSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
 

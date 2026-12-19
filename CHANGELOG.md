@@ -12,6 +12,12 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Rollenübergang Offizier → Gefallener, Gefallener → Mitglied (Worker `2026-12-19-7`)
+
+- **Discord-Setup-Konfiguration:** Rollen niedrig→hoch jetzt … Rekrut · **⚔️・Mitglied** (bisherige Rolle `👻・Gefallener`, ID `1583793371594367027`) · Shotcaller · **👻・Gefallener** (bisherige Rolle `🛡️・Offizier`, ID `1489879168136122479`, Rechte/Position/Color bleiben) · Gildenleitung. Kein Eintrag „Offizier“ und keine separate alte Gefallener-Rolle mehr.
+- **Worker:** `ROLE_ALLOW_KEYS` um `mitglied` ergänzt (Rollen per Reaktion für Rekrut, Mitglied, Gefallener, Gildenleitung); Worker-Version `2026-12-19-7`.
+- **Doku:** Prio-Anmeldung, Discord-Setup-Doku/Bedienung angepasst.
+
 ### 2026-12-19 – Nur ein Discord-Zielkanal (Extra-/Fallback-Kanal entfernt), Worker `2026-12-19-6`
 
 - **Worker:** `channelIds(env)` liefert nur noch `DISCORD_CHANNEL_ID`; `DEFAULT_EXTRA_CHANNELS` (`1577630434454536265`) und `DISCORD_EXTRA_CHANNELS` werden nicht mehr bespielt. Feedback, Comp-/Todesmeldungen und Pins gehen nur in den Hauptkanal (bzw. DM-Fallback, wenn keine Kanal-ID gesetzt ist).
