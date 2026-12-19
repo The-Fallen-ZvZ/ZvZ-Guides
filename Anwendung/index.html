@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-5">
+<meta name="app-version" content="2026-12-19-8">
 <script>
 (function(){
     try{
@@ -8588,10 +8588,12 @@ const PRIO = (function(){
     const on = !!r.enabled;
     const map = (r.mapping || []).map(m => `<span class="rb-chip">${esc(m.emoji)} ${esc(m.roleName || m.label)}</span>`).join('');
     const allow = (r.allow || []).map(a => `<span class="rb-chip">${esc(a.name)}</span>`).join('');
+    const details = (r.lastDetails || []).map(d => `<span class="rb-chip" title="Reaktionen / vergeben / übersprungen">${esc(d.emoji)} ${esc(d.label)}: ${Number(d.reacted) || 0} Reaktion(en), ${Number(d.granted) || 0} vergeben${Number(d.skippedNoAllow) ? ', ' + Number(d.skippedNoAllow) + ' ohne Freigabe-Rolle' : ''}${Number(d.skippedNotMember) ? ', ' + Number(d.skippedNotMember) + ' nicht auf Server' : ''}${Number(d.errors) ? ', ' + Number(d.errors) + ' Fehler' : ''}</span>`).join(' ');
     el.innerHTML = `<section class="rb-panel" style="margin-bottom:12px"><h3>Rollen per Reaktion <span class="rb-count">${on ? 'Auto an' : 'Auto aus'}</span></h3><div class="pr-editor">
       <div class="pr-signup-meta"><span>Status: <b style="color:var(--fg)">${on ? 'aktiv' : 'aus'}</b></span><span>·</span><span>${r.lastSync ? 'zuletzt abgeglichen: ' + esc(fmtTime(r.lastSync)) : 'noch nicht abgeglichen'}</span>${r.publicKeyConfigured ? '' : '<span>·</span><span style="color:#ff8a8a">DISCORD_PUBLIC_KEY fehlt (Dropdown-Interaktionen)</span>'}</div>
       <div class="pr-signup-list"><span class="mut" style="font-size:.72rem;align-self:center">Rollen:</span>${map || '<span class="rb-msg">Noch keine Rollen gebunden – einmal „Jetzt abgleichen“.</span>'}</div>
-      <div class="pr-signup-list"><span class="mut" style="font-size:.72rem;align-self:center">Nur für:</span>${allow || '<span class="rb-msg">Rekrut / Gefallener / Gildenleitung nicht gefunden – Discord-Setup ausführen.</span>'}</div>
+      <div class="pr-signup-list"><span class="mut" style="font-size:.72rem;align-self:center">Nur für:</span>${allow || '<span class="rb-msg">Rekrut / Mitglied / Gefallener / Gildenleitung nicht gefunden – Discord-Setup ausführen.</span>'}</div>
+      ${details ? `<p class="rb-msg" style="margin:0 0 6px">Letzter Abgleich je Emoji: ${details}</p>` : ''}
       ${(r.lastChanges || []).length ? `<p class="rb-msg" style="margin:0 0 6px">Letzte Änderungen: ${esc(r.lastChanges.join(' · '))}</p>` : ''}
       ${r.lastError ? `<p class="rb-msg rb-red" style="margin:0 0 6px">Fehler: ${esc(r.lastError)}</p>` : ''}
       <p class="rb-msg" style="margin:0 0 8px">Im Discord-Kanal <b>#🎭・rollen</b> mit ⚔️ DPS, 🛡️ Tank, ❤️ Heal, 🔮 Support oder 🧩 Fill reagieren. Rollen gibt es nur für <b>Rekrut, Gefallener oder Gildenleitung</b>; entfernt werden nur Rollen, die per Reaktion vergeben wurden. Mit <b>Auto an</b> läuft der Abgleich im Cron (Takt = Cron-Trigger); sonst nur über „Jetzt abgleichen“.</p>

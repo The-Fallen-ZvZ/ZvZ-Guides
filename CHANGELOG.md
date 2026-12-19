@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Rollen per Reaktion: Diagnose, Emoji-Varianten, Inhaber-Freigabe (Worker `2026-12-19-8`, App `2026-12-19-8`)
+
+- **Worker:** `roleReactionUsers` probiert Emoji-Varianten mit/ohne Variation Selector (U+FE0F) und ist robust bei 404/leeren Antworten; Server-Inhaber (`owner_id`) ist immer freigeschaltet; `syncReactionRoles` liefert/ speichert `details` je Emoji (Reaktionen, vergeben, entfernt, ohne Freigabe-Rolle, nicht auf Server, Fehler); `/roles` GET liefert `lastDetails`/`ownerId`.
+- **Admin-Panel `#admin-prio`:** Panel „Rollen per Reaktion“ zeigt den letzten Abgleich je Emoji; Hinweis „Nur für“ nennt jetzt Rekrut / Mitglied / Gefallener / Gildenleitung.
+- **Version:** Worker `2026-12-19-8`, `app-version` + `version.json` = `2026-12-19-8`.
+- **Doku:** Prio-Anmeldung um Freigabe-Detail und Schritte ergänzt.
+
 ### 2026-12-19 – Rollenübergang Offizier → Gefallener, Gefallener → Mitglied (Worker `2026-12-19-7`)
 
 - **Discord-Setup-Konfiguration:** Rollen niedrig→hoch jetzt … Rekrut · **⚔️・Mitglied** (bisherige Rolle `👻・Gefallener`, ID `1583793371594367027`) · Shotcaller · **👻・Gefallener** (bisherige Rolle `🛡️・Offizier`, ID `1489879168136122479`, Rechte/Position/Color bleiben) · Gildenleitung. Kein Eintrag „Offizier“ und keine separate alte Gefallener-Rolle mehr.

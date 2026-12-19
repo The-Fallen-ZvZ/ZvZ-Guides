@@ -524,7 +524,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-7';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-8';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -3773,20 +3773,27 @@ const ROLE_ALLOW_KEYS = ['rekrut', 'mitglied', 'gefallener', 'veteran', 'gildenl
 function roleSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
 
 async function roleReactionUsers(env, channelId, messageId, emoji) {
-  const all = [];
-  let after = null;
-  for (let page = 0; page < 3; page++) {
-    const q = '?limit=100' + (after ? '&after=' + encodeURIComponent(after) : '');
-    const res = await fetch(DISCORD_API + '/channels/' + channelId + '/messages/' + messageId + '/reactions/' + encodeURIComponent(emoji) + q, { headers: discordAuth(env) });
-    if (res.status === 404) return [];
-    if (!res.ok) throw new Error('reactions HTTP ' + res.status);
-    const arr = await res.json().catch(() => []);
-    if (!Array.isArray(arr) || !arr.length) break;
-    all.push(...arr);
-    if (arr.length < 100) break;
-    after = arr[arr.length - 1].id;
+  /* Emoji-Varianten: mit/ohne Variation Selector (U+FE0F) - Discord normalisiert manche Emojis. */
+  const plain = String(emoji || '').replace(/\uFE0F/g, '');
+  const variants = Array.from(new Set([String(emoji || ''), plain, plain ? plain + '\uFE0F' : ''])).filter(Boolean);
+  for (const em of variants) {
+    const all = [];
+    let after = null;
+    let failed = false;
+    for (let page = 0; page < 3; page++) {
+      const q = '?limit=100' + (after ? '&after=' + encodeURIComponent(after) : '');
+      const res = await fetch(DISCORD_API + '/channels/' + channelId + '/messages/' + messageId + '/reactions/' + encodeURIComponent(em) + q, { headers: discordAuth(env) });
+      if (res.status === 404) { failed = true; break; }
+      if (!res.ok) { failed = true; break; }
+      const arr = await res.json().catch(() => []);
+      if (!Array.isArray(arr) || !arr.length) break;
+      all.push(...arr);
+      if (arr.length < 100) break;
+      after = arr[arr.length - 1].id;
+    }
+    if (!failed && all.length) return all.filter(u => u && u.id && !u.bot);
   }
-  return all.filter(u => u && u.id && !u.bot);
+  return [];
 }
 
 async function roleFindSetup(env, force) {
@@ -3821,9 +3828,11 @@ async function roleFindSetup(env, force) {
     if (found) messageId = found.id;
   }
   if (!messageId) throw new Error('Rollen-Nachricht nicht gefunden – Discord-Setup mit Pin „rollen“ ausführen.');
+  let ownerId = (cached && cached.ownerId) || null;
+  try { const g = await prioDiscord(env, 'GET', '/guilds/' + guildId); ownerId = (g && g.owner_id) || ownerId; } catch (e) { /* egal */ }
   const prev = cached || {};
   const state = Object.assign({}, prev, {
-    guildId, channelId, messageId, mapping, allow,
+    guildId, channelId, messageId, mapping, allow, ownerId,
     enabled: prev.enabled !== false
   });
   await kvPut(env, ROLE_ROLE_KEY, state, 30 * 86400);
@@ -3842,23 +3851,27 @@ async function syncReactionRoles(env, opts) {
   const granted = (state.granted && typeof state.granted === 'object') ? state.granted : {};
   const allowIds = new Set((state.allow || []).map(a => a.id));
   const changes = [];
+  const details = [];
   for (const map of (state.mapping || [])) {
     let users = [];
     try { users = await roleReactionUsers(env, state.channelId, state.messageId, map.emoji); }
     catch (e) { users = []; }
     const wanted = new Set(users.map(u => String(u.id)));
+    const det = { emoji: map.emoji, label: map.label, roleName: map.roleName, reacted: wanted.size, granted: 0, removed: 0, skippedNoAllow: 0, skippedNotMember: 0, errors: 0 };
     for (const uid of wanted) {
       const member = members.get(uid);
-      if (!member) continue;
-      const hasAllow = (member.roles || []).some(rid => allowIds.has(rid));
-      if (!hasAllow) continue;
+      if (!member) { det.skippedNotMember++; continue; }
+      const isOwner = state.ownerId && String(uid) === String(state.ownerId);
+      const hasAllow = isOwner || (member.roles || []).some(rid => allowIds.has(rid));
+      if (!hasAllow) { det.skippedNoAllow++; continue; }
       if ((member.roles || []).includes(map.roleId)) continue;
       try {
         await prioDiscord(env, 'PUT', '/guilds/' + guildId + '/members/' + uid + '/roles/' + map.roleId);
         member.roles = (member.roles || []).concat(map.roleId);
         granted[uid] = Array.from(new Set([...(granted[uid] || []), map.roleId]));
+        det.granted++;
         changes.push('+' + map.label + ' für <@' + uid + '>');
-      } catch (e) { changes.push('!' + map.label + ' für <@' + uid + '> (' + String(e && e.message || e).slice(0, 60) + ')'); }
+      } catch (e) { det.errors++; changes.push('!' + map.label + ' für <@' + uid + '> (' + String(e && e.message || e).slice(0, 60) + ')'); }
     }
     for (const uid of Object.keys(granted)) {
       const rids = granted[uid];
@@ -3867,18 +3880,21 @@ async function syncReactionRoles(env, opts) {
       if (member && (member.roles || []).includes(map.roleId)) {
         try { await prioDiscord(env, 'DELETE', '/guilds/' + guildId + '/members/' + uid + '/roles/' + map.roleId); } catch (e) { /* egal */ }
         member.roles = (member.roles || []).filter(r => r !== map.roleId);
+        det.removed++;
         changes.push('−' + map.label + ' für <@' + uid + '>');
       }
       granted[uid] = rids.filter(r => r !== map.roleId);
       if (!granted[uid].length) delete granted[uid];
     }
+    details.push(det);
   }
   state.granted = granted;
   state.lastSync = Date.now();
   state.lastChanges = changes.slice(0, 30);
+  state.lastDetails = details;
   state.lastError = null;
   await kvPut(env, ROLE_ROLE_KEY, state, 30 * 86400);
-  return { ok: true, changes, mapping: (state.mapping || []).length, allow: (state.allow || []).length, messageId: state.messageId, channelId: state.channelId };
+  return { ok: true, changes, details, mapping: (state.mapping || []).length, allow: (state.allow || []).length, messageId: state.messageId, channelId: state.channelId };
 }
 
 async function roleReactionCron(env) {
@@ -3908,6 +3924,8 @@ async function handleRoles(request, env, url) {
       guildId: st.guildId || null,
       lastSync: st.lastSync || 0,
       lastChanges: Array.isArray(st.lastChanges) ? st.lastChanges : [],
+      lastDetails: Array.isArray(st.lastDetails) ? st.lastDetails : [],
+      ownerId: st.ownerId || null,
       lastError: st.lastError || null,
       mapping: Array.isArray(st.mapping) ? st.mapping : [],
       allow: Array.isArray(st.allow) ? st.allow : [],
