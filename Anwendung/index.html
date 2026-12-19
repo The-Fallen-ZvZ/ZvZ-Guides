@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-10">
+<meta name="app-version" content="2026-12-19-11">
 <script>
 (function(){
     try{
@@ -917,6 +917,14 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
 .pr-wpill em{font-style:normal;font-size:.6rem;font-weight:700;border-radius:999px;padding:0 4px;color:#111;margin-left:-5px;margin-top:-13px;position:relative;z-index:1;min-width:13px;text-align:center}
 .pr-wpill em.none{background:var(--hv);color:var(--mut);border:var(--bw) solid var(--ln)}
 .rb-chip .rb-wprio{font-style:normal;background:#c4a1ff;color:#111;border-radius:999px;font-size:.6rem;font-weight:700;padding:0 5px;margin-left:1px}
+.pr-roles-fold{margin-top:18px;border:var(--bw) solid var(--ln);border-radius:var(--r-md);background:var(--cd);overflow:hidden}
+.pr-roles-fold>summary{cursor:pointer;padding:10px 14px;font-size:.78rem;color:var(--mut);list-style:none;display:flex;align-items:center;gap:8px;user-select:none}
+.pr-roles-fold>summary::-webkit-details-marker{display:none}
+.pr-roles-fold>summary::before{content:'▸';color:#c4a1ff;font-size:.9rem;line-height:1}
+.pr-roles-fold[open]>summary::before{content:'▾'}
+.pr-roles-fold>summary:hover{color:var(--fg);background:var(--hv)}
+.pr-roles-fold[open]>summary{border-bottom:var(--bw) solid var(--ln);color:var(--fg)}
+.pr-roles-fold #pr-roles .rb-panel{border:0;border-radius:0;box-shadow:none;margin:0 !important;background:transparent}
 </style></head><body>
 <div id="splash"><div id="splash-box"><img class="splash-logo" src="assets/the-fallen-banner.svg" alt=""><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><div class="splash-xmas">Winterfest</div><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
 <canvas id="snowfall" aria-hidden="true"></canvas>
@@ -8547,13 +8555,12 @@ const PRIO = (function(){
 
   function page(){
     return `<h1>Prio &amp; Anmeldung</h1>
-      <p class="s">Selbst eingetragene <b>Prio je Waffe (0–10)</b> und Waffenauswahl der Spieler sowie Rollen per Reaktion. Die <b>ZvZ-Anmeldung läuft direkt über die Comp-Nachricht</b> in Discord (Dropdown „Rolle / Waffe“). Jede Waffe eines Spielers hat eine eigene Prio und fließt so in die Zuteilung des Roster-Brains ein (max. ±9 Punkte je Waffe).</p>
+      <p class="s">Selbst eingetragene <b>Prio je Waffe (0–10)</b> und Waffenauswahl der Spieler. Die <b>ZvZ-Anmeldung läuft direkt über die Comp-Nachricht</b> in Discord (Dropdown „Rolle / Waffe“). Jede Waffe eines Spielers hat eine eigene Prio und fließt so in die Zuteilung des Roster-Brains ein (max. ±9 Punkte je Waffe).</p>
       <div class="rb-bar">
         <button class="b" onclick="PRIO.refresh()">Aktualisieren</button>
         <span id="pr-status" class="mut" style="font-size:.8rem"></span>
       </div>
       <div id="pr-signup"></div>
-      <div id="pr-roles"></div>
       <div id="pr-kpis" class="pr-kpis"></div>
       <div id="pr-dist" class="pr-dist"></div>
       <div id="pr-error"></div>
@@ -8574,7 +8581,11 @@ const PRIO = (function(){
           <section class="rb-panel"><h3>Einteilung <span class="rb-count" id="pr-sel-count"></span></h3><div class="pr-editor" id="pr-editor"><p class="rb-msg">Lade.</p></div></section>
           <section class="rb-panel" style="margin-top:12px"><h3>Anmeldungen &amp; Runden <span class="rb-count" id="pr-hist-count"></span></h3><div class="pr-editor" id="pr-history"></div></section>
         </div>
-      </div>`;
+      </div>
+      <details class="pr-roles-fold" id="pr-roles-fold">
+        <summary>Rollen per Reaktion (nur Leitung/Admin) – aufklappen</summary>
+        <div id="pr-roles"></div>
+      </details>`;
   }
 
   function renderSignup(){

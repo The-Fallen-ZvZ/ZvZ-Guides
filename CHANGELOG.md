@@ -12,6 +12,11 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Prio-Seite: Rollen-per-Reaktion-Panel ans Seitenende, eingeklappt (App `2026-12-19-11`)
+
+- **`#admin-prio`:** Das Panel „Rollen per Reaktion“ steht nicht mehr oben zwischen Anmeldung und KPIs, sondern ganz unten in einem standardmäßig geschlossenen `<details>` (`Rollen per Reaktion (nur Leitung/Admin) – aufklappen`); CSS `.pr-roles-fold`; Untertitel erwähnt nur noch Prio/Anmeldung. Auto-Abgleich/Fehleranzeige funktionieren weiterhin im eingeklappten Zustand.
+- **Version:** `app-version` + `version.json` = `2026-12-19-11` (Worker unverändert `2026-12-19-10`).
+
 ### 2026-12-19 – Rollen per Reaktion: Server über Hauptkanal, Einzelmitglieder-Fallback, sichtbare Fehler (Worker/App `2026-12-19-10`)
 
 - **Worker:** `prioDiscordGuildId` nimmt jetzt zuerst den Server des Haupt-Zielkanals `DISCORD_CHANNEL_ID` (statt „erste Gilde“ des Bots – bei mehreren Servern war der Rollen-Abgleich sonst auf dem falschen Server); `roleGuildMembers`/`roleGetMember` holen Mitglieder einzeln, falls die Gildenliste ohne GUILD_MEMBERS-Intent leer bleibt; `/roles` GET liefert `version`, `guildId`, `roleChannelId`; Version `2026-12-19-10`.
