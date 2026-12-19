@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-12">
+<meta name="app-version" content="2026-12-19-13">
 <script>
 (function(){
     try{
@@ -728,6 +728,16 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
 #mv-guild-search{flex:1;min-width:180px;max-width:320px;background:var(--cd);border:var(--bw) solid var(--ln);border-radius:var(--r-sm);padding:7px 12px;outline:0}
 #mv-guild-search:focus{outline:2px solid var(--accent,var(--fg));outline-offset:1px}
 .mv-guild-count{color:var(--mut);font-size:.8rem}
+#mv-weapon-search{flex:1;min-width:180px;max-width:380px;background:var(--cd);border:var(--bw) solid var(--ln);border-radius:var(--r-sm);padding:7px 12px;outline:0}
+#mv-weapon-search:focus{outline:2px solid var(--accent,var(--fg));outline-offset:1px}
+.mv-weapon-count{color:var(--mut);font-size:.8rem}
+.mv-wtable th{white-space:nowrap}
+.mv-wrow{cursor:pointer}
+.mv-wrow:hover td{background:var(--hv)}
+.mv-wrow.on td{background:rgba(95,211,138,.1)}
+.mv-wrow.on td:first-child{box-shadow:inset 3px 0 0 #5fd38a}
+.mv-wbar{height:4px;border-radius:99px;background:var(--hv);margin-top:4px;overflow:hidden;min-width:70px}
+.mv-wbar i{display:block;height:100%;border-radius:99px;background:var(--accent,var(--fg))}
 .mv-guilds{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:8px}
 .mv-guild-card{display:block;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--cd);border:var(--bw) solid var(--ln);border-radius:var(--r-md);padding:9px 11px}
 .mv-guild-card:hover{background:var(--hv);border-color:var(--mut)}
@@ -2327,7 +2337,7 @@ const MV = (() => {
   const SIZES = [10, 15, 20, 25, 30, 40, 50, 60];
   const OUR = { total: 41, stand: '14.11.2026', roles: [['caller', 1], ['tank', 8], ['support', 7], ['dps', 15], ['heal', 9], ['bm', 1]] };
 
-  const state = { period: '7d', cohort: 'all', style: 'all', range: 'all', sort: 'played', guild: null, guildSearch: '', size: 40 };
+  const state = { period: '7d', cohort: 'all', style: 'all', range: 'all', sort: 'played', guild: null, guildSearch: '', size: 40, weapon: null, weaponSearch: '' };
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = n => (n == null ? '–' : Number(n).toLocaleString('de-DE'));
@@ -2346,11 +2356,86 @@ const MV = (() => {
   const archs = () => win().archetypes;
   const byId = id => archs().find(a => a.id === id) || MV_DATA.windows['7d'].all.archetypes.find(a => a.id === id);
 
+  /* Waffenhäufigkeit: Basis ist die einzige Waffen-Pick-Quelle (7 Tage, alle Parties, Top-8-Picks je Archetyp). */
+  const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const ROLE_SYN = { heal: 'heal healer heiler heilung heilen', tank: 'tank tanks', support: 'support unterstutzung', melee: 'melee nahkampf', ranged: 'ranged fernkampf' };
+  let _wFreq = null;
+  function weaponFreq() {
+    if (_wFreq) return _wFreq;
+    const w = MV_DATA.windows['7d'].all, total = w.totals.n_parties || 1;
+    const map = {};
+    for (const a of w.archetypes) for (const [wid, role, avgx, pres] of (a.weapons || [])) {
+      let g = map[wid];
+      if (!g) g = map[wid] = { id: wid, roles: {}, archetypes: [], parties: 0, avgW: 0 };
+      g.roles[role] = (g.roles[role] || 0) + 1;
+      g.archetypes.push({ id: a.id, pres: pres, n: a.n });
+      g.parties += a.n * pres / 100;
+      g.avgW += (avgx / 10) * a.n;
+    }
+    const list = Object.values(map).map(g => {
+      const name = wName(g.id);
+      const roles = Object.keys(g.roles).sort((x, y) => g.roles[y] - g.roles[x]);
+      const roleLabels = roles.map(r => (ROLE[r] ? ROLE[r].label : r));
+      return Object.assign(g, {
+        name: name,
+        roleLabels: roleLabels,
+        parties: Math.round(g.parties),
+        pct: g.parties / total * 100,
+        avg: g.avgW / total,
+        search: norm([name, roles.map(r => ROLE_SYN[r] || r).join(' '), roleLabels.join(' '), g.archetypes.map(x => archOf(x.id)).join(' ')].join(' '))
+      });
+    });
+    list.sort((a, b) => b.parties - a.parties || a.name.localeCompare(b.name));
+    _wFreq = list;
+    return list;
+  }
+  function weaponFreqMap() {
+    const m = {};
+    for (const g of weaponFreq()) m[g.id] = g;
+    return m;
+  }
+  function weaponRowsHtml() {
+    const q = norm(state.weaponSearch || '').trim();
+    let rows = weaponFreq();
+    if (q) rows = rows.filter(g => g.search.includes(q));
+    if (!rows.length) return `<tr><td colspan="5" class="mut" style="font-size:.85rem;padding:10px 9px">Keine Waffe gefunden.</td></tr>`;
+    const totalArchs = MV_DATA.windows['7d'].all.archetypes.length;
+    return rows.map(g => {
+      const names = g.archetypes.map(x => archOf(x.id));
+      const roleStr = g.roleLabels.map(l => {
+        const k = Object.keys(ROLE).find(r => ROLE[r].label === l);
+        return `<span class="mv-badge"><i style="--bc:${k && ROLE[k].color || 'var(--mut)'}"></i>${esc(l)}</span>`;
+      }).join(' ');
+      return `<tr class="mv-wrow ${state.weapon === g.id ? 'on' : ''}" data-act="weapon" data-id="${esc(g.id)}" title="Klicken: Archetypen mit ${esc(g.name)} filtern">
+        <td><div class="mv-w">${icon(g.id, 24)}<span>${esc(g.name)}</span></div></td>
+        <td>${roleStr}</td>
+        <td class="mv-num">${g.avg ? g.avg.toFixed(1) : '–'}</td>
+        <td class="mv-num" style="min-width:140px"><b>${Math.round(g.pct)} %</b> <span class="mut">· ${fmt(g.parties)} Parties</span><div class="mv-wbar"><i style="width:${Math.min(100, g.pct)}%"></i></div></td>
+        <td class="mv-num" title="${esc(names.join(', '))}">${g.archetypes.length} <span class="mut">/ ${totalArchs}</span></td>
+      </tr>`;
+    }).join('');
+  }
+  function weaponCountText() {
+    const q = norm(state.weaponSearch || '').trim();
+    const all = weaponFreq();
+    const n = q ? all.filter(g => g.search.includes(q)).length : all.length;
+    return n + ' von ' + all.length + ' Waffen';
+  }
+  function weaponsSectionHtml() {
+    return `<div class="mv-guild-tools"><input id="mv-weapon-search" type="search" placeholder="Waffe, Rolle oder Archetyp suchen …" value="${esc(state.weaponSearch)}" autocomplete="off"><span class="mv-weapon-count" id="mv-weapon-count">${weaponCountText()}</span></div>
+    <div class="tw"><table class="mv-table mv-wtable"><thead><tr><th>Waffe</th><th>Rolle</th><th>Ø je Party</th><th>in Parties</th><th>Archetypen</th></tr></thead><tbody id="mv-weapon-rows">${weaponRowsHtml()}</tbody></table></div>`;
+  }
+
   function filtered() {
     let list = archs().slice();
     if (state.style !== 'all') list = list.filter(a => a.style === state.style);
     if (state.range !== 'all') list = list.filter(a => a.range === state.range);
     if (state.guild) list = list.filter(a => (a.top || []).includes(state.guild));
+    if (state.weapon) {
+      const wf = weaponFreqMap()[state.weapon];
+      const ids = wf ? wf.archetypes.map(x => x.id) : [];
+      list = list.filter(a => ids.includes(a.id));
+    }
     if (state.sort === 'win') list.sort((a, b) => b.win - a.win || b.n - a.n);
     else if (state.sort === 'rising') list.sort((a, b) => b.rising - a.rising || b.n - a.n);
     else list.sort((a, b) => b.n - a.n);
@@ -2466,7 +2551,7 @@ const MV = (() => {
 
   function content() {
     const list = filtered();
-    const count = `Zeigt ${list.length} von ${archs().length} Archetypen${state.guild ? ' · Gilde: ' + esc(state.guild) : ''}`;
+    const count = `Zeigt ${list.length} von ${archs().length} Archetypen${state.guild ? ' · Gilde: ' + esc(state.guild) : ''}${state.weapon ? ' · Waffe: ' + esc((weaponFreqMap()[state.weapon] || { name: state.weapon }).name) : ''}`;
     const guildMap = guildIndexForArchs();
     const q = (state.guildSearch || '').trim().toLowerCase();
     const guildCount = [...guildMap.keys()].filter(g => !q || g.toLowerCase().includes(q)).length;
@@ -2476,7 +2561,7 @@ const MV = (() => {
 <p class=s>Die Top-Gilden Europas im Vergleich – Melee Clap, Clap Kite, Brawl und Mischformen, von der Party bis zur 60er-Größe. Eigene Referenz: <b>The Fallen</b> (41 Slots).</p>
 <div class="card mv-note">
   <b>So liest du die Übersicht</b>
-  <p class="mut" style="margin:6px 0 0;font-size:.9em">Alle Zahlen stammen aus den öffentlichen Daten von <a href="https://zvzmeta.com/en/europe/comps/parties/" target="_blank" rel="noopener" style="text-decoration:underline">zvzmeta.com (Live party meta, Europa)</a>, Stand ${standStr()}. Wähle Zeitraum, Stichprobe (Alle Parties / Proven Guilds), Stil und Sortierung – klicke einen Archetyp für Details und Gilden, eine Gilde für einen Filter. Detailangaben (typische Party, Top-Gilden, Fight-Links) sind <b>14 Tage</b> (zvzmeta-Detail-API).</p>
+  <p class="mut" style="margin:6px 0 0;font-size:.9em">Alle Zahlen stammen aus den öffentlichen Daten von <a href="https://zvzmeta.com/en/europe/comps/parties/" target="_blank" rel="noopener" style="text-decoration:underline">zvzmeta.com (Live party meta, Europa)</a>, Stand ${standStr()}. Wähle Zeitraum, Stichprobe (Alle Parties / Proven Guilds), Stil und Sortierung – klicke einen Archetyp für Details und Gilden, eine Gilde für einen Filter. In der <b>Waffenhäufigkeit</b> kannst du nach Waffen, Rollen oder Archetypen suchen und die Archetypen auf eine Waffe filtern. Detailangaben (typische Party, Top-Gilden, Fight-Links) sind <b>14 Tage</b> (zvzmeta-Detail-API).</p>
 </div>
 <div class="mv-kpis">${kpisHtml()}</div>
 <div class="mv-highlights">${highlightsHtml()}</div>
@@ -2487,7 +2572,11 @@ const MV = (() => {
   ${chipGroup('Reichweite', 'range', RANGES, state.range)}
   ${chipGroup('Sortierung', 'sort', SORTS, state.sort)}
   ${state.guild ? `<div class="mv-control-row"><span class="mv-control-lbl">Filter</span><button type="button" class="mv-chip mv-chip-clear" data-act="guild" data-name="${esc(state.guild)}">Gilde: ${esc(state.guild)} ×</button></div>` : ''}
+  ${state.weapon ? `<div class="mv-control-row"><span class="mv-control-lbl">${state.guild ? '' : 'Filter'}</span><button type="button" class="mv-chip mv-chip-clear" data-act="weapon" data-id="${esc(state.weapon)}">Waffe: ${esc((weaponFreqMap()[state.weapon] || { name: state.weapon }).name)} ×</button></div>` : ''}
 </div>
+<h3 class="mv-h">Waffenhäufigkeit <span class="mv-count">7 Tage · alle Parties · Top-Picks je Archetyp</span></h3>
+<p class="mut mv-p">Wie häufig Waffen in der Meta vorkommen (Basis: ${fmt(MV_DATA.windows['7d'].all.totals.n_parties)} Parties). „In Parties“ = Anteil der Parties, die die Waffe in den Top-8-Picks ihres Archetyps nutzen (Untergrenze), „Ø je Party“ = durchschnittliche Anzahl je Party, „Archetypen“ = in wie vielen Archetypen die Waffe unter den Top-Picks steht. Klick auf eine Zeile filtert die Archetypen auf diese Waffe.</p>
+${weaponsSectionHtml()}
 <h3 class="mv-h">Archetypen <span class="mv-count" id="mv-card-count">${count}</span></h3>
 <div class="mv-cards">${list.length ? list.map(cardHtml).join('') : `<p class="mut">Keine Archetypen für diese Filter – Filter zurücksetzen.</p>`}</div>
 <h3 class="mv-h">Top-Gilden <span class="mv-count">${periodLabel} · ${cohortLabel}</span></h3>
@@ -2599,6 +2688,9 @@ ${picks}
       } else if (act === 'guild') {
         state.guild = state.guild === el.dataset.name ? null : el.dataset.name;
         update();
+      } else if (act === 'weapon') {
+        state.weapon = state.weapon === el.dataset.id ? null : el.dataset.id;
+        update();
       } else if (act === 'size') {
         state.size = +el.dataset.v;
         update();
@@ -2613,6 +2705,11 @@ ${picks}
         const total = [...guildIndexForArchs().keys()].filter(n => !q || n.toLowerCase().includes(q)).length;
         if (c) c.textContent = total + ' Gilden';
       }
+      if (e.target && e.target.id === 'mv-weapon-search') {
+        state.weaponSearch = e.target.value;
+        const tb = document.getElementById('mv-weapon-rows'); if (tb) tb.innerHTML = weaponRowsHtml();
+        const wc = document.getElementById('mv-weapon-count'); if (wc) wc.textContent = weaponCountText();
+      }
     });
     if (!MV._keys) {
       document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
@@ -2624,7 +2721,8 @@ ${picks}
   function searchText() {
     const guilds = new Set();
     for (const a of MV_DATA.windows['7d'].all.archetypes) for (const g of (a.top || [])) guilds.add(g);
-    return Object.values(ARCH).map(x => x[0] + ' ' + x[1]).join(' ') + ' ' + Object.values(STYLE).join(' ') + ' ' + Object.values(RANGE).join(' ') + ' ' + [...guilds].join(' ');
+    const weapons = Object.values(MV_DATA.weaponNames).join(' ');
+    return Object.values(ARCH).map(x => x[0] + ' ' + x[1]).join(' ') + ' ' + Object.values(STYLE).join(' ') + ' ' + Object.values(RANGE).join(' ') + ' ' + [...guilds].join(' ') + ' Waffenhäufigkeit Waffen ' + weapons;
   }
 
   return { shell, mount, update, openModal, closeModal, searchText, state };

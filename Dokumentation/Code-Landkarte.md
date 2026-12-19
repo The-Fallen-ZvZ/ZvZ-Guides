@@ -39,6 +39,7 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 | `MV` (IIFE) | direkt nach `MV_DATA`: `shell()`, `mount()`, `update()`, `openModal()`, `closeModal()`, `searchText()`, `state`; Icons über `render.albiononline.com` (wie Regear-Lager) |
 | Seite `vergleich` | `P.vergleich:()=>MV.shell()`, `I.vergleich(){ MV.mount(); }`; Menüeintrag in `N`/`N_ALL` nach `comps`; breite Ansicht über `rb-wide` in `go()` |
 | Interaktion | Filter (Zeitraum, Stichprobe, Stil, Reichweite, Sortierung), Gildenfilter + Suche, Größen-Chips 10–60, Detail-Modal je Archetyp (ESC/Backdrop schließt) |
+| Waffenhäufigkeit (19.12.2026) | Abschnitt vor den Archetypen: `weaponFreq()` aggregiert die Top-8-Picks der 12 Archetypen (`windows['7d'].all`, Parteien-gewichtet) zu Parteien-Anteil, Ø je Party und Archetyp-Anzahl; `weaponRowsHtml()`/`weaponsSectionHtml()`/`weaponCountText()`; Suche `#mv-weapon-search` (State `weaponSearch`, live nur `#mv-weapon-rows` neu), Zeilenklick `data-act="weapon"` setzt State `weapon` → Filter in `filtered()`, Chip im Filterbereich; `searchText()` enthält alle Waffennamen für die globale Suche |
 | Datenstand | 16.12.2026 01:33 UTC (zvzmeta.com, Europa); Quellenangabe im `<details>`-Block der Seite |
 
 ## Regear-Lager (neu, 01.12.2026)

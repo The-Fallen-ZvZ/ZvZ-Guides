@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Meta-Vergleich: Waffenhäufigkeit mit Suche und Waffenfilter (App `2026-12-19-13`)
+
+- **Neue Sektion „Waffenhäufigkeit“** im Meta-Vergleich (`#vergleich`, vor den Archetypen): Tabelle aller 36 Waffen aus den Archetyp-Picks (Basis 7 Tage · alle Parties, Top-8-Picks je Archetyp) mit Rolle, „Ø je Party“, „in Parties“ (Prozent + Parties + Balken) und „Archetypen“ (in wie vielen der 12 Archetypen die Waffe unter den Top-Picks steht); sortiert nach Häufigkeit.
+- **Suche (`#mv-weapon-search`):** filtert die Tabelle live nach Waffenname, Rolle (inkl. „Heiler“, „Nahkampf“, „Fernkampf“) oder Archetypname; Trefferzähler daneben.
+- **Waffenfilter:** Klick auf eine Tabellenzeile filtert die Archetypen-Karten auf diese Waffe (erneuter Klick oder Chip „Waffe: … ×“ im Filterbereich hebt den Filter auf); kombinierbar mit Gilde/Stil/Reichweite, Zähler nennt die Waffe.
+- **Seitensuche:** `MV.searchText()` nimmt alle 51 Waffennamen auf → die globale Suche (`#q`) findet z. B. „Permafrost“ oder „Hallowfall“ und springt zum Meta-Vergleich.
+- **Hilfsfunktionen im Modul `MV`:** `weaponFreq()`, `weaponFreqMap()`, `weaponRowsHtml()`, `weaponsSectionHtml()`, `weaponCountText()`; State um `weapon` und `weaponSearch` erweitert; CSS `#mv-weapon-search`, `.mv-wrow`, `.mv-wbar`.
+- **Sicherung:** `Backups/THE-FALLEN_2026-12-19_waffensuche_index.html`.
+- **Version:** `app-version` + `version.json` = `2026-12-19-13` (Worker unverändert).
+
 ### 2026-12-19 – Sidebar: „Prio & Anmeldung“ unter „Weitere Admin-Seiten“, Kästchen zentriert (App `2026-12-19-12`)
 
 - **Sidebar:** Top-Level-Link „Prio & Anmeldung“ entfernt und als erster Eintrag in die Gruppe **Weitere Admin-Seiten** verschoben (`morePages`; die Gruppe klappt auf der Seite automatisch auf).
