@@ -35,12 +35,14 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 | Element | Ort |
 | --- | --- |
 | CSS `.mv-*` | `<style>`-Block, direkt vor `</style>` |
-| `MV_DATA` | vor `const P={`: kompakte Daten aus der zvzmeta-API (Europa; 7/14/28 Tage × `all`/`elite`, 12 Archetypen; Details 14 Tage; Rollenmix je Raidgröße 10–60; 51 Waffennamen, Gilden-Index) |
-| `MV` (IIFE) | direkt nach `MV_DATA`: `shell()`, `mount()`, `update()`, `openModal()`, `closeModal()`, `searchText()`, `state`; Icons über `render.albiononline.com` (wie Regear-Lager) |
+| `MV_DATA` | vor `const P={`: kompakte Daten aus der zvzmeta-API (Europa; 7/14/28 Tage × `all`/`elite`, **10 Archetypen**; je Archetyp alle 32 Waffen-Picks in jedem Fenster; Details 14 Tage; Rollenmix je Raidgröße 10–60 aus `/api/v1/europe/comps`; 136 Waffennamen, Gilden-Index) |
+| `MV_SETS` | direkt nach `MV_DATA`: Sets aus den zvzmeta-Waffenseiten (16–30 Spieler, 14 Tage) – `items{}` (Ausrüstung), `spells[]` (Skills), `w{}` je Waffe: `b` Balancierte Builds `[Label, Build-Nr, [[Item, %] ×4], [SpellIdx ×4]]`, `d` Stil-Verteilung `[clap/brawl/kite, %, Parteien]`, `s` Stil-Loadouts `[Stil, Hauptstil, Parteien, Sieg %, Δ, Ø/Party, [[Item, %, SkillIdx, Alt-Item, Alt-%, Wechsel] ×4], [[Partner, %] ×4]]` |
+| `MV` (IIFE) | direkt nach `MV_DATA`: `shell()`, `mount()`, `update()`, `openModal()`, `closeModal()`, `refreshModal()`, `searchText()`, `state`; Icons über `render.albiononline.com` (wie Regear-Lager; `icon(id, size, name)` auch für Ausrüstung) |
 | Seite `vergleich` | `P.vergleich:()=>MV.shell()`, `I.vergleich(){ MV.mount(); }`; Menüeintrag in `N`/`N_ALL` nach `comps`; breite Ansicht über `rb-wide` in `go()` |
 | Interaktion | Filter (Zeitraum, Stichprobe, Stil, Reichweite, Sortierung), Gildenfilter + Suche, Größen-Chips 10–60, Detail-Modal je Archetyp (ESC/Backdrop schließt) |
-| Waffenhäufigkeit (19.12.2026) | Abschnitt vor den Archetypen: `weaponFreq()` aggregiert die Top-8-Picks der 12 Archetypen (`windows['7d'].all`, Parteien-gewichtet) zu Parteien-Anteil, Ø je Party und Archetyp-Anzahl; `weaponRowsHtml()`/`weaponsSectionHtml()`/`weaponCountText()`; Suche `#mv-weapon-search` (State `weaponSearch`, live nur `#mv-weapon-rows` neu), Zeilenklick `data-act="weapon"` setzt State `weapon` → Filter in `filtered()`, Chip im Filterbereich; `searchText()` enthält alle Waffennamen für die globale Suche |
-| Datenstand | 16.12.2026 01:33 UTC (zvzmeta.com, Europa); Quellenangabe im `<details>`-Block der Seite |
+| Waffenhäufigkeit (19.12.2026) | Abschnitt vor den Archetypen: `weaponFreq()` aggregiert die Waffen-Picks je Archetyp aus `win()` (gewählter Zeitraum/Stichprobe, alle 32 gelisteten Waffen, Parteien-gewichtet) zu Parteien-Anteil, Ø je Party und Archetyp-Anzahl; Cache-Key `period|cohort`; `weaponRowsHtml()`/`weaponsSectionHtml()`/`weaponCountText()`; Suche `#mv-weapon-search` (State `weaponSearch`, live nur `#mv-weapon-rows` neu; sucht auch Rollen, Archetypen und Set-Ausrüstung), Zeilenklick `data-act="weapon"` setzt State `weapon` → Filter in `filtered()`, Chip im Filterbereich; `searchText()` enthält Waffennamen und Ausrüstung für die globale Suche |
+| Sets (19.12.2026) | Spalte „Set“ in der Waffenhäufigkeit (Button `data-act="set"`, State `set` → `setHtml(id)` in `.mv-setrow`) und im Modal „Waffen im Archetyp“ (Button `data-act="mset"`, State `mset`, `refreshModal()`; Modal-State `modalId`); Helfer `setGearLine()`, `setBuildHtml()`, `setStyleHtml()`, `setSearchNames()`; CSS `.mv-set*` |
+| Datenstand | 19.12.2026 01:45 UTC (zvzmeta.com, Europa); Waffenseiten-Sets: 16–30 Spieler, 14 Tage; Quellenangabe im `<details>`-Block der Seite |
 
 ## Regear-Lager (neu, 01.12.2026)
 

@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Meta-Vergleich: Daten-Refresh (10 Archetypen), Waffenhäufigkeit überall, Sets je Waffe (App `2026-12-19-14`)
+
+- **Daten-Refresh (`MV_DATA`):** neu von der öffentlichen zvzmeta-API geladen, Stand **19.12.2026 01:45 UTC** (`dataHash 2fe63270…`). Es gibt jetzt **10 Archetypen** (die beiden Dive-Brawl-Untervarianten `DIVE_BRAWL__AXE` und `DIVE_BRAWL__DAGGER` sind entfallen → aus `ARCH` entfernt); **je Archetyp alle 32 Waffen-Picks in jedem Zeitraum/Fenster** (`avg_x10`, `presence_pct`), 136 Waffennamen, Details (typische 20er-Party, Gilden, Comps, Kampflängen, Trend) frisch abgerufen; Rollenmix je Raidgröße 10–60 aus `/api/v1/europe/comps` (Änderungen bei 30 und 40 Spielern, z. B. 40: Melee 10 / Ranged 9).
+- **Waffenhäufigkeit:** richtet sich jetzt nach dem gewählten Zeitraum und der Stichprobe (`weaponFreq()` auf `win()`, Cache je `period|cohort`) statt fest 7 Tage/alle Parties; alle gelisteten Waffen statt nur Top-8; die Suche findet auch Set-Ausrüstung (z. B. „Assassin Hood“). „Waffen im Archetyp“ im Detail-Modal folgt ebenfalls dem gewählten Filter (Tag zeigt Zeitraum/Stichprobe).
+- **Sets je Waffe (`MV_SETS`, ≈ 103 KB):** von den zvzmeta-Waffenseiten (alle 79 in den Daten vorkommenden Waffen; **16–30 Spieler, 14 Tage, Stand 19.12.2026 01:45 UTC**): Balanced-Builds (Head/Armor/Shoes/Cape mit Nutzungsanteil, Item-Skills D/R/F/P), Verteilung nach Comp-Stil (Clap/Brawl/Kite · FTB), Loadouts je Stil mit Nutzungsanteilen, Skills, Alternativen (inkl. „Slot-Wechsel“-Markierung) und Top-Partnern; 84 Ausrüstungs-Items, 72 Skill-Namen (Dictionaries).
+- **UI:** Spalte „Set“ in der Waffenhäufigkeit (`data-act="set"`, State `set`, aufklappbare Zeile `.mv-setrow` mit `setHtml()`) und im Modal „Waffen im Archetyp“ (`data-act="mset"`, State `mset`, `refreshModal()`, `modalId`); CSS `.mv-set*`; `icon(id, size, name)` funktioniert jetzt auch für Ausrüstung/Capes; `searchText()` enthält Ausrüstungsnamen.
+- **Doku/Quellen:** Quellenliste im Meta-Vergleich um die zvzmeta-Waffenseiten ergänzt; Einleitung nennt den Set-Button.
+- **Sicherung:** `Backups/THE-FALLEN_2026-12-19_meta-sets_index.html`.
+- **Version:** `app-version` + `version.json` = `2026-12-19-14` (Worker unverändert).
+
 ### 2026-12-19 – Meta-Vergleich: Waffenhäufigkeit mit Suche und Waffenfilter (App `2026-12-19-13`)
 
 - **Neue Sektion „Waffenhäufigkeit“** im Meta-Vergleich (`#vergleich`, vor den Archetypen): Tabelle aller 36 Waffen aus den Archetyp-Picks (Basis 7 Tage · alle Parties, Top-8-Picks je Archetyp) mit Rolle, „Ø je Party“, „in Parties“ (Prozent + Parties + Balken) und „Archetypen“ (in wie vielen der 12 Archetypen die Waffe unter den Top-Picks steht); sortiert nach Häufigkeit.
