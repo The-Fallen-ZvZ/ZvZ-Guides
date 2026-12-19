@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Nur ein Discord-Zielkanal (Extra-/Fallback-Kanal entfernt), Worker `2026-12-19-6`
+
+- **Worker:** `channelIds(env)` liefert nur noch `DISCORD_CHANNEL_ID`; `DEFAULT_EXTRA_CHANNELS` (`1577630434454536265`) und `DISCORD_EXTRA_CHANNELS` werden nicht mehr bespielt. Feedback, Comp-/Todesmeldungen und Pins gehen nur in den Hauptkanal (bzw. DM-Fallback, wenn keine Kanal-ID gesetzt ist).
+- **Discord-Setup:** `protect_channel_ids` von `1577630434454536265` befreit (Standard `[]`); der echte Worker-Hauptkanal wird weiterhin automatisch anhand der Bot-Nachrichten erkannt und geschützt.
+- **Doku:** Moderator-Roster, Discord-Setup-Projektübersicht/Bedienung angepasst.
+- **Hinweis:** In Cloudflare kann `DISCORD_EXTRA_CHANNELS` geleert/gelöscht werden (wird ignoriert); `DISCORD_CHANNEL_ID` muss auf den gewünschten THE-FALLEN-Kanal zeigen (z. B. `🎯・zvz-planung`).
+
 ### 2026-12-19 – Prio je Waffe (individuell 0–10) + Discord-Setup `--fresh-channels`
 
 - **Prio je Waffe:** Datenmodell `weapons: [{ name, prio }]` (max. 3, jede Waffe eigene Prio 0–10, unabhängig; alte String-Listen + Spieler-Prio werden automatisch migriert). Worker `/prio` `save` validiert `bad_weapon_prio` und speichert Objekte; `prioLoad`/`prioPublic` normalisieren (`prioCleanWeapons`).

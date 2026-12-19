@@ -62,7 +62,7 @@ Der Build setzt **pro Rolle nur so viele Slots**, wie die Vorgabe für die aktue
 
 Der Schalter **Discord** (neben „Historie +1") steuert, ob die Comp-Nachricht gepflegt wird; Standard ist an.
 
-Alle Meldungen gehen an **alle Zielkanäle**: `DISCORD_CHANNEL_ID` (Hauptkanal) plus `DISCORD_EXTRA_CHANNELS` (Komma/Leerzeichen). Ohne die Variable geht es zusätzlich an `1577630434454536265`. Ist keine Kanal-ID gesetzt, fällt der Worker auf DMs an `DISCORD_USER_ID` zurück.
+Alle Meldungen gehen **nur noch an `DISCORD_CHANNEL_ID`** (Hauptkanal). `DISCORD_EXTRA_CHANNELS` und der frühere Default-Extra-Kanal `1577630434454536265` werden nicht mehr bespielt (seit Worker `2026-12-19-6`; Variable in Cloudflare bei Bedarf leeren/löschen). Ist keine Kanal-ID gesetzt, fällt der Worker auf DMs an `DISCORD_USER_ID` zurück.
 
 Comp- und Todesmeldungen werden **pro Kanal** gepostet und aktualisiert (eigene Message-ID je Kanal). Schlägt ein Kanal fehl, gehen die anderen trotzdem raus; `/comp` meldet das als `partial:true` mit `channels[]`.
 

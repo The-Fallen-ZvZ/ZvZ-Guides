@@ -45,9 +45,9 @@
    Bindings:
      MOD_KEY            (Pflicht, Moderatoren-Key)
      DISCORD_TOKEN      (Pflicht für Meldungen)
-     DISCORD_CHANNEL_ID (Pflicht, Haupt-Zielkanal für Feedback/Anmeldungen/Todeswarnungen)
-     DISCORD_EXTRA_CHANNELS (optional, weitere Kanal-IDs, getrennt durch Komma/Leerzeichen)
-                            Comp- und Todesmeldungen gehen an ALLE Kanäle.
+     DISCORD_CHANNEL_ID (Pflicht, einziger Zielkanal für Feedback/Anmeldungen/Comp/Todeswarnungen)
+     DISCORD_EXTRA_CHANNELS wird NICHT mehr verwendet (alte Extra-/Fallback-Kanäle werden nicht
+                            mehr bespielt; Variable in Cloudflare bei Bedarf leeren/löschen).
      DISCORD_USER_ID    (optional, nur Fallback-DM wenn keine Kanal-ID gesetzt ist)
      ALERT_GUILD        (optional, Gilden-ID für den Cron; Standard ist The-Fallen)
      FEEDBACK_TF        (Pflicht, KV; dient auch als Cache für Tode)
@@ -524,7 +524,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-5';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-6';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -546,12 +546,10 @@ function discordAuth(env) {
   };
 }
 
-/** Alle Zielkanaele: DISCORD_CHANNEL_ID plus weitere IDs (Komma/Leerzeichen). */
-const DEFAULT_EXTRA_CHANNELS = '1577630434454536265'; // zusätzlicher Zielkanal, falls DISCORD_EXTRA_CHANNELS fehlt
+/** Zielkanal: ausschliesslich DISCORD_CHANNEL_ID (kein Extra-/Fallback-Kanal mehr). */
 function channelIds(env) {
-  const extra = env.DISCORD_EXTRA_CHANNELS || DEFAULT_EXTRA_CHANNELS;
-  const raw = [env.DISCORD_CHANNEL_ID, extra].filter(Boolean).join(',');
-  return [...new Set(raw.split(/[,\s;]+/).map(s => s.trim()).filter(s => /^\d{5,25}$/.test(s)))];
+  const main = String(env.DISCORD_CHANNEL_ID || '').trim();
+  return /^\d{5,25}$/.test(main) ? [main] : [];
 }
 
 /** Eine Nachricht in einen Kanal posten (Text und/oder Embeds). 1 = ok, 0 = fehlgeschlagen. */
