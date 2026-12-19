@@ -524,7 +524,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-4';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-5';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -3030,7 +3030,7 @@ async function prioLoad(env) {
       const n = Math.round(Number(p.prio));
       p.prio = Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : null;
     }
-    p.weapons = Array.isArray(p.weapons) ? p.weapons.map(w => String(w || '').trim()).filter(Boolean).slice(0, PRIO_MAX_WEAPONS) : [];
+    p.weapons = prioCleanWeapons(p.weapons, p.prio === undefined ? null : p.prio);
     p.updatedAt = Number(p.updatedAt) || 0;
     p.updatedBy = p.updatedBy || null;
     p.signupCount = Math.max(0, Number(p.signupCount) || 0);
@@ -3038,6 +3038,28 @@ async function prioLoad(env) {
   }
   return st;
 }
+/** Waffenliste normalisieren: [{ name, prio }] (alte String-Listen erben die Spieler-Prio als Startwert). */
+function prioCleanWeapons(list, fallback) {
+  const out = []; const seen = new Set();
+  (Array.isArray(list) ? list : []).slice(0, PRIO_MAX_WEAPONS).forEach(w => {
+    let name = ''; let pr = null;
+    if (w && typeof w === 'object') {
+      name = String(w.name || '').trim().slice(0, 60);
+      pr = (w.prio === null || w.prio === undefined || w.prio === '') ? null : Math.round(Number(w.prio));
+    } else {
+      name = String(w || '').trim().slice(0, 60);
+      pr = (fallback === null || fallback === undefined || fallback === '') ? null : Math.round(Number(fallback));
+    }
+    if (!name) return;
+    const k = name.toLowerCase();
+    if (seen.has(k)) return;
+    seen.add(k);
+    if (pr !== null && (!Number.isFinite(pr) || pr < 0 || pr > 10)) pr = null;
+    out.push({ name, prio: pr });
+  });
+  return out;
+}
+
 async function prioSave(env, st) {
   st.updatedAt = Date.now();
   await env.FEEDBACK_TF.put(PRIO_KEY, JSON.stringify(st));
@@ -3268,7 +3290,7 @@ function prioPublic(st) {
   const players = Object.values(st.players).map(p => ({
     name: p.name,
     prio: p.prio === undefined ? null : p.prio,
-    weapons: p.weapons || [],
+    weapons: prioCleanWeapons(p.weapons || [], null),
     updatedAt: p.updatedAt || 0,
     updatedBy: p.updatedBy || null,
     signupCount: Number(p.signupCount) || 0,
@@ -3332,12 +3354,18 @@ async function handlePrio(request, env, url) {
       prio = Math.round(Number(prio));
       if (!Number.isFinite(prio) || prio < 0 || prio > 10) return rosterJson({ error: 'bad_prio', hint: 'Prio muss zwischen 0 und 10 liegen.' }, 400);
     }
-    const weapons = Array.isArray(body.weapons) ? body.weapons.map(w => String(w || '').trim().slice(0, 60)).filter(Boolean) : [];
-    const uniq = [...new Set(weapons)];
-    if (uniq.length > PRIO_MAX_WEAPONS) return rosterJson({ error: 'too_many_weapons', hint: 'Maximal ' + PRIO_MAX_WEAPONS + ' Waffen wählen.' }, 400);
+    const weaponsRaw = Array.isArray(body.weapons) ? body.weapons : [];
+    if (weaponsRaw.length > PRIO_MAX_WEAPONS) return rosterJson({ error: 'too_many_weapons', hint: 'Maximal ' + PRIO_MAX_WEAPONS + ' Waffen wählen.' }, 400);
+    const weapons = prioCleanWeapons(weaponsRaw, null);
+    for (const w of weaponsRaw) {
+      if (w && typeof w === 'object' && w.prio !== null && w.prio !== undefined && w.prio !== '') {
+        const wp = Math.round(Number(w.prio));
+        if (!Number.isFinite(wp) || wp < 0 || wp > 10) return rosterJson({ error: 'bad_weapon_prio', hint: 'Prio je Waffe muss zwischen 0 und 10 liegen.' }, 400);
+      }
+    }
     const p = prioPlayer(st, name, true);
     p.prio = prio;
-    p.weapons = uniq;
+    p.weapons = weapons;
     p.updatedAt = Date.now();
     p.updatedBy = prioCleanName(body.by) || 'Mod';
     await prioSave(env, st);

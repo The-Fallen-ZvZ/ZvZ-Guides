@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-4">
+<meta name="app-version" content="2026-12-19-5">
 <script>
 (function(){
     try{
@@ -903,6 +903,20 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
 #rb-stats{font-variant-numeric:tabular-nums}
 #rb-stats b{color:var(--fg)}
 @media(max-width:700px){.rb-slot .why{display:none}.rb-manbar select{max-width:none}}
+/* Prio je Waffe */
+.pr-wrow{display:flex;align-items:center;gap:9px;border:var(--bw) solid var(--ln);border-radius:10px;padding:7px 9px;margin:6px 0;background:var(--bg)}
+.pr-wrow .alb-ico{width:34px;height:34px}
+.pr-wrow .nm{flex:1 1 110px;min-width:0;font-size:.82rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-wrow input[type=range]{flex:2 1 130px;min-width:90px;accent-color:#c4a1ff;cursor:pointer}
+.pr-wrow .val{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:30px;border-radius:8px;font-size:.88rem;font-weight:700;color:#111;font-variant-numeric:tabular-nums;flex:none}
+.pr-wrow .val.none{background:var(--hv);color:var(--mut)}
+.pr-wrow .rm{border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:1rem;padding:0 4px;flex:none}
+.pr-wrow .rm:hover{color:#ff6b6b}
+.pr-wpill{display:inline-flex;align-items:center;gap:0;position:relative}
+.pr-wpill .pr-ico{width:24px;height:24px}
+.pr-wpill em{font-style:normal;font-size:.6rem;font-weight:700;border-radius:999px;padding:0 4px;color:#111;margin-left:-5px;margin-top:-13px;position:relative;z-index:1;min-width:13px;text-align:center}
+.pr-wpill em.none{background:var(--hv);color:var(--mut);border:var(--bw) solid var(--ln)}
+.rb-chip .rb-wprio{font-style:normal;background:#c4a1ff;color:#111;border-radius:999px;font-size:.6rem;font-weight:700;padding:0 5px;margin-left:1px}
 </style></head><body>
 <div id="splash"><div id="splash-box"><img class="splash-logo" src="assets/the-fallen-banner.svg" alt=""><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><div class="splash-xmas">Winterfest</div><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
 <canvas id="snowfall" aria-hidden="true"></canvas>
@@ -3362,6 +3376,27 @@ const RB = (function(){
     const n = Number(r.prio);
     return Number.isFinite(n) ? n : null;
   }
+  function prioWeaponMap(name){
+    const r = prioRec(name);
+    return r && r.weaponPrios ? r.weaponPrios : null;
+  }
+  function weaponPrioFromMap(wm, w, fallback){
+    if (wm) {
+      const keys = [String(canon(w) || '').trim().toLowerCase(), String(w || '').trim().toLowerCase()];
+      for (const k of keys) {
+        if (k && Object.prototype.hasOwnProperty.call(wm, k) && wm[k] !== null && wm[k] !== undefined) {
+          const n = Number(wm[k]);
+          if (Number.isFinite(n)) return n;
+        }
+      }
+    }
+    if (fallback !== null && fallback !== undefined && Number.isFinite(Number(fallback))) return Number(fallback);
+    return null;
+  }
+  function prioWeapon(name, w){
+    const r = prioRec(name);
+    return weaponPrioFromMap(r ? r.weaponPrios : null, w, r ? r.prio : null);
+  }
   async function loadPrio(){
     if (S.prioAt && Date.now() - S.prioAt < 5 * 60 * 1000) return;   // hoechstens 1x pro 5 Min (Kosten sparen)
     try {
@@ -3373,7 +3408,18 @@ const RB = (function(){
       if (!data || !Array.isArray(data.players)) return;
       const map = {};
       data.players.forEach(x => {
-        if (x && x.name) map[String(x.name).trim().toLowerCase()] = { prio: x.prio ?? null, weapons: x.weapons || [], signupCount: x.signupCount || 0, inSignup: !!x.inSignup };
+        if (!x || !x.name) return;
+        const wm = {};
+        (Array.isArray(x.weapons) ? x.weapons : []).forEach(w => {
+          if (w && typeof w === 'object' && w.name) {
+            const pv = (w.prio === null || w.prio === undefined || w.prio === '') ? null : Number(w.prio);
+            wm[String(w.name).trim().toLowerCase()] = Number.isFinite(pv) ? pv : null;
+          } else if (typeof w === 'string' && w.trim()) {
+            const pv = (x.prio === null || x.prio === undefined) ? null : Number(x.prio);
+            wm[w.trim().toLowerCase()] = Number.isFinite(pv) ? pv : null;
+          }
+        });
+        map[String(x.name).trim().toLowerCase()] = { prio: x.prio ?? null, weaponPrios: wm, weapons: x.weapons || [], signupCount: x.signupCount || 0, inSignup: !!x.inSignup };
       });
       const had = Object.keys(S.prioMap).length;
       S.prioMap = map; S.prioAt = Date.now();
@@ -3418,7 +3464,8 @@ const RB = (function(){
     }
 
     if (p.tentative) s -= 22;
-    if (p.prio !== null && p.prio !== undefined && Number.isFinite(Number(p.prio))) s += (Math.max(0, Math.min(10, Number(p.prio))) - 5) * 1.8;
+    const wp = weaponPrioFromMap(p.weaponPrios || null, w, p.prio);
+    if (wp !== null && Number.isFinite(wp)) s += (Math.max(0, Math.min(10, wp)) - 5) * 1.8;
     if (callerSlot) s += p.caller ? 45 : -25;
     if (total === 0) s -= 5;
     s += deathScore(p);
@@ -3475,7 +3522,8 @@ const RB = (function(){
     if (hw) bits.push(hw+'× gespielt');
     else if (total && familyHist(p,w)) bits.push(familyHist(p,w)+'× Rolle');
     if (slot.tier === 'reserve') bits.push('Reserve');
-    if (p.prio !== null && p.prio !== undefined) bits.push('Prio ' + p.prio + '/10');
+    const pv = weaponPrioFromMap(p.weaponPrios || null, w, p.prio);
+    if (pv !== null) bits.push('Prio ' + pv + '/10');
     return { text: bits.join(' · '), head };
   }
 
@@ -3924,6 +3972,7 @@ const RB = (function(){
       hist: S.hist[p.name] || {},
       tentative: p.tentative,
       prio: prioNum(p.name),
+      weaponPrios: prioWeaponMap(p.name),
       deaths: S.deaths[p.name]
     }));
 
@@ -4804,7 +4853,8 @@ const RB = (function(){
       const hist = S.hist[p.name] || {};
       const chips = (p.prefs || []).map(w => {
         const n = hist[canon(w)] || 0;
-        return `<span class="rb-chip" style="border-left-color:${ROLE_COLOR[roleOf(w)] || '#888'}" title="${esc(roleOf(w))} · ${n} Einsätze">${weaponIconHTML(w)}<span>${esc(w)}</span>${n ? `<b>${n}</b>` : ''}</span>`;
+        const pv = prioWeapon(p.name, w);
+        return `<span class="rb-chip" style="border-left-color:${ROLE_COLOR[roleOf(w)] || '#888'}" title="${esc(roleOf(w))} · ${n} Einsätze${pv !== null ? ' · Prio ' + pv + '/10' : ''}">${weaponIconHTML(w)}<span>${esc(w)}</span>${pv !== null ? `<em class="rb-wprio">${pv}</em>` : ''}${n ? `<b>${n}</b>` : ''}</span>`;
       }).join('');
       const total = Object.values(hist).reduce((a,b) => a+b, 0);
       const pref0 = (p.prefs || [])[0];
@@ -4826,7 +4876,7 @@ const RB = (function(){
           <span class="rb-nm">${esc(p.name)}</span>
           ${p.manual ? '<span class="rb-tag" title="Ohne AlbionZvZ-Anmeldung eingetragen">manuell</span>' : ''}
           ${p.discord ? '<span class="rb-tag" style="border-color:#5865f2;color:#8ea1ff" title="Anmeldung über die Discord-Comp-Nachricht (Dropdown)">Discord</span>' : ''}
-          ${prioNum(p.name) !== null ? `<span class="rb-tag" style="border-color:#c4a1ff;color:#c4a1ff" title="Selbst eingetragene Prio (0-10) - zaehlt bei der Zuteilung">Prio ${prioNum(p.name)}/10</span>` : ''}
+          ${(() => { const wm = prioWeaponMap(p.name); const hasWP = !!(wm && Object.values(wm).some(v => v !== null && v !== undefined)); return (prioNum(p.name) !== null && !hasWP) ? `<span class="rb-tag" style="border-color:#c4a1ff;color:#c4a1ff" title="Allgemeine Prio (alte Daten)">Prio ${prioNum(p.name)}/10</span>` : ''; })()}
           ${p.name === (S.event || {}).shotCaller ? '<span class="tag" style="border-color:#c4a1ff;color:#c4a1ff">Caller</span>' : ''}
           <span class="rb-seat ${sl ? '' : 'bench'}">${seat}</span>
           ${p.manual ? `<button class="rb-del" data-del="${esc(p.name)}" title="Manuellen Eintrag entfernen">×</button>` : ''}
@@ -4869,7 +4919,7 @@ const RB = (function(){
           const role = roleOf(sl.weapons[0]);
           const c = ROLE_COLOR[role] || '#888';
           const empty = !sl.player;
-          const why = sl.player && !sl.manual && S.builtAt ? reasonFor({ prefs: (S.players.find(x => x.name === sl.player) || {}).prefs || [], hist: S.hist[sl.player] || {}, caller: sl.player === (S.event||{}).shotCaller, prio: prioNum(sl.player) }, sl, sl.pick).head : '';
+          const why = sl.player && !sl.manual && S.builtAt ? reasonFor({ prefs: (S.players.find(x => x.name === sl.player) || {}).prefs || [], hist: S.hist[sl.player] || {}, caller: sl.player === (S.event||{}).shotCaller, prio: prioNum(sl.player), weaponPrios: prioWeaponMap(sl.player) }, sl, sl.pick).head : '';
           return `<div class="rb-slot ${empty ? 'empty' : ''} ${sl.manual ? 'man' : ''}" data-pi="${pi}" data-si="${si}" style="--rc:${c}" title="${esc(role)}${sl.caller ? ' · Caller-Slot' : ''}">
             <span class="sl-ico">${weaponIconHTML(w0)}</span>
             <div class="sl-main">
@@ -4961,7 +5011,7 @@ const RB = (function(){
   function pickFor(name, slot, tier){
     const p = S.players.find(x => x.name === name);
     if (!p) return slot.weapons[0] || null;
-    return bestPick({ name, prefs: p.prefs, hist: S.hist[name] || {}, caller: name === (S.event||{}).shotCaller, tentative: p.tentative, prio: prioNum(name) },
+    return bestPick({ name, prefs: p.prefs, hist: S.hist[name] || {}, caller: name === (S.event||{}).shotCaller, tentative: p.tentative, prio: prioNum(name), weaponPrios: prioWeaponMap(name) },
       { weapons: slot.weapons, caller: slot.caller, tier }).pick;
   }
 
@@ -4979,14 +5029,14 @@ const RB = (function(){
   function openPick(pi, si){
     const slot = S.parties[pi].slots[si];
     const cands = S.players.filter(p => !findSlot(p.name))
-      .map(p => ({ p, bp: bestPick({ name:p.name, prefs:p.prefs, hist:S.hist[p.name] || {}, caller:p.name === (S.event||{}).shotCaller, tentative:p.tentative, prio:prioNum(p.name) },
+      .map(p => ({ p, bp: bestPick({ name:p.name, prefs:p.prefs, hist:S.hist[p.name] || {}, caller:p.name === (S.event||{}).shotCaller, tentative:p.tentative, prio:prioNum(p.name), weaponPrios:prioWeaponMap(p.name) },
         { weapons:slot.weapons, caller:slot.caller, tier:S.parties[pi].tier }) }))
       .filter(c => c.bp.score > NO_MATCH + 1)
       .sort((a,b) => b.bp.score - a.bp.score);
 
     const rows = cands.map(c => {
-      const r = reasonFor({ prefs:c.p.prefs, hist:S.hist[c.p.name] || {}, caller:false, prio:c.p.prio }, slot, c.bp.pick);
-      const pi2 = prioNum(c.p.name);
+      const r = reasonFor({ prefs:c.p.prefs, hist:S.hist[c.p.name] || {}, caller:false, prio:c.p.prio, weaponPrios:c.p.weaponPrios }, slot, c.bp.pick);
+      const pi2 = prioWeapon(c.p.name, c.bp.pick || slot.weapons[0]);
       return `<div class="rb-pick" data-name="${esc(c.p.name)}">
         ${weaponIconHTML(c.bp.pick || slot.weapons[0], 'lg')}
         <span style="min-width:0"><b>${esc(c.p.name)}</b>${pi2 !== null ? ` <span class="rb-tag" style="border-color:#c4a1ff;color:#c4a1ff">Prio ${pi2}/10</span>` : ''}${slot.weapons.length > 1 && c.bp.pick ? ` <span class="mut" style="font-size:.72rem">→ ${esc(c.bp.pick)}</span>` : ''}
@@ -8346,7 +8396,7 @@ const PRIO = (function(){
     state: null, guild: [], guildAt: 0, roles: null,
     filter: '', sort: 'prio',
     sel: null,
-    draft: { prio: null, weapons: [] }
+    draft: { weapons: [] }
   };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const byId = id => document.getElementById(id);
@@ -8447,10 +8497,24 @@ const PRIO = (function(){
     return [...map.values()];
   }
 
+  function normWeapons(list, fallback){
+    const out = []; const seen = new Set();
+    (Array.isArray(list) ? list : []).slice(0, 3).forEach(w => {
+      let name = ''; let pr = null;
+      if (w && typeof w === 'object') { name = String(w.name || '').trim(); pr = (w.prio === null || w.prio === undefined || w.prio === '') ? null : Math.round(Number(w.prio)); }
+      else { name = String(w || '').trim(); pr = (fallback === null || fallback === undefined || fallback === '') ? null : Math.round(Number(fallback)); }
+      if (!name) return;
+      const k = name.toLowerCase(); if (seen.has(k)) return; seen.add(k);
+      if (pr !== null && (!Number.isFinite(pr) || pr < 0 || pr > 10)) pr = null;
+      out.push({ name, prio: pr });
+    });
+    return out;
+  }
+
   function syncDraftFromState(){
     const p = allPlayers().find(x => x.name === S.sel);
-    if (!p) { S.sel = null; S.draft = { prio: null, weapons: [] }; return; }
-    S.draft = { prio: p.prio === undefined ? null : p.prio, weapons: Array.isArray(p.weapons) ? p.weapons.slice(0, 3) : [] };
+    if (!p) { S.sel = null; S.draft = { weapons: [] }; return; }
+    S.draft = { weapons: normWeapons(p.weapons, p.prio) };
   }
 
   async function load(opts){
@@ -8479,7 +8543,7 @@ const PRIO = (function(){
 
   function page(){
     return `<h1>Prio &amp; Anmeldung</h1>
-      <p class="s">Selbst eingetragene Priorität (0–10) und Waffenauswahl der Spieler sowie Rollen per Reaktion. Die <b>ZvZ-Anmeldung läuft direkt über die Comp-Nachricht</b> in Discord (Dropdown „Rolle / Waffe“). Die Prio fließt in die Zuteilung des Roster-Brains ein (0 = niedrig, 10 = höchste; max. ±9 Punkte).</p>
+      <p class="s">Selbst eingetragene <b>Prio je Waffe (0–10)</b> und Waffenauswahl der Spieler sowie Rollen per Reaktion. Die <b>ZvZ-Anmeldung läuft direkt über die Comp-Nachricht</b> in Discord (Dropdown „Rolle / Waffe“). Jede Waffe eines Spielers hat eine eigene Prio und fließt so in die Zuteilung des Roster-Brains ein (max. ±9 Punkte je Waffe).</p>
       <div class="rb-bar">
         <button class="b" onclick="PRIO.refresh()">Aktualisieren</button>
         <span id="pr-status" class="mut" style="font-size:.8rem"></span>
@@ -8567,19 +8631,28 @@ const PRIO = (function(){
     renderAll();
   }
 
+  function weaponRatings(p){
+    const ws = normWeapons(p.weapons, p.prio);
+    const vals = ws.map(w => w.prio).filter(v => v !== null && v !== undefined).map(Number);
+    if (vals.length) return vals;
+    if (p.prio !== null && p.prio !== undefined) return [Number(p.prio)];
+    return [];
+  }
+
   function renderKpis(){
     const el = byId('pr-kpis'); const dist = byId('pr-dist');
     if (!el || !dist) return;
     const players = allPlayers();
-    const withPrio = players.filter(p => p.prio !== null && p.prio !== undefined);
-    const sum = withPrio.reduce((a, p) => a + Number(p.prio), 0);
-    const avg = withPrio.length ? (sum / withPrio.length).toFixed(1).replace('.', ',') : '–';
+    const ratings = [];
+    let playersWith = 0;
+    players.forEach(p => { const vals = weaponRatings(p); if (vals.length) playersWith++; vals.forEach(v => ratings.push(v)); });
+    const sum = ratings.reduce((a, v) => a + v, 0);
+    const avg = ratings.length ? (sum / ratings.length).toFixed(1).replace('.', ',') : '–';
     const totalSignups = players.reduce((a, p) => a + Number(p.signupCount || 0), 0);
-    const cur = (S.state && S.state.signup && S.state.signup.count) || 0;
-    el.innerHTML = `<span>Spieler mit Prio: <b>${withPrio.length}</b></span><span>Ø Prio: <b>${avg}</b></span><span>Aktuelle Runde: <b>${cur}</b> angemeldet</span><span>Anmeldungen gesamt: <b>${totalSignups}</b></span><span>Spieler gesamt: <b>${players.length}</b></span>`;
-    const counts = Array.from({length:11}, (_, i) => withPrio.filter(p => Number(p.prio) === i).length);
+    el.innerHTML = `<span>Spieler mit Waffen-Prio: <b>${playersWith}</b></span><span>Ø Waffen-Prio: <b>${avg}</b></span><span>Bewertungen: <b>${ratings.length}</b></span><span>Anmeldungen gesamt: <b>${totalSignups}</b></span><span>Spieler gesamt: <b>${players.length}</b></span>`;
+    const counts = Array.from({length:11}, (_, i) => ratings.filter(v => v === i).length);
     const max = Math.max(1, ...counts);
-    dist.innerHTML = counts.map((c, i) => `<div class="bar" title="Prio ${i}: ${c} Spieler"><b>${c || ''}</b><i style="height:${c ? Math.max(4, Math.round(c / max * 34)) : 2}px;background:${prioColor(i)};opacity:${c ? 0.85 : 0.25}"></i><span>${i}</span></div>`).join('');
+    dist.innerHTML = counts.map((c, i) => `<div class="bar" title="Prio ${i}: ${c} Waffen-Bewertung(en)"><b>${c || ''}</b><i style="height:${c ? Math.max(4, Math.round(c / max * 34)) : 2}px;background:${prioColor(i)};opacity:${c ? 0.85 : 0.25}"></i><span>${i}</span></div>`).join('');
   }
 
   function renderList(){
@@ -8587,20 +8660,25 @@ const PRIO = (function(){
     const q = S.filter.trim().toLowerCase();
     const all = allPlayers();
     let list = all.filter(p => !q || p.name.toLowerCase().includes(q));
+    const rankOf = p => { const vals = weaponRatings(p); return vals.length ? Math.max(...vals) : -1; };
     if (S.sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'de'));
     else if (S.sort === 'signups') list.sort((a, b) => (Number(b.signupCount) - Number(a.signupCount)) || a.name.localeCompare(b.name, 'de'));
-    else list.sort((a, b) => { const ap = a.prio === null ? -1 : a.prio, bp = b.prio === null ? -1 : b.prio; return (bp - ap) || a.name.localeCompare(b.name, 'de'); });
+    else list.sort((a, b) => (rankOf(b) - rankOf(a)) || a.name.localeCompare(b.name, 'de'));
     const cnt = byId('pr-count'); if (cnt) cnt.textContent = list.length + (q ? ' / ' + all.length : '');
     if (!list.length){ el.innerHTML = '<p class="rb-msg">' + (S.loading ? 'Lade Spieler.' : 'Kein Spieler gefunden.') + '</p>'; return; }
-    el.innerHTML = list.map(p => `<div class="pr-row ${S.sel === p.name ? 'on' : ''}" data-name="${esc(p.name)}">
+    el.innerHTML = list.map(p => {
+      const ws = normWeapons(p.weapons, p.prio);
+      const wIcons = ws.map(w => `<span class="pr-wpill" title="${esc(w.name)}${w.prio !== null ? ' · Prio ' + w.prio + '/10' : ''}">${ico(w.name)}${w.prio !== null ? `<em style="background:${prioColor(w.prio)}">${w.prio}</em>` : '<em class="none">–</em>'}</span>`).join('');
+      return `<div class="pr-row ${S.sel === p.name ? 'on' : ''}" data-name="${esc(p.name)}">
         ${p.inSignup ? '<span class="pr-dot" title="Für die aktuelle Runde angemeldet"></span>' : ''}
         <span class="nm">${esc(p.name)}</span>
         <span class="meta">
-          <span class="pr-icons">${(p.weapons || []).slice(0, 3).map(w => ico(w)).join('')}</span>
+          <span class="pr-icons">${wIcons}</span>
           <span class="pr-sign" title="Abgeschlossene Anmeldungen">${Number(p.signupCount) ? '✅ ' + Number(p.signupCount) : ''}</span>
-          ${pill(p.prio)}
+          ${!ws.length ? pill(p.prio) : ''}
         </span>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     el.querySelectorAll('.pr-row').forEach(row => row.addEventListener('click', () => select(row.dataset.name)));
   }
 
@@ -8609,14 +8687,20 @@ const PRIO = (function(){
   function renderEditor(){
     const el = byId('pr-editor'); if (!el) return;
     const selCnt = byId('pr-sel-count'); if (selCnt) selCnt.textContent = S.sel || '';
-    if (!S.sel){ el.innerHTML = '<p class="rb-msg">Links einen Spieler wählen, um Prio (0–10) und Waffen einzutragen.</p>'; return; }
+    if (!S.sel){ el.innerHTML = '<p class="rb-msg">Links einen Spieler wählen, um Waffen und je Waffe eine eigene Prio (0–10) einzutragen.</p>'; return; }
     const p = allPlayers().find(x => x.name === S.sel) || { name: S.sel, prio: null, weapons: [], signupCount: 0, updatedAt: 0 };
-    const prio = S.draft.prio;
-    const weapons = S.draft.weapons || [];
-    const chosen = weapons.map(w => `<span class="rb-chip" style="border-left-color:${wcatColor(w)}">${ico(w)} ${esc(w)} <span class="x" data-rm="${esc(w)}" title="Waffe entfernen">×</span></span>`).join('');
+    const weapons = normWeapons(S.draft.weapons, null);
+    S.draft.weapons = weapons;
+    const chosen = weapons.map((w, i) => `<div class="pr-wrow">
+        ${ico(w.name, 'big')}
+        <span class="nm">${esc(w.name)}</span>
+        <input type="range" min="0" max="10" step="1" value="${w.prio === null ? 5 : w.prio}" data-wi="${i}" aria-label="Prio für ${esc(w.name)} 0 bis 10">
+        <span class="val ${w.prio === null ? 'none' : ''}" data-wval="${i}" style="${w.prio === null ? '' : 'background:' + prioColor(w.prio)}">${w.prio === null ? '–' : w.prio}</span>
+        <button type="button" class="rm" data-rm="${esc(w.name)}" title="Waffe entfernen">×</button>
+      </div>`).join('');
     const cats = Object.entries(WEAPON_CATS || {}).map(([cat, def]) => {
       const btns = (def.items || []).map(w => {
-        const on = weapons.includes(w);
+        const on = weapons.some(x => x.name === w);
         const dis = !on && weapons.length >= 3;
         return `<button type="button" class="pr-wbtn ${on ? 'on' : ''} ${dis ? 'dis' : ''}" data-w="${esc(w)}" ${dis ? 'disabled' : ''} title="${esc(w)}">${ico(w)}<span>${esc(w)}</span></button>`;
       }).join('');
@@ -8626,14 +8710,14 @@ const PRIO = (function(){
       <div class="pr-prio-head">
         <div>
           <div class="mut" style="font-size:.68rem;text-transform:uppercase;letter-spacing:.06em">${esc(p.name)}</div>
-          <div style="display:flex;align-items:baseline;gap:8px"><span class="pr-prio-big" id="pr-big" style="color:${prio === null ? 'var(--mut)' : prioColor(prio)}">${prio === null ? '–' : prio}</span><span class="mut" style="font-size:.8rem">/ 10 Prio</span></div>
+          <div style="font-size:1.02rem;font-weight:700">Prio je Waffe <span class="mut" style="font-weight:400;font-size:.78rem">· 0 = niedrig, 10 = höchste</span></div>
         </div>
-        <div class="mut" style="margin-left:auto;font-size:.72rem;text-align:right">${Number(p.signupCount) ? `Anmeldungen: <b style="color:var(--fg)">${Number(p.signupCount)}</b><br>` : ''}${p.updatedAt ? `zuletzt: ${esc(p.updatedBy || 'Mod')} · ${esc(fmtTime(p.updatedAt))}` : ''}${prio === null ? '<br>Prio noch nicht gesetzt' : ''}</div>
+        <div class="mut" style="margin-left:auto;font-size:.72rem;text-align:right">${Number(p.signupCount) ? `Anmeldungen: <b style="color:var(--fg)">${Number(p.signupCount)}</b><br>` : ''}${p.updatedAt ? `zuletzt: ${esc(p.updatedBy || 'Mod')} · ${esc(fmtTime(p.updatedAt))}` : ''}</div>
       </div>
-      <input type="range" id="pr-range" class="pr-slider" min="0" max="10" step="1" value="${prio === null ? 5 : prio}" aria-label="Prio 0 bis 10">
-      <div class="pr-nums">${Array.from({length:11}, (_, i) => `<button type="button" class="pr-num ${prio === i ? 'on' : ''}" data-p="${i}">${i}</button>`).join('')}<button type="button" class="b small" id="pr-clear" style="margin-left:6px">Prio leeren</button></div>
-      <h4>Meine Waffen <span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">· max. 3 – werden bei der Zuteilung bevorzugt</span></h4>
-      <div class="pr-chosen" id="pr-chosen">${chosen || '<span class="rb-msg">Noch keine Waffe gewählt.</span>'}</div>
+      <h4>Meine Waffen <span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">· max. 3 – jede Waffe hat ihre eigene Prio (unabhängig)</span></h4>
+      <div id="pr-chosen">${chosen || '<p class="rb-msg" style="margin:2px 0 8px">Noch keine Waffe gewählt – unten hinzufügen, dann Regler je Waffe setzen.</p>'}</div>
+      <div style="margin:2px 0 8px"><button type="button" class="b small" id="pr-clear">Alle Waffen-Prios leeren</button></div>
+      <h4>Waffe hinzufügen / entfernen <span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">· Klick auf eine Waffe</span></h4>
       <div>${cats}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center">
         <button class="b" id="pr-save" style="border-color:#5fd38a;color:#5fd38a">Speichern</button>
@@ -8641,10 +8725,8 @@ const PRIO = (function(){
         <button class="b small" id="pr-remove" style="margin-left:auto;border-color:#ff6b6b;color:#ff6b6b" title="Kompletten Prio-Eintrag dieses Spielers löschen">Eintrag löschen</button>
         <span id="pr-edit-msg" class="mut" style="font-size:.78rem"></span>
       </div>`;
-    const range = byId('pr-range');
-    if (range) range.addEventListener('input', () => slide(range.value));
-    el.querySelectorAll('.pr-num[data-p]').forEach(b => b.addEventListener('click', () => setPrio(Number(b.dataset.p))));
-    const clr = byId('pr-clear'); if (clr) clr.addEventListener('click', () => setPrio(null));
+    el.querySelectorAll('input[type=range][data-wi]').forEach(r => r.addEventListener('input', () => slideWeapon(Number(r.dataset.wi), r.value)));
+    const clr = byId('pr-clear'); if (clr) clr.addEventListener('click', () => { (S.draft.weapons || []).forEach(w => { w.prio = null; }); renderEditor(); });
     el.querySelectorAll('.pr-wbtn[data-w]').forEach(b => b.addEventListener('click', () => toggleWeapon(b.dataset.w)));
     el.querySelectorAll('[data-rm]').forEach(x => x.addEventListener('click', () => toggleWeapon(x.dataset.rm)));
     const sv = byId('pr-save'); if (sv) sv.addEventListener('click', save);
@@ -8684,35 +8766,33 @@ const PRIO = (function(){
     const p = allPlayers().find(x => x.name === name);
     if (!p) return;
     S.sel = p.name;
-    S.draft = { prio: p.prio === undefined ? null : p.prio, weapons: Array.isArray(p.weapons) ? p.weapons.slice(0, 3) : [] };
+    S.draft = { weapons: normWeapons(p.weapons, p.prio) };
     renderList(); renderEditor();
   }
-  function slide(v){
+  function slideWeapon(idx, v){
+    const w = (S.draft.weapons || [])[idx];
+    if (!w) return;
     const n = Math.round(Number(v));
     if (!Number.isFinite(n)) return;
-    S.draft.prio = Math.max(0, Math.min(10, n));
-    const big = byId('pr-big');
-    if (big) { big.textContent = S.draft.prio; big.style.color = prioColor(S.draft.prio); }
-    A('#pr-editor .pr-num').forEach(b => b.classList.toggle('on', Number(b.dataset.p) === S.draft.prio));
-  }
-  function setPrio(v){
-    S.draft.prio = (v === null || v === undefined || v === '') ? null : Math.max(0, Math.min(10, Math.round(Number(v))));
-    renderEditor();
+    w.prio = Math.max(0, Math.min(10, n));
+    const val = document.querySelector(`#pr-editor [data-wval="${idx}"]`);
+    if (val) { val.textContent = String(w.prio); val.classList.remove('none'); val.style.background = prioColor(w.prio); }
+    const msg = byId('pr-edit-msg'); if (msg) msg.textContent = '';
   }
   function toggleWeapon(w){
     if (!S.sel) return;
     const list = S.draft.weapons || (S.draft.weapons = []);
-    const i = list.indexOf(w);
+    const i = list.findIndex(x => x.name === w);
     if (i >= 0) list.splice(i, 1);
     else if (list.length >= 3){ const m = byId('pr-edit-msg'); if (m) m.textContent = 'Maximal 3 Waffen.'; return; }
-    else list.push(w);
+    else list.push({ name: w, prio: null });
     renderEditor();
   }
   async function save(){
     if (!S.sel || S.busy) return;
     S.busy = true; setEditMsg('Speichere…');
     try {
-      const data = await post('save', { name: S.sel, prio: S.draft.prio, weapons: (S.draft.weapons || []).slice(0, 3), by: 'Mod' });
+      const data = await post('save', { name: S.sel, prio: null, weapons: (S.draft.weapons || []).slice(0, 3).map(w => ({ name: w.name, prio: w.prio })), by: 'Mod' });
       S.state = data; S.notice = 'Gespeichert: ' + S.sel;
       renderAll(); setEditMsg('Gespeichert.');
     } catch(e){
@@ -8728,7 +8808,7 @@ const PRIO = (function(){
     S.busy = true;
     try {
       const data = await post('remove', { name: S.sel });
-      S.state = data; S.notice = 'Eintrag gelöscht: ' + S.sel; S.sel = null; S.draft = { prio: null, weapons: [] };
+      S.state = data; S.notice = 'Eintrag gelöscht: ' + S.sel; S.sel = null; S.draft = { weapons: [] };
       renderAll();
     } catch(e){ S.notice = 'Fehler: ' + e.message; renderAll(); }
     S.busy = false;
@@ -8763,12 +8843,12 @@ const PRIO = (function(){
   function setFilter(v){ S.filter = String(v || ''); renderList(); }
   function setSort(v){ S.sort = String(v || 'prio'); renderList(); }
   async function init(){
-    S.sel = null; S.draft = { prio: null, weapons: [] }; S.filter = ''; S.sort = 'prio'; S.notice = ''; S.error = ''; S.roles = null;
+    S.sel = null; S.draft = { weapons: [] }; S.filter = ''; S.sort = 'prio'; S.notice = ''; S.error = ''; S.roles = null;
     const q = byId('pr-q'); if (q) q.value = '';
     const so = byId('pr-sort'); if (so) so.value = 'prio';
     await load({});
   }
-  return { page, init, refresh, sync, newRound, setFilter, setSort, select, setPrio, slide, toggleWeapon, save, remove, rolesSync, rolesToggle };
+  return { page, init, refresh, sync, newRound, setFilter, setSort, select, slideWeapon, toggleWeapon, save, remove, rolesSync, rolesToggle };
 })();
 P['admin-prio'] = () => PRIO.page();
 I['admin-prio'] = () => PRIO.init();

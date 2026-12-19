@@ -508,7 +508,7 @@ Die Engine arbeitet zweistufig (erst Party 1 + 2, dann Reserve), setzt den Calle
 
 - Schwellen: **18** Punkte in der Haupt-Comp, **60** in der Reserve.
 - Der Caller ist gesetzt und löst keine Konflikte aus.
-- **Prio 0–10** (selbst eingetragen im Admin-Bereich `#admin-prio`, siehe [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio & Anmeldung]]): `(prio − 5) × 1,8` → max. ±9 Punkte; Wünsche bleiben stärker. Die Anmeldungen per Discord-Reaktion (Kanal `📋・anmeldung`, ✅) werden dort als Runden gezählt und angezeigt.
+- **Prio je Waffe 0–10** (im Admin-Bereich `#admin-prio`, siehe [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio, Anmeldung & Rollen]]): jede Waffe eines Spielers hat eine eigene Prio; `scoreWeapon` nutzt die Prio der jeweiligen Slot-Waffe mit `(prio − 5) × 1,8` → max. ±9 Punkte; Wünsche bleiben stärker. Waffen-Chips zeigen die Waffen-Prio klein an.
 - **Manuell 📌** (Website oder Discord-Befehle): überschreibt Auto und finale AlbionZvZ-Zuteilung für die betroffenen Spieler/Slots; Details im Abschnitt „Manuelle Zuteilung“.
 - Dummy-Spalten erlauben leere Slots.
 - Rollen außerhalb der Comp (Occult, Heron, Hoj, Infernal Staff, Riftglaive, Lifecursed) werden über `playstyle` der Familie zugeordnet.

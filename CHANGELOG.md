@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Prio je Waffe (individuell 0–10) + Discord-Setup `--fresh-channels`
+
+- **Prio je Waffe:** Datenmodell `weapons: [{ name, prio }]` (max. 3, jede Waffe eigene Prio 0–10, unabhängig; alte String-Listen + Spieler-Prio werden automatisch migriert). Worker `/prio` `save` validiert `bad_weapon_prio` und speichert Objekte; `prioLoad`/`prioPublic` normalisieren (`prioCleanWeapons`).
+- **Admin-Seite `#admin-prio`:** Editor mit Waffen-Zeilen (Icon, Name, eigener Schieberegler, Wert-Pille, ×), „Alle Waffen-Prios leeren“ statt globalem Regler; Liste zeigt pro Waffe Icon + Prio-Pille; KPIs/Verteilung zählen Waffen-Bewertungen.
+- **Roster-Brain:** `prioWeaponMap`/`weaponPrioFromMap`/`prioWeapon`; `loadPrio` baut `weaponPrios`-Map; `scoreWeapon`/`reasonFor` nutzen die Prio der jeweiligen Slot-Waffe (Fallback alte Spieler-Prio); Wunsch-Chips zeigen die Waffen-Prio (`rb-wprio`), Pick-Modal zeigt sie für die Slot-Waffe.
+- **Version:** `app-version` + `version.json` = `2026-12-19-5`, Worker-Version `2026-12-19-5`.
+- **Discord-Setup `--fresh-channels`** (`Bedienung.md`): löscht alle vorhandenen Kanäle/Kategorien außer geschützten IDs (Worker-Kanal, `protect_channel_ids`) und legt die neue Struktur frisch an; `plan --fresh-channels` zeigt die Löschliste, `apply --fresh-channels --yes` führt aus (Schutz wie `--prune`).
+- **Tests:** Worker-Mock: Migration String→Objekt, individuelle Prios 9/3 gespeichert und geladen, ungültige Waffen-Prio 12 → 400, 3 Waffen mit 7/leer/10; Inline-JS + Setup-Skript `node --check`/Validierung OK.
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-19_interactions_index.html`, `Backups/worker_2026-12-19_interactions.js` (Stand vor diesen Änderungen).
+
 ### 2026-12-19 – Anmeldung auf der Comp-Nachricht (Dropdown), Rollen per Reaktion, Gast-Sichtbarkeit
 
 - **Anmeldung + ZvZ-Planung verschmolzen:** Die Comp-Nachricht bekommt ein Discord-Select-Menü (`tf_signup`: Rollen/Waffen-Optionen aus der Event-Comp + „Abmelden“) und zeigt `📝 Discord-Anmeldungen (N): Name (Waffe)`. Neuer Endpoint `POST /discord/interactions` mit Ed25519-Signaturprüfung (`DISCORD_PUBLIC_KEY`, PING + Message-Component); Auswahl wird ephemer bestätigt, in `rb:dsignup:<scope>` gespeichert, erhöht beim ersten Eintrag je Event `signupCount` in der Prio-Liste und erscheint als Spieler (`discord: true`, `Discord`-Badge) im Roster (`/roster`), inkl. `discordSignups[]`. `compPayload`/`upsertCompMessage` speichern Basis-Content + `compmap:<msgId>` + Dropdown-Optionen (`rb:dsignupopts`, `rb:compcontent`) und hängen Anmeldeliste + Dropdown bei jedem Update erneut an; Seite sendet `signupOptions` in `POST /comp`.

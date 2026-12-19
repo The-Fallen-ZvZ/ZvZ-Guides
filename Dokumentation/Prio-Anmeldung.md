@@ -27,11 +27,12 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 - Dort **Interactions Endpoint URL** = `https://cool-morning-ff55.lukashamann4.workers.dev/discord/interactions` eintragen und speichern (Discord sendet einen PING; der Worker antwortet mit `{type:1}`).
 - Worker neu deployen; Seite neu laden (Comp-Nachricht einmal aktualisieren, damit das Dropdown angehängt wird).
 
-## Prio-System 0–10 und Waffen
+## Prio je Waffe (0–10)
 
-- Jeder Spieler hat: `prio` (0–10 oder leer), bis zu **3 Waffen** aus `WEAPON_CATS` (mit Albion-Icon), `signupCount`, `lastSignupAt`, `updatedAt`, `updatedBy`.
-- **Seite `#admin-prio`:** Spielerliste (Gilde + Prio-Einträge + Anmelder), Suche/Sortierung, Editor mit Schieberegler/Zahlenknöpfen, Waffenauswahl mit Icons, KPIs und 0–10-Verteilungsbalken.
-- **Roster-Brain:** lädt Prio über `GET /prio?sync=0` (höchstens 1× pro 5 Minuten, kein Discord-Aufruf); `scoreWeapon` addiert `(prio − 5) × 1,8` → max. ±9 Punkte; Badge/Begründung/Hinweis.
+- Jeder Spieler hat bis zu **3 Waffen** als `{ name, prio }` aus `WEAPON_CATS` (mit Albion-Icon) – **jede Waffe hat eine eigene, unabhängige Prio 0–10** (nicht mehr eine gemeinsame Spieler-Prio). Dazu `signupCount`, `lastSignupAt`, `updatedAt`, `updatedBy`.
+- **Migration alter Daten:** Alte Einträge mit `weapons: ["1H Mace", …]` und gemeinsamer `prio` werden beim Laden automatisch in `{ name, prio: altePrio }` umgewandelt; die alte Spieler-Prio bleibt nur als Fallback, bis neu gespeichert wird.
+- **Seite `#admin-prio`:** Spielerliste zeigt pro Waffe Icon + farbige Prio-Pille (`–` = leer), sortiert nach höchster Waffen-Prio; KPIs/Verteilungsbalken zählen alle Waffen-Bewertungen. Editor: Waffen hinzufügen/entfernen, **pro gewählter Waffe ein eigener Schieberegler + Wert 0–10**, „Alle Waffen-Prios leeren“, Speichern (sendet `weapons:[{name,prio}]`), Zurücksetzen, Eintrag löschen.
+- **Roster-Brain:** lädt Prio über `GET /prio?sync=0` (höchstens 1× pro 5 Minuten, kein Discord-Aufruf); `scoreWeapon` nutzt die **Prio der jeweiligen Slot-Waffe** (`weaponPrios[canon(w)]`, Fallback alte Spieler-Prio) mit `(prio − 5) × 1,8` → max. ±9 Punkte. Wunsch-Chips zeigen die Waffen-Prio als kleine lila Zahl; Begründung nennt `Prio X/10` der gewählten Waffe.
 
 ## Rollen per Reaktion (`🎭・rollen`)
 
