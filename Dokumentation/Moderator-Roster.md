@@ -367,7 +367,7 @@ Gezählt wird nur, was die API selbst als Tod im Killfeed führt (`playerStats.d
    GET /alerts?guild=<id>&key=<mod-key>                  → Todes-Erinnerung prüfen
    GET /final?event=<64-hex>&key=<mod-key>               → finale AlbionZvZ-Zuweisung in Discord
    GET /health?key=<mod-key>                             → Version, cron, events, finals, prio
-   GET /prio?key=<mod-key>[&sync=0|1]                    → Prio 0–10, Waffen, Anmelde-Runden
+   GET /prio?key=<mod-key>[&sync=1]                      → Prio 0–10, Waffen, Anmelde-Runden (Discord nur mit sync=1)
    ```
 
    Ohne `key` muss überall `401 unauthorized` kommen. `&force=1` umgeht den 12-h-Cache (Button „Daten aktualisieren" im Statistik-Tab).

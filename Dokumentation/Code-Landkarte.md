@@ -13,7 +13,7 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 | Admin-Seite `#admin-prio` | Sidebar-Link „Prio & Anmeldung“ (nur Admin), `go()` breit (`rb-wide`), Live-Editor ausgenommen |
 | Modul `PRIO` | am Ende des Hauptskripts vor `P['admin-stats']`: `page()`, `init()`, `refresh()`, `sync()`, `newRound()`, `save()`, `remove()`, Listen-/Editor-Renderer, Albion-Waffenicons |
 | Roster-Brain (`RB`) | `S.prioMap`, `prioRec()`, `prioNum()`, `loadPrio()`, Prio-Term in `scoreWeapon` `(prio−5)×1,8`, Anzeige auf Karte/Begründung/Hinweis |
-| Worker | `/prio` GET/POST (`handlePrio`, `prioLoad`, `prioSyncSignups`, `prioStartNewRound`, `prioPublic`), KV `prio:state:v1`, Cron `prioCron`, `/health` → `prio` |
+| Worker | `/prio` GET/POST (`handlePrio`, `prioLoad`, `prioSyncSignups`, `prioStartNewRound`, `prioPublic`), KV `prio:state:v1`, kein Cron/Auto-Sync (Discord nur bei `sync=1`/`sync`/`newRound`), `/health` → `prio` |
 | Doku | [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio-Anmeldung]] |
 
 ## Meta-Vergleich (neu, 16.12.2026; Umbau 2.0)

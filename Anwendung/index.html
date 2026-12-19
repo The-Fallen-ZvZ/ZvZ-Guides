@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-1">
+<meta name="app-version" content="2026-12-19-2">
 <script>
 (function(){
     try{
@@ -3253,6 +3253,7 @@ const RB = (function(){
     return Number.isFinite(n) ? n : null;
   }
   async function loadPrio(){
+    if (S.prioAt && Date.now() - S.prioAt < 5 * 60 * 1000) return;   // hoechstens 1x pro 5 Min (Kosten sparen)
     try {
       const key = sessionStorage.getItem('feedbackModKey');
       if (!key) return;
@@ -8298,7 +8299,7 @@ const PRIO = (function(){
     } catch(e){ S.notice = 'Fehler: ' + e.message; renderAll(); }
     S.busy = false;
   }
-  async function refresh(){ S.notice = ''; await load({ sync: true }); }
+  async function refresh(){ S.notice = ''; await load({}); }   // nur KV lesen; Discord-Reaktionen nur ueber "Reaktionen einlesen"
   async function sync(){
     if (S.busy) return;
     S.busy = true; S.notice = 'Lese Reaktionen…';

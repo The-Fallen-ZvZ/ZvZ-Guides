@@ -17,8 +17,9 @@
          GET  /guildrecent?guild=<id>&force=1&key=<mod-key>
          GET  /alerts?guild=<id>&notify=0|1&force=1&key=<mod-key>
          GET  /deaths/detail?guild=<id>&name=<name>&key=<mod-key>
-        - Prio & Discord-Anmeldung (Mod-Key):
-             GET  /prio?key=<mod-key>[&sync=0|1]   (Spieler-Prio 0-10, Waffen, Anmeldezahlen, Runde)
+        - Prio & Discord-Anmeldung (Mod-Key, nur bei Bedarf - kein Cron, kein Auto-Sync):
+             GET  /prio?key=<mod-key>[&sync=1]     (Prio 0-10, Waffen, Anmeldezahlen, Runde;
+                                                    Discord-Reaktionen nur mit sync=1)
              POST /prio?key=<mod-key> { action:"save"|"remove"|"sync"|"newRound" }
         - Regear-Lager (oeffentlich lesbar):
              GET  /regear                      (ohne Key)
@@ -493,7 +494,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-1';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-2';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -2811,8 +2812,9 @@ async function handleDodge(request, env, url) {
 /* ============================================================
    PRIO & DISCORD-ANMELDUNG (per Reaktion)
    ----------------------------------------------------------------------------
-   GET  /prio?key=<mod-key>[&sync=0|1]
+   GET  /prio?key=<mod-key>[&sync=1]
         -> Spieler (Prio 0-10, Waffen, Anmeldezahlen) + aktuelle Anmelderunde
+           (Discord-Reaktionen nur mit sync=1; ohne = nur KV lesen, kein Auto-Sync)
    POST /prio?key=<mod-key>  { action }
         action: "save"      { name, prio (0-10|null), weapons[<=3], by? }
         action: "remove"    { name }
@@ -3105,12 +3107,6 @@ async function prioStartNewRound(env, st) {
   return st.signup;
 }
 
-async function prioCron(env) {
-  if (!env.DISCORD_TOKEN || !env.FEEDBACK_TF) return;
-  const st = await prioLoad(env);
-  if (st.signup && st.signup.messageId) await prioSyncSignups(env, st, { force: true });
-}
-
 function prioPublic(st) {
   const reactors = st.signup.reactors || [];
   const inSignup = new Set(reactors.map(r => prioKey(r.name)));
@@ -3156,8 +3152,10 @@ async function handlePrio(request, env, url) {
   if (request.method === 'GET') {
     if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) return rosterJson({ error: 'unauthorized' }, 401);
     const st = await prioLoad(env);
-    if (url.searchParams.get('sync') !== '0' && st.signup && st.signup.messageId && env.DISCORD_TOKEN) {
-      try { await prioSyncSignups(env, st, { force: url.searchParams.get('sync') === '1' }); } catch (e) { /* Ansicht nicht blockieren */ }
+    /* Reaktionen NUR auf ausdruecklichen Wunsch (sync=1) lesen - kein automatischer
+       Discord-Abruf und kein Cron, damit die freie Worker-Version ungenutzt bleibt. */
+    if (url.searchParams.get('sync') === '1' && st.signup && st.signup.messageId && env.DISCORD_TOKEN) {
+      try { await prioSyncSignups(env, st, { force: true }); } catch (e) { /* Ansicht nicht blockieren */ }
     }
     return rosterJson(prioPublic(st));
   }
@@ -3488,8 +3486,7 @@ export default {
 
     ctx.waitUntil(Promise.all([
       checkDeathAlerts(env, guild).catch(e => console.log('[cron] alerts: ' + String(e && e.message || e))),
-      syncFinalAssignments(env).catch(e => console.log('[cron] final: ' + String(e && e.message || e))),
-      prioCron(env).catch(e => console.log('[cron] prio: ' + String(e && e.message || e)))
+      syncFinalAssignments(env).catch(e => console.log('[cron] final: ' + String(e && e.message || e)))
     ]));
   }
 };
