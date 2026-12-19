@@ -12,6 +12,12 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Sidebar: „Prio & Anmeldung“ unter „Weitere Admin-Seiten“, Kästchen zentriert (App `2026-12-19-12`)
+
+- **Sidebar:** Top-Level-Link „Prio & Anmeldung“ entfernt und als erster Eintrag in die Gruppe **Weitere Admin-Seiten** verschoben (`morePages`; die Gruppe klappt auf der Seite automatisch auf).
+- **Kästchen „Weitere Admin-Seiten“:** erbte die globalen `details`-Styles (voller Rahmen, Hintergrund, `float:right` am Pfeil) und war dadurch 1 px eingerückt/nicht bündig. `nav details.nav-group` explizit zurückgesetzt (nur obere Trennlinie, transparent, kein Radius/Schatten), Summary auf volle Breite/Höhe der normalen Links und `float:none` für den Pfeil – gemessen: Summary und Links jetzt identisch x=19/w=212, Höhe 40 px.
+- **Version:** `app-version` + `version.json` = `2026-12-19-12` (Worker unverändert `2026-12-19-10`).
+
 ### 2026-12-19 – Prio-Seite: Rollen-per-Reaktion-Panel ans Seitenende, eingeklappt (App `2026-12-19-11`)
 
 - **`#admin-prio`:** Das Panel „Rollen per Reaktion“ steht nicht mehr oben zwischen Anmeldung und KPIs, sondern ganz unten in einem standardmäßig geschlossenen `<details>` (`Rollen per Reaktion (nur Leitung/Admin) – aufklappen`); CSS `.pr-roles-fold`; Untertitel erwähnt nur noch Prio/Anmeldung. Auto-Abgleich/Fehleranzeige funktionieren weiterhin im eingeklappten Zustand.
