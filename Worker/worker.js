@@ -524,7 +524,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-8';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-9';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -3839,15 +3839,32 @@ async function roleFindSetup(env, force) {
   return state;
 }
 
+async function roleGuildMembers(env, guildId) {
+  const map = new Map();
+  try {
+    const arr = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/members?limit=1000');
+    (Array.isArray(arr) ? arr : []).forEach(m => map.set(String((m && m.user && m.user.id) || (m && m.id) || ''), m));
+  } catch (e) { /* GUILD_MEMBERS-Intent evtl. nicht aktiv -> Einzelabfrage unten */ }
+  return map;
+}
+
+async function roleGetMember(env, guildId, members, uid) {
+  if (members.has(uid) && members.get(uid)) return members.get(uid);
+  if (members.has(uid) && !members.get(uid)) return null;
+  try {
+    const m = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/members/' + uid);
+    if (m && (m.user || m.roles)) { members.set(uid, m); return m; }
+  } catch (e) { /* egal - als nicht auf Server zaehlen */ }
+  members.set(uid, null);
+  return null;
+}
+
 async function syncReactionRoles(env, opts) {
   opts = opts || {};
   if (!env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt.');
   const state = await roleFindSetup(env, !!opts.discover);
   const guildId = state.guildId;
-  let membersArr = [];
-  try { membersArr = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/members?limit=1000'); }
-  catch (e) { membersArr = []; }
-  const members = new Map((Array.isArray(membersArr) ? membersArr : []).map(m => [String(m.user && m.user.id || m.id || ''), m]));
+  const members = await roleGuildMembers(env, guildId);
   const granted = (state.granted && typeof state.granted === 'object') ? state.granted : {};
   const allowIds = new Set((state.allow || []).map(a => a.id));
   const changes = [];
@@ -3859,7 +3876,7 @@ async function syncReactionRoles(env, opts) {
     const wanted = new Set(users.map(u => String(u.id)));
     const det = { emoji: map.emoji, label: map.label, roleName: map.roleName, reacted: wanted.size, granted: 0, removed: 0, skippedNoAllow: 0, skippedNotMember: 0, errors: 0 };
     for (const uid of wanted) {
-      const member = members.get(uid);
+      const member = await roleGetMember(env, guildId, members, uid);
       if (!member) { det.skippedNotMember++; continue; }
       const isOwner = state.ownerId && String(uid) === String(state.ownerId);
       const hasAllow = isOwner || (member.roles || []).some(rid => allowIds.has(rid));
@@ -3876,7 +3893,7 @@ async function syncReactionRoles(env, opts) {
     for (const uid of Object.keys(granted)) {
       const rids = granted[uid];
       if (!Array.isArray(rids) || !rids.includes(map.roleId) || wanted.has(uid)) continue;
-      const member = members.get(uid);
+      const member = await roleGetMember(env, guildId, members, uid);
       if (member && (member.roles || []).includes(map.roleId)) {
         try { await prioDiscord(env, 'DELETE', '/guilds/' + guildId + '/members/' + uid + '/roles/' + map.roleId); } catch (e) { /* egal */ }
         member.roles = (member.roles || []).filter(r => r !== map.roleId);
