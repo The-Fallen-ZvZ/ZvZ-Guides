@@ -21,6 +21,10 @@
              GET  /prio?key=<mod-key>[&sync=1]     (Prio 0-10, Waffen, Anmeldezahlen, Runde;
                                                     Discord-Reaktionen nur mit sync=1)
              POST /prio?key=<mod-key> { action:"save"|"remove"|"sync"|"newRound" }
+        - Manuelle Zuteilung (Mod-Key; Overrides pro Event, gelten auch fuer die finale Nachricht):
+             GET  /manual?event=<64-hex>&key=<mod-key>
+             POST /manual?key=<mod-key> { action:"save"|"clear"|"syncDiscord", eventKey, items? }
+             (Discord-Befehle stehen im Kanal mit "zuordnung" im Namen, z. B. "Relgok = 1H Mace")
         - Regear-Lager (oeffentlich lesbar):
              GET  /regear                      (ohne Key)
              POST /regear                      (X-Lead-Name, X-Lead-Code; ohne LEAD_*: ?key=<mod-key>)
@@ -468,17 +472,25 @@ async function handleRoster(request, env, url) {
       note: p.comment || ''
     }));
 
-  /* Finale Zuweisung von AlbionZvZ sofort in Discord nachziehen – der Cron
+  /* Finale Zuweisung von AlbionZvZ sofort in Discord nachziehen - der Cron
      macht dasselbe zusaetzlich jede Stunde, auch ohne offene Seite. */
   let final = null;
   try { final = await syncOneFinal(env, token, false, { meta, roster }); }
   catch (e) { final = null; }
+
+  /* Manuelle Zuteilungen dieses Events (Website + Discord-Befehle). */
+  let manualItems = [];
+  try {
+    const mst = await manualLoad(env, manualScopeFromToken(token));
+    manualItems = mst.items || [];
+  } catch (e) { manualItems = []; }
 
   return rosterJson({
     event: meta.event,
     parties: meta.parties,
     playstyles: meta.playstyles,
     players,
+    manual: manualItems,
     final: final ? {
       assigned: final.assigned || 0,
       updated: !!final.updated,
@@ -494,7 +506,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-2';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-3';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -823,7 +835,8 @@ async function handleComp(request, env){
   const changes = Array.isArray(body.changes)
     ? body.changes.slice(0, 25).map(c => ({
         name: String(c.name || '').slice(0, 40),
-        role: String(c.role || '').slice(0, 60)
+        role: String(c.role || '').slice(0, 60),
+        manual: !!c.manual
       }))
     : [];
 
@@ -1009,20 +1022,39 @@ function compSlotLine(r) {
  * Text der finalen Comp-Nachricht direkt aus AlbionZvZ.
  * null = noch nichts zugewiesen (dann bleibt der Vorschlag stehen).
  */
-function finalCompText(meta, roster, stamp) {
+function finalCompText(meta, roster, stamp, manual) {
   const parties = (meta.parties || []).map((pt, pi) => ({
     name: pt.title || ('Party ' + (pi + 1)),
-    rows: (pt.slots || []).map(sl => {
+    rows: (pt.slots || []).map((sl, si) => {
       const weapons = sl.weapons || [];
       if (!weapons.length) return null;
       return {
         role: slotRoleShort(meta, sl),
         weapon: shortWeaponName(weapons[0]),
-        name: sl.player || ''
+        name: sl.player || '',
+        si
       };
     }).filter(Boolean)
   })).filter(pt => pt.rows.length);
   if (!parties.length) return null;
+
+  /* Manuelle Zuteilungen (Website oder Discord-Befehle) ueberschreiben die finale Zuteilung. */
+  if (Array.isArray(manual) && manual.length) {
+    const low = s => String(s || '').trim().toLowerCase();
+    const names = new Set();
+    const assigns = [];
+    manual.forEach(it => {
+      const nm = low(it && it.player); if (!nm) return;
+      names.add(nm);
+      if (it.pi !== null && it.pi !== undefined && it.si !== null && it.si !== undefined) assigns.push(it);
+    });
+    parties.forEach(pt => pt.rows.forEach(r => { if (r.name && names.has(low(r.name))) r.name = ''; }));
+    assigns.forEach(it => {
+      const pt = parties[it.pi]; if (!pt) return;
+      const row = pt.rows.find(r => r.si === Number(it.si)); if (!row) return;
+      row.name = String(it.player || '');
+    });
+  }
 
   const signed = (roster.players || []).filter(p => p && p.signedUp);
   const placed = new Set();
@@ -1112,7 +1144,9 @@ async function syncOneFinal(env, token, force, pre) {
     return { event: label, title, ok: true, final: false, skipped: 'no_assignment' };
   }
 
-  const sig = finalSignature(meta, roster);
+  const manualState = await manualLoad(env, scope);
+  const manualSig = hashText(JSON.stringify(manualState.items || []));
+  const sig = finalSignature(meta, roster) + ':' + manualSig;
   const same = !!(prev && prev.sig === sig);
   /* Unveraendert: nur einmal pro Tag wirklich nachfassen, damit eine im
      Discord geloeschte Nachricht spaetestens dann neu angelegt wird. */
@@ -1122,7 +1156,7 @@ async function syncOneFinal(env, token, force, pre) {
   }
 
   const at = same && prev && prev.at ? prev.at : Date.now();
-  const text = finalCompText(meta, roster, finalStamp(at));
+  const text = finalCompText(meta, roster, finalStamp(at), manualState.items);
   if (!text) return { event: label, title, ok: true, final: false, skipped: 'no_content' };
 
   const out = await upsertCompMessage(env, scope, text);
@@ -3210,6 +3244,262 @@ async function handlePrio(request, env, url) {
   return rosterJson({ error: 'unknown_action' }, 400);
 }
 
+/* ============================================================
+   MANUELLE ZUTEILUNG (Website + Discord-Befehle)
+   ----------------------------------------------------------------------------
+   Overrides pro Event, Schluessel rb:manual:v1:<scope>:
+     items: [{ player, pi, si, weapon }]  (pi/si = null -> manuell Bank)
+   Sie gelten zusaetzlich zur finalen AlbionZvZ-Zuteilung (finalCompText
+   legt sie darueber) und werden von /roster an die Seite geliefert.
+
+   GET  /manual?event=<64-hex>&key=<mod-key>
+   POST /manual?key=<mod-key> { action:"save"|"clear"|"syncDiscord", eventKey, items? }
+
+   Discord-Befehle im Kanal mit "zuordnung" im Namen (oder DISCORD_ASSIGN_CHANNEL_ID),
+   eine Zeile pro Befehl (nur Mods schreiben dort):
+     Relgok = 1H Mace        -> erster freier Slot mit dieser Waffe
+     Relgok = 1H Mace (2)    -> zweiter Slot mit dieser Waffe (erzwungen)
+     Relgok = Bank           -> manuell auf die Bank
+     Relgok = Auto           -> manuelle Regel fuer Relgok entfernen
+   Gelesen wird NUR bei ausdruecklichem "Aus Discord uebernehmen" (kein Cron/Polling).
+   ============================================================ */
+const MANUAL_PREFIX = 'rb:manual:v1:';
+
+function manualScopeFromToken(token) {
+  return 'ev-' + String(token || '').trim().toLowerCase().slice(0, 24);
+}
+function manualKey(scope) { return MANUAL_PREFIX + scope; }
+function manualNorm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9äöüß]+/g, ' ').trim(); }
+
+function manualCleanItems(list) {
+  if (!Array.isArray(list)) return [];
+  const out = []; const seen = new Set();
+  for (const it of list.slice(0, 80)) {
+    if (!it || typeof it !== 'object') continue;
+    const player = prioCleanName(it.player);
+    if (!player) continue;
+    const k = player.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    let pi = null, si = null;
+    const hasSlot = it.pi !== null && it.pi !== undefined && it.si !== null && it.si !== undefined;
+    if (hasSlot) {
+      pi = Math.round(Number(it.pi)); si = Math.round(Number(it.si));
+      if (!Number.isInteger(pi) || !Number.isInteger(si) || pi < 0 || pi > 20 || si < 0 || si > 40) continue;
+    }
+    out.push({ player, pi, si, weapon: String(it.weapon || '').trim().slice(0, 60) });
+  }
+  return out;
+}
+
+async function manualLoad(env, scope) {
+  const v = await kvGet(env, manualKey(scope));
+  if (!v || typeof v !== 'object') return { items: [], discordLastId: null, at: 0 };
+  return { items: manualCleanItems(v.items), discordLastId: v.discordLastId || null, at: Number(v.at) || 0 };
+}
+async function manualSave(env, scope, st) {
+  st.at = Date.now();
+  await kvPut(env, manualKey(scope), { items: st.items || [], discordLastId: st.discordLastId || null, at: st.at }, 30 * 86400);
+  return st;
+}
+
+async function manualResolveChannel(env) {
+  if (env.DISCORD_ASSIGN_CHANNEL_ID) return String(env.DISCORD_ASSIGN_CHANNEL_ID);
+  const cached = await kvGet(env, 'manual:assignchannel');
+  if (cached && cached.id && Date.now() - (cached.at || 0) < 3600000) return cached.id;
+  try {
+    const guildId = await prioDiscordGuildId(env);
+    if (guildId) {
+      const channels = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/channels');
+      const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const found = (Array.isArray(channels) ? channels : []).find(c => (c.type === 0 || c.type === 5) && /zuordnung|zuteilung|assignment/.test(norm(c.name)));
+      if (found) {
+        await kvPut(env, 'manual:assignchannel', { id: found.id, at: Date.now() }, 3600);
+        return found.id;
+      }
+    }
+  } catch (e) { /* Fallback: kein Kanal */ }
+  return null;
+}
+
+function manualSlotsFromMeta(meta) {
+  const out = [];
+  (meta.parties || []).forEach((pt, pi) => (pt.slots || []).forEach((sl, si) => {
+    const weapons = sl.weapons || [];
+    if (!weapons.length) return;
+    out.push({ pi, si, weapons, party: pt.title || ('Party ' + (pi + 1)), current: sl.player || '' });
+  }));
+  return out;
+}
+
+function manualParseLine(raw) {
+  const line = String(raw || '').replace(/\r/g, '').trim();
+  if (!line || line.startsWith('//') || line.startsWith('#')) return null;
+  const m = line.match(/^([^=<>→]+?)\s*(?:=|->|→|>)\s*(.+)$/);
+  if (!m) return null;
+  const player = prioCleanName(m[1].trim().replace(/^@+/, '').replace(/^\+/, '').trim());
+  let rhs = m[2].trim();
+  if (!player || !rhs) return null;
+  let occ = 1;
+  const om = rhs.match(/\s*\((\d+)\)\s*$/);
+  if (om) { occ = Math.max(1, parseInt(om[1], 10)); rhs = rhs.slice(0, om.index).trim(); }
+  const low = rhs.toLowerCase().replace(/\s+/g, ' ').trim();
+  let type = 'assign';
+  if (['bank', 'raus', 'bench', '-'].includes(low)) type = 'bench';
+  else if (['auto', 'reset', 'zurueck', 'zurück', 'frei'].includes(low)) type = 'auto';
+  return { raw: line, player, type, weapon: type === 'assign' ? rhs : '', occ };
+}
+
+function manualSlotMatches(slot, weapon) {
+  const q = manualNorm(weapon);
+  if (!q) return false;
+  const ws = (slot.weapons || []).map(manualNorm);
+  if (ws.some(w => w && (w === q || w.includes(q) || q.includes(w)))) return true;
+  return manualNorm((slot.weapons || []).join(' ')).includes(q);
+}
+
+function manualApplyCommands(baseItems, commands, slots) {
+  const low = s => String(s || '').trim().toLowerCase();
+  let items = manualCleanItems(baseItems);
+  const applied = []; const errors = [];
+  const removePlayer = (list, player) => list.filter(x => low(x.player) !== low(player));
+  for (const cmd of commands) {
+    if (!cmd) continue;
+    const name = cmd.player;
+    if (cmd.type === 'auto') {
+      items = removePlayer(items, name);
+      applied.push('**' + name + '** → Auto (manuelle Regel entfernt)');
+      continue;
+    }
+    if (cmd.type === 'bench') {
+      items = removePlayer(items, name);
+      items.push({ player: name, pi: null, si: null, weapon: '' });
+      applied.push('**' + name + '** → Bank');
+      continue;
+    }
+    const cands = slots.filter(sl => manualSlotMatches(sl, cmd.weapon));
+    if (!cands.length) {
+      errors.push('**' + cmd.raw + '**: Keine Waffe „' + cmd.weapon + '“ in der Event-Comp gefunden.');
+      continue;
+    }
+    let chosen = null;
+    if (cmd.occ > 1) {
+      chosen = cands[Math.min(cmd.occ, cands.length) - 1] || null;
+    } else {
+      chosen = cands.find(sl => {
+        const cur = low(sl.current);
+        const manItem = items.find(x => x.pi === sl.pi && x.si === sl.si);
+        const man = manItem ? low(manItem.player) : '';
+        return (!cur || cur === low(name)) && (!man || man === low(name));
+      }) || null;
+    }
+    if (!chosen) {
+      errors.push('**' + cmd.raw + '**: Kein freier Slot mit „' + cmd.weapon + '“. Mit „' + name + ' = ' + cmd.weapon + ' (2)“ den 2. Slot erzwingen.');
+      continue;
+    }
+    items = removePlayer(items, name).filter(x => !(x.pi === chosen.pi && x.si === chosen.si));
+    items.push({ player: name, pi: chosen.pi, si: chosen.si, weapon: chosen.weapons[0] || cmd.weapon });
+    applied.push('**' + name + '** → ' + chosen.party + ' · ' + chosen.weapons.join(' / '));
+  }
+  return { items: manualCleanItems(items), applied, errors };
+}
+
+async function manualSyncDiscord(env, token, st, meta) {
+  const channelId = await manualResolveChannel(env);
+  if (!channelId) throw new Error('Kein Zuordnungs-Kanal gefunden (Kanal mit „zuordnung“ im Namen anlegen oder DISCORD_ASSIGN_CHANNEL_ID setzen).');
+  const url = st.discordLastId
+    ? '/channels/' + channelId + '/messages?after=' + encodeURIComponent(st.discordLastId) + '&limit=100'
+    : '/channels/' + channelId + '/messages?limit=50';
+  const msgs = await prioDiscord(env, 'GET', url);
+  const list = (Array.isArray(msgs) ? msgs : []).slice().sort((a, b) => {
+    try { return BigInt(a.id) < BigInt(b.id) ? -1 : 1; } catch (e) { return String(a.id).localeCompare(String(b.id)); }
+  });
+  const commands = [];
+  let lastId = st.discordLastId || null;
+  for (const m of list) {
+    if (!m || !m.id) continue;
+    lastId = m.id;
+    if (m.author && (m.author.bot || m.webhook_id)) continue;
+    const lines = String(m.content || '').split(/\r?\n/);
+    lines.forEach(line => { const c = manualParseLine(line); if (c) commands.push(c); });
+  }
+  const out = { applied: [], errors: [] };
+  if (commands.length) {
+    const slots = manualSlotsFromMeta(meta || {});
+    const res = manualApplyCommands(st.items, commands, slots);
+    st.items = res.items;
+    out.applied = res.applied;
+    out.errors = res.errors;
+  }
+  st.discordLastId = lastId;
+  return { messages: list.length, commands: commands.length, applied: out.applied, errors: out.errors, channelId };
+}
+
+/** Nach manueller Aenderung: laeuft eine finale AlbionZvZ-Zuteilung, Nachricht sofort neu schreiben. */
+async function manualReapplyFinal(env, token) {
+  try {
+    const scope = manualScopeFromToken(token);
+    const prev = await kvGet(env, finalKey(env, scope));
+    if (prev && prev.sig) return await syncOneFinal(env, token, true);
+  } catch (e) { /* egal */ }
+  return null;
+}
+
+async function handleManual(request, env, url) {
+  if (!env.FEEDBACK_TF) return rosterJson({ error: 'kv_missing' }, 500);
+  const urlToken = String(url.searchParams.get('eventKey') || url.searchParams.get('event') || '').trim().toLowerCase();
+
+  if (request.method === 'GET') {
+    if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) return rosterJson({ error: 'unauthorized' }, 401);
+    if (!isEventToken(urlToken)) return rosterJson({ error: 'bad_event', hint: 'Token = die 64 Zeichen aus /e/...' }, 400);
+    const st = await manualLoad(env, manualScopeFromToken(urlToken));
+    return rosterJson({ ok: true, items: st.items, updatedAt: st.at || 0 });
+  }
+
+  if (request.method !== 'POST') return rosterJson({ error: 'method_not_allowed' }, 405);
+  const body = await request.json().catch(() => null);
+  const key = url.searchParams.get('key') || (body && body.key) || '';
+  if (!env.MOD_KEY || key !== env.MOD_KEY) return rosterJson({ error: 'unauthorized' }, 401);
+  if (!body || typeof body !== 'object') return rosterJson({ error: 'bad_body' }, 400);
+  const token = String(body.eventKey || body.event || urlToken || '').trim().toLowerCase();
+  if (!isEventToken(token)) return rosterJson({ error: 'bad_event', hint: '64-stelliger Event-Token nötig.' }, 400);
+  const scope = manualScopeFromToken(token);
+  const st = await manualLoad(env, scope);
+  const action = String(body.action || '');
+
+  if (action === 'save') {
+    st.items = manualCleanItems(body.items);
+    await manualSave(env, scope, st);
+    const fs = await manualReapplyFinal(env, token);
+    return rosterJson({ ok: true, items: st.items, finalSync: fs ? { updated: !!fs.updated, skipped: fs.skipped || null } : null });
+  }
+  if (action === 'clear') {
+    st.items = [];
+    await manualSave(env, scope, st);
+    const fs = await manualReapplyFinal(env, token);
+    return rosterJson({ ok: true, items: [], finalSync: fs ? { updated: !!fs.updated, skipped: fs.skipped || null } : null });
+  }
+  if (action === 'syncDiscord') {
+    let meta = null;
+    try { meta = await loadEventMeta(token); }
+    catch (e) { return rosterJson({ error: 'event_unreachable', hint: String(e && e.message || e) }, 502); }
+    try {
+      const out = await manualSyncDiscord(env, token, st, meta);
+      await manualSave(env, scope, st);
+      let fs = null;
+      try { fs = await manualReapplyFinal(env, token); } catch (e) { fs = null; }
+      return rosterJson({
+        ok: true, items: st.items, messages: out.messages, commands: out.commands,
+        applied: out.applied, errors: out.errors,
+        finalSync: fs ? { updated: !!fs.updated, skipped: fs.skipped || null } : null
+      });
+    } catch (e) {
+      return rosterJson({ error: 'discord_sync_failed', hint: String(e && e.message || e) }, 502);
+    }
+  }
+  return rosterJson({ error: 'unknown_action' }, 400);
+}
+
 async function handleAuth(request, env, url) {
   const headers = {
     'Access-Control-Allow-Origin': '*',
@@ -3344,6 +3634,14 @@ export default {
     if (url.pathname === '/prio') {
       try { return await handlePrio(request, env, url); }
       catch (e) { return rosterJson({ error: 'prio_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    // ==========================================
+    // MANUELLE ZUTEILUNG (Website + Discord-Befehle)
+    // ==========================================
+    if (url.pathname === '/manual') {
+      try { return await handleManual(request, env, url); }
+      catch (e) { return rosterJson({ error: 'manual_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     // ==========================================

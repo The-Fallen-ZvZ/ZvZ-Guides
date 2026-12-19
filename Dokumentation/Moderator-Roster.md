@@ -198,6 +198,41 @@ Wer sich nicht bei AlbionZvZ angemeldet hat (Nachrücker, Vertretung, Gast), lä
 | Speicherung | pro Event-Token im Browser (`tf-rb-manual`) – nicht geräteübergreifend, andere Moderatoren sehen den Eintrag nicht |
 | Ohne Mod-Key | Der Dialog meldet „Nicht als Moderator angemeldet." – die Gildenliste kommt nur mit gültigem Key |
 
+## Manuelle Zuteilung (Website + Discord, 19.12.2026)
+
+Manuelle Zuteilungen sind **Event-weit gespeichert** (Worker-KV `rb:manual:v1:<scope>`), überleben jeden Auto-/Neu-Build, gelten geräteübergreifend für alle Moderatoren und werden von `/roster` mitgeliefert (`manual[]`).
+
+### Auf der Website (Roster-Brain)
+
+- **Leiste 📌 Manuell** über der Statistik: Spieler wählen + Slot wählen → **Zuordnen**; **Bank**; **Auto** (Regel für den Spieler entfernen); **Aus Discord übernehmen**; **Alle lösen**.
+- **Drag & Drop** einer Spielerkarte auf einen Slot und **Klick auf einen freien Slot → Spieler wählen** erzeugen ebenfalls eine persistente manuelle Regel.
+- **×** an einem Slot setzt den Spieler manuell auf die **Bank** (bleibt dort, bis die Regel mit **Auto**/× in der Manuell-Liste gelöst wird).
+- **📌-Chips** unter der Leiste zeigen alle Regeln (`Spieler → Party · Waffe` bzw. `Bank`) mit × zum Entfernen. Manuelle Slots sind lila umrandet und mit `📌 manuell` markiert; die Statistik zeigt `N 📌 manuell`.
+- Regeln werden entprellt per `POST /manual {action:"save", items}` gespeichert; jede Änderung stößt außerdem das Discord-Comp-Update an.
+
+### In Discord (`📝・zuordnung`)
+
+Im Kanal **#📝・zuordnung** schreiben Moderatoren eine Zeile pro Befehl (die angepinnte Hilfe im Kanal zeigt dieselben Beispiele):
+
+| Befehl | Wirkung |
+| --- | --- |
+| `Relgok = 1H Mace` | erster freier Slot mit dieser Waffe (Partys in Reihenfolge) |
+| `Relgok = Longbow (2)` | zweiter Slot mit Longbow (erzwingt den 2. Treffer) |
+| `Relgok = Bank` | manuell auf die Bank (wird aus Slots entfernt) |
+| `Relgok = Auto` | manuelle Regel für Relgok entfernen (Auto/Final entscheidet wieder) |
+
+- Übernommen wird **nur** über den Knopf **Aus Discord übernehmen** (`POST /manual {action:"syncDiscord"}`) – **kein Cron, kein Polling, keine Discord-Abfrage im Hintergrund** (Kosten der freien Worker-Version). Gelesen werden neue Nachrichten seit dem letzten Merker (`discordLastId`), Bot-Nachrichten und `//`-Kommentare werden ignoriert.
+- Antwort zeigt `N Nachricht(en) · N Befehl(e) · N übernommen · N Fehler` samt Zeilen (z. B. unbekannte Waffe, kein freier Slot). Fehlerhafte Befehle ändern nichts.
+- Waffenname wird tolerant verglichen (Groß-/Kleinschreibung, Teilstrings wie `Spiked` → `Spiked Gauntlets`); Kandidaten sind alle aktiven Slots der Event-Comp aus AlbionZvZ.
+- Der Worker findet den Kanal über `zuordnung`/`zuteilung`/`assignment` im Namen oder `DISCORD_ASSIGN_CHANNEL_ID`.
+
+### Zusammenspiel mit der finalen AlbionZvZ-Zuteilung
+
+- Manuelle Regeln liegen **über** der finalen AlbionZvZ-Zuteilung: `finalCompText` entfernt manuell zugeordnete/gebankte Spieler aus ihren finalen Slots und setzt sie in die manuellen Slots (bzw. lässt sie weg → Bank).
+- Die finale Signatur enthält die manuellen Regeln; `/manual save|clear|syncDiscord` schreibt bei aktiver finaler Zuteilung die Comp-Nachricht sofort neu (auch wenn `POST /comp` der Seite wegen `final_active` blockiert ist – die Seite meldet dann „Final aktiv – manuelle Änderung übernimmt der Worker direkt“).
+- Ohne finale Zuteilung gilt die manuelle Regel in der Seite (Overlay nach jedem Build) und wird über das normale Comp-Update nach Discord geschrieben.
+- Der stündliche Cron übernimmt die manuellen Regeln automatisch mit (Signaturänderung → Nachricht wird aktualisiert).
+
 ## Änderungs-Spiegel auf der Seite
 
 Unter der Comp sitzt das Panel **Änderungen** (volle Breite). Es zeigt dieselben Zeilen, die als Discord-Nachricht rausgehen – mit Uhrzeit, Spieler, alter/neuer Rolle und Status:
@@ -368,6 +403,8 @@ Gezählt wird nur, was die API selbst als Tod im Killfeed führt (`playerStats.d
    GET /final?event=<64-hex>&key=<mod-key>               → finale AlbionZvZ-Zuweisung in Discord
    GET /health?key=<mod-key>                             → Version, cron, events, finals, prio
    GET /prio?key=<mod-key>[&sync=1]                      → Prio 0–10, Waffen, Anmelde-Runden (Discord nur mit sync=1)
+   GET /manual?event=<64-hex>&key=<mod-key>              → manuelle Zuteilungen (items[])
+   POST /manual?key=<mod-key> { action:"save"|"clear"|"syncDiscord", eventKey, items? }
    ```
 
    Ohne `key` muss überall `401 unauthorized` kommen. `&force=1` umgeht den 12-h-Cache (Button „Daten aktualisieren" im Statistik-Tab).
@@ -463,6 +500,7 @@ Die Engine arbeitet zweistufig (erst Party 1 + 2, dann Reserve), setzt den Calle
 - Schwellen: **18** Punkte in der Haupt-Comp, **60** in der Reserve.
 - Der Caller ist gesetzt und löst keine Konflikte aus.
 - **Prio 0–10** (selbst eingetragen im Admin-Bereich `#admin-prio`, siehe [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio & Anmeldung]]): `(prio − 5) × 1,8` → max. ±9 Punkte; Wünsche bleiben stärker. Die Anmeldungen per Discord-Reaktion (Kanal `📋・anmeldung`, ✅) werden dort als Runden gezählt und angezeigt.
+- **Manuell 📌** (Website oder Discord-Befehle): überschreibt Auto und finale AlbionZvZ-Zuteilung für die betroffenen Spieler/Slots; Details im Abschnitt „Manuelle Zuteilung“.
 - Dummy-Spalten erlauben leere Slots.
 - Rollen außerhalb der Comp (Occult, Heron, Hoj, Infernal Staff, Riftglaive, Lifecursed) werden über `playstyle` der Familie zugeordnet.
 

@@ -4,6 +4,18 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 
 > Nach größeren Änderungen verschieben sich die Zeilen. Die Karte wird dann neu erzeugt.
 
+## Roster-Brain 2.0 & manuelle Zuteilung (19.12.2026)
+
+| Element | Ort |
+| --- | --- |
+| Icons | globale `WEAPON_ICON_IDS` + `weaponIconHTML(w, cls)` direkt nach `WEAPON_CATS` (Albion-Item-Icons via `render.albiononline.com`, Fallback-Kürzel); CSS `.alb-ico*` |
+| Roster-Design | CSS-Override-Block `Roster-Brain 2.0` vor `</style>` (Party-Fortschrittsbalken, Slot-Karten mit Icon + Rollenfarbe, `📌 manuell`, Avatare, Manuell-Leiste, Politur für Karten/Modals/Log) |
+| Manuell-Leiste | Markup in `RB.page()`: `.rb-manbar` (`#rb-man-p`, `#rb-man-s`, Buttons `Zuordnen`/`Bank`/`Auto`/`Aus Discord übernehmen`/`Alle lösen`), `#rb-manmsg`, `#rb-manlist` |
+| Manuell-Logik (`RB`) | State `manualAssign`, `manP`, `manS`, `manMsg`; Funktionen `normalizeManual`, `applyManualOverlay`, `setManualSlot`, `setManualBench`, `removeManualRule`, `persistManual`, `scheduleManualSave`, `manAssign`, `manBench`, `manAuto`, `manClear`, `manSyncDiscord`, `renderManual`; `place()`/Slot-×/Klick-Picker schreiben jetzt persistente Regeln; Overlay nach jedem `build()`, `applyData()` und `reloadComp()` |
+| API | Konstante `ROSTER_MANUAL_ENDPOINT`; `/roster` liefert `manual[]`; `/manual` GET/POST (`handleManual`, `manualLoad`, `manualSave`, `manualSyncDiscord`, `manualApplyCommands`, `manualReapplyFinal`) |
+| Final-Overlay | Worker `finalCompText(meta, roster, stamp, manual)` überschreibt finale Parteien mit manuellen Regeln; `syncOneFinal` nimmt `manualSig` in die Signatur auf |
+| Discord-Kanal | `📝・zuordnung` in [[02_Projekte/Discord-Setup/Projektübersicht|Discord-Setup]] mit angepinnter Befehls-Hilfe |
+
 ## Prio & Discord-Anmeldung (neu, 19.12.2026)
 
 | Element | Ort |

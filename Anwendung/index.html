@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-2">
+<meta name="app-version" content="2026-12-19-3">
 <script>
 (function(){
     try{
@@ -832,6 +832,77 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
 .pr-histrow .r{color:var(--mut);min-width:62px}
 .pr-histrow .names{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .pr-histrow .n{margin-left:auto;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* ============================================================
+   Roster-Brain 2.0 + manuelle Zuteilung + Albion-Icons
+   ============================================================ */
+.alb-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:7px;border:var(--bw) solid var(--ln);background:var(--bg);overflow:hidden;vertical-align:middle}
+.alb-ico img{width:100%;height:100%;object-fit:contain;display:block}
+.alb-ico-ph{font-size:.56rem;font-weight:700;color:var(--mut);letter-spacing:.02em}
+.alb-ico.xs{width:19px;height:19px;border-radius:5px}
+.alb-ico.sm{width:24px;height:24px;border-radius:6px}
+.alb-ico.lg{width:34px;height:34px;border-radius:8px}
+.rb-panel{background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 120px),var(--cd);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.rb-panel>h3{padding:11px 14px;letter-spacing:.08em}
+.rb-body{padding:10px}
+.rb-av{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:.64rem;font-weight:700;background:var(--hv);border:1px solid var(--ln);flex:none;letter-spacing:.02em}
+.rb-card{position:relative;border-radius:10px;padding:9px 11px;margin-bottom:8px;background:linear-gradient(180deg,var(--cd),var(--bg));border:var(--bw) solid var(--ln);transition:border-color .15s,transform .15s,box-shadow .15s}
+.rb-card:hover{border-color:#c4a1ff;transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.rb-card .top{gap:7px}
+.rb-nm{font-size:.92rem;letter-spacing:.01em}
+.rb-card .rb-prefs{gap:5px;margin-top:7px}
+.rb-chip{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:2px 6px 2px 3px;background:var(--hv);border:1px solid transparent;border-left:3px solid var(--mut);font-size:.7rem}
+.rb-chip .alb-ico{width:20px;height:20px;border-color:transparent;background:transparent}
+.rb-seat{border-radius:6px;padding:1px 7px;font-weight:600}
+.rb-tag{border-radius:6px;padding:1px 6px}
+.rb-manbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;margin:0;border-bottom:var(--bw) solid var(--ln);background:linear-gradient(90deg,rgba(196,161,255,.10),transparent 70%)}
+.rb-manbar .lbl{font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:#c4a1ff;font-weight:700;white-space:nowrap}
+.rb-manbar select{flex:1 1 150px;max-width:210px;min-width:0;background:var(--bg);border:var(--bw) solid var(--ln);border-radius:7px;padding:5px 7px;font:inherit;font-size:.76rem;color:var(--fg)}
+.rb-manbar select:focus{outline:0;border-color:#c4a1ff}
+.rb-manbar .b.small{padding:5px 9px;min-height:30px;font-size:.76rem}
+.rb-manmsg{font-size:.72rem;color:var(--mut);padding:6px 12px;line-height:1.5;border-bottom:var(--bw) solid var(--ln);background:var(--bg)}
+.rb-manmsg .err{color:#ff8a8a}
+.rb-manlist{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;border-bottom:var(--bw) solid var(--ln);background:var(--bg)}
+.rb-manrule{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(196,161,255,.45);background:rgba(196,161,255,.1);color:var(--fg);border-radius:999px;padding:2px 4px 2px 8px;font-size:.7rem}
+.rb-manrule b{color:#c4a1ff;font-weight:600}
+.rb-manrule button{border:0;background:transparent;color:var(--mut);cursor:pointer;font-size:.92rem;line-height:1;padding:0 4px}
+.rb-manrule button:hover{color:#ff6b6b}
+.rb-parties{gap:12px;padding:12px}
+.rb-party{border-radius:12px;background:linear-gradient(180deg,var(--cd),var(--bg));box-shadow:0 8px 20px rgba(0,0,0,.15)}
+.rb-party h4{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 12px;font-size:.78rem;letter-spacing:.03em;color:var(--fg);background:var(--hv);border-bottom:var(--bw) solid var(--ln)}
+.rb-party h4 .pt-title{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.rb-party h4 .count{margin-left:auto;font-size:.7rem;font-weight:700;color:var(--fg);background:var(--bg);border:var(--bw) solid var(--ln);border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.rb-party h4 .bar{display:block;flex:0 0 100%;height:4px;border-radius:999px;background:var(--ln);overflow:hidden;order:5}
+.rb-party h4 .bar>i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#c4a1ff,#5fd38a);transition:width .25s ease}
+.rb-party.reserve h4 .bar>i{background:linear-gradient(90deg,#8c8c8c,#ffa94d)}
+.rb-slot-list{padding:4px 0}
+.rb-slot{position:relative;display:flex;align-items:center;gap:9px;padding:7px 8px 7px 11px;margin:4px 6px;border-radius:10px;background:var(--cd);border:1px solid var(--ln);cursor:pointer;min-height:48px;transition:transform .12s,border-color .12s,background .12s,box-shadow .12s;overflow:hidden}
+.rb-slot::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rc,#888);border-radius:10px 0 0 10px}
+.rb-slot:hover{background:var(--hv);border-color:var(--rc,#888);transform:translateX(1px)}
+.rb-slot.empty{border:1px dashed var(--ln);background:transparent;color:var(--mut);opacity:.92}
+.rb-slot.empty:hover{border-color:var(--rc,#888);background:var(--hv);opacity:1}
+.rb-slot.over{outline:2px dashed #c4a1ff;outline-offset:1px;background:rgba(196,161,255,.12)}
+.rb-slot.man{border-color:rgba(196,161,255,.55);background:linear-gradient(90deg,rgba(196,161,255,.09),var(--cd) 60%)}
+.rb-slot .sl-ico{width:34px;height:34px;border-radius:9px;border:var(--bw) solid var(--ln);background:var(--bg);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.rb-slot .sl-ico .alb-ico{width:100%;height:100%;border:0;border-radius:0;background:transparent}
+.rb-slot .sl-main{flex:1;min-width:0}
+.rb-slot .w{font-size:.69rem;color:var(--mut);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-slot .p{font-size:.86rem;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-slot.empty .p{font-weight:500;font-size:.76rem;color:var(--mut)}
+.rb-slot .why{font-size:.6rem;color:var(--mut);margin-left:6px;white-space:nowrap;flex:none}
+.rb-slot .pin{font-size:.62rem;color:#c4a1ff;border:1px solid rgba(196,161,255,.5);border-radius:999px;padding:1px 7px;white-space:nowrap;flex:none;font-weight:600}
+.rb-slot .x{flex:none;width:22px;height:22px;border-radius:6px;border:1px solid var(--ln);background:var(--bg);color:var(--mut);cursor:pointer;font-size:.85rem;line-height:1;opacity:.55;padding:0}
+.rb-slot:hover .x{opacity:1}
+.rb-slot .x:hover{color:#ff6b6b;border-color:#ff6b6b}
+.rb-modal h3{display:flex;align-items:center;gap:8px}
+.rb-pick{gap:10px;padding:9px 11px;border-radius:10px;transition:border-color .12s,background .12s}
+.rb-pick:hover{border-color:#c4a1ff;background:var(--hv)}
+.rb-pick .sc{font-size:.78rem;font-weight:700;color:#c4a1ff;background:rgba(196,161,255,.12);border:1px solid rgba(196,161,255,.35);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.rb-log .item{border-left:3px solid var(--ln);border-radius:0 8px 8px 0;padding:7px 10px;margin-bottom:7px;background:var(--bg)}
+.rb-log .ok{border-color:#5fd38a}.rb-log .warn{border-color:#ffa94d}.rb-log .bad{border-color:#ff6b6b}.rb-log .info{border-color:#c4a1ff}
+.rb-log .sec{font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:12px 0 6px}
+#rb-stats{font-variant-numeric:tabular-nums}
+#rb-stats b{color:var(--fg)}
+@media(max-width:700px){.rb-slot .why{display:none}.rb-manbar select{max-width:none}}
 </style></head><body>
 <div id="splash"><div id="splash-box"><img class="splash-logo" src="assets/the-fallen-banner.svg" alt=""><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><div class="splash-xmas">Winterfest</div><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
 <canvas id="snowfall" aria-hidden="true"></canvas>
@@ -1050,6 +1121,7 @@ const RB_GUILD_ID = 'p9uAFij9ReO0BhIhHlVa8g';   // The-Fallen (EU)
 const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/regear';
 const DODGE_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/dodge';
 const PRIO_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/prio';   // Prio 0-10, Waffen, Discord-Anmeldung (Mod-Key)
+const ROSTER_MANUAL_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/manual';   // manuelle Zuteilung pro Event (Mod-Key)
 
 /* ============================================================
    SETTINGS
@@ -2012,6 +2084,43 @@ const WEAPON_CATS = {
     'Brawl DDs': { color: 'dps', items: ['Galatine Pair (Offtimer)'] },
     'Healer': { color: 'healer', items: ['Tank Hallowfall Royal', 'Tank Hallowfall', 'Exalted', 'Exalted (Plate)', '1H Nature', '1H Holy'] }
 };
+/* Albion-Item-Icons (render.albiononline.com, wie Meta-Vergleich/Regear-Lager) fuer Waffen im Roster-Brain/Prio. */
+const WEAPON_ICON_IDS = {
+    '1H Mace':'MAIN_MACE', 'Earthrune':'2H_SHAPESHIFTER_KEEPER', 'Earthrune Staff':'2H_SHAPESHIFTER_KEEPER',
+    '1H Hammer (Setup)':'MAIN_HAMMER', '1H Hammer':'MAIN_HAMMER', 'Stillgaze (Setup)':'', 'Stillgaze':'',
+    '1H Arcane (Tank)':'MAIN_ARCANESTAFF', '1H Arcane (Support)':'MAIN_ARCANESTAFF', '1H Arcane':'MAIN_ARCANESTAFF',
+    'Great Arcane (Beam)':'2H_ARCANESTAFF', 'Great Arcane':'2H_ARCANESTAFF',
+    'Dreadstorm':'MAIN_MACE_CRYSTAL', 'Dreadstorm Monarch':'MAIN_MACE_CRYSTAL',
+    'Staff of Balance':'2H_ROCKSTAFF_KEEPER', '1H Mace Control':'MAIN_MACE', '1H Mace Support':'MAIN_MACE',
+    'HeavyMace':'2H_MACE', 'Heavy Mace':'2H_MACE', 'Icicle':'ARTEFACT_2H_ICEGAUNTLETS_HELL',
+    'Locus Defensive':'2H_ENIGMATICORB_MORGANA', 'Locus Offensive':'2H_ENIGMATICORB_MORGANA', 'Locus':'2H_ENIGMATICORB_MORGANA',
+    'Rootbound':'2H_SHAPESHIFTER_SET2', 'Rootbound MeleeClap':'2H_SHAPESHIFTER_SET2', 'Rootbound Staff':'2H_SHAPESHIFTER_SET2',
+    'Oathkeepers':'2H_DUALMACE_AVALON', 'Carving':'2H_CLEAVER_HELL', 'Carving Sword':'2H_CLEAVER_HELL',
+    'Damnation':'2H_CURSEDSTAFF_MORGANA', 'Damnation Staff':'2H_CURSEDSTAFF_MORGANA',
+    'Shadowcaller':'MAIN_CURSEDSTAFF_AVALON', 'Incubus':'MAIN_MACE_HELL', 'Realmbreaker':'2H_AXE_AVALON',
+    'Spiked':'2H_KNUCKLES_SET3', 'Spiked Gauntlets':'2H_KNUCKLES_SET3', 'Longbow':'2H_LONGBOW',
+    'Perma':'2H_ICECRYSTAL_UNDEAD', 'Permafrost':'2H_ICECRYSTAL_UNDEAD', 'Permafrost Prism':'2H_ICECRYSTAL_UNDEAD',
+    'Dawnsong':'2H_FIRE_RINGPAIR_AVALON', 'Demonfang':'MAIN_DAGGER_HELL', 'Demon Fang':'MAIN_DAGGER_HELL',
+    'Galatine Pair (Offtimer)':'2H_DUALSCIMITAR_UNDEAD', 'Galatine Pair':'2H_DUALSCIMITAR_UNDEAD',
+    'Tank Hallowfall Royal':'MAIN_HOLYSTAFF_AVALON', 'Tank Hallowfall':'MAIN_HOLYSTAFF_AVALON', 'Hallowfall':'MAIN_HOLYSTAFF_AVALON',
+    'Exalted':'2H_HOLYSTAFF_CRYSTAL', 'Exalted (Plate)':'2H_HOLYSTAFF_CRYSTAL', 'Exalted Staff':'2H_HOLYSTAFF_CRYSTAL',
+    '1H Nature':'MAIN_NATURESTAFF', '1H Holy':'MAIN_HOLYSTAFF'
+};
+function weaponIconHTML(w, cls){
+    const raw = String(w || '').trim();
+    const safe = raw.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let id = WEAPON_ICON_IDS[raw];
+    if (id === undefined) {
+        const k = Object.keys(WEAPON_ICON_IDS).find(x => x.toLowerCase() === raw.toLowerCase());
+        if (k !== undefined) id = WEAPON_ICON_IDS[k];
+    }
+    const c = 'alb-ico' + (cls ? ' ' + cls : '');
+    if (!id) {
+        const ini = raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
+        return `<span class="${c} alb-ico-ph" title="${safe}">${ini}</span>`;
+    }
+    return `<span class="${c}" title="${safe}"><img src="https://render.albiononline.com/v1/item/T8_${encodeURIComponent(id)}@0.png?size=64&quality=1" alt="${safe}" loading="lazy" onerror="this.parentNode.classList.add('alb-ico-ph');this.parentNode.textContent='•';this.remove()"></span>`;
+}
 const BM_CATS = {
     'Control BMs': { color: 'bm', desc: 'Spezialisiert auf Crowd Control, Positionierung und Störung des gegnerischen Zergs. Sie halten Gegner fest, unterbrechen Engages oder ziehen Spieler zusammen (z.B. Juggernaut, Roving Bastion).', items: ['Battle Eagle', 'Roving Bastion', 'Colossus Beetle', 'Juggernaut', 'Battle Rhino', 'Goliath Horseeater'] },
     'Offensive BMs': { color: 'bm', desc: 'Fokussiert auf Schaden, Dismounten von Gegnern und Zerstörung von Tanks oder anderen Battlemounts. (z.B. Ballista gegen BMs, Behemoth als Anti-Tank, Basilisken für Piercing/Debuffs).', items: ['Behemoth', 'Siege Ballista', 'Flame Basilisk', 'Venom Basilisk'] },
@@ -3210,7 +3319,8 @@ const RB = (function(){
     compText:'', pendingChanges:[],
     changes:[], changesLocal:[], changesAt:0, changesOff:false,
     manual:{}, guild:[], guildAt:0, guildErr:'', addQuery:'',
-    prioMap:{}, prioAt:0
+    prioMap:{}, prioAt:0,
+    manualAssign:[], manP:'', manS:'', manMsg:'', manApplied:[], manErrors:[], manualSyncing:false
   };
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3656,6 +3766,7 @@ const RB = (function(){
     S.parties = []; S.players = []; S.log = null; S.builtAt = null;
     S.changes = []; S.changesAt = 0; S.changesOff = false;
     S.compText = ''; S.pendingChanges = [];
+    S.manualAssign = []; S.manP = ''; S.manS = ''; S.manMsg = ''; S.manApplied = []; S.manErrors = [];
     localStorage.setItem(LS_TOKEN, tok);
     fetchData(true);
   }
@@ -3735,6 +3846,7 @@ const RB = (function(){
   function applyData(data, first){
     S.event = data.event || {};
     S.playstyles = data.playstyles || {};
+    if (Array.isArray(data.manual)) S.manualAssign = normalizeManual(data.manual);
 
     const incoming = (data.players || []).map(p => ({
       name: p.name, prefs: (p.prefs || []).map(canon), tentative: !!p.tentative
@@ -3781,6 +3893,7 @@ const RB = (function(){
     }
 
     if (first || !S.parties.length) buildParties(data);
+    applyManualOverlay();
 
     S.changed = added.length > 0 || gone.length > 0 || prefsChanged;
     if (!first && added.length) S.newSignups += added.length;
@@ -3790,9 +3903,10 @@ const RB = (function(){
 
   function reloadComp(){
     if (!S.last) { flash('Noch keine Daten'); return; }
-    if (!confirm('Comp neu laden? Lokale Zuweisungen gehen verloren.')) return;
+    if (!confirm('Comp neu laden? Lokale Zuweisungen gehen verloren (manuelle 📌-Regeln bleiben erhalten).')) return;
     buildParties(S.last);
     S.log = null; S.builtAt = null;
+    applyManualOverlay();
     render();
     flash('Comp neu geladen');
   }
@@ -3906,6 +4020,7 @@ const RB = (function(){
       open: open.map(s => '<b>' + esc(s.weapons.join(' / ')) + '</b> (' + esc(S.parties[s.pi].name) + ') – niemand mit passendem Wunsch'),
       conflicts, notes
     };
+    applyManualOverlay();
     S.builtAt = Date.now();
     render();
     scheduleCompSync(1200);      // Comp-Nachricht im Discord aktualisieren
@@ -3957,6 +4072,238 @@ const RB = (function(){
     if (!S.auto) return;
     setAuto(false);
     flash('Auto aus – manuelle Zuweisung');
+  }
+
+  /* ---------------- Manuelle Zuteilung (Event-weit, auch Discord) ---------------- */
+
+  function manLow(s){ return String(s || '').trim().toLowerCase(); }
+
+  function normalizeManual(list){
+    const seen = new Set(); const out = [];
+    (Array.isArray(list) ? list : []).forEach(it => {
+      if (!it || !it.player) return;
+      const k = manLow(it.player);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      const hasSlot = it.pi !== null && it.pi !== undefined && it.si !== null && it.si !== undefined;
+      out.push({
+        player: String(it.player).trim(),
+        pi: hasSlot ? Number(it.pi) : null,
+        si: hasSlot ? Number(it.si) : null,
+        weapon: String(it.weapon || '')
+      });
+    });
+    return out;
+  }
+
+  /** Legt die manuellen Regeln ueber die automatische Zuteilung (Slots bleiben synchron). */
+  function applyManualOverlay(){
+    if (!S.parties.length) return;
+    S.parties.forEach(pt => pt.slots.forEach(sl => { sl.manual = false; }));
+    const items = Array.isArray(S.manualAssign) ? S.manualAssign : [];
+    if (!items.length) return;
+    const assigned = items.filter(it => it && it.player && it.pi !== null && it.pi !== undefined && it.si !== null && it.si !== undefined);
+    const bench = new Set(items.filter(it => it && it.player && (it.pi === null || it.pi === undefined || it.si === null || it.si === undefined)).map(it => manLow(it.player)));
+    const names = new Set(assigned.map(it => manLow(it.player)).concat([...bench]));
+    S.parties.forEach(pt => pt.slots.forEach(sl => { if (sl.player && names.has(manLow(sl.player))) { sl.player = null; sl.pick = null; } }));
+    assigned.forEach(it => {
+      const pt = S.parties[it.pi]; const sl = pt && pt.slots && pt.slots[it.si];
+      if (!sl || !sl.weapons.length) return;
+      sl.player = String(it.player);
+      sl.pick = (it.weapon && sl.weapons.includes(it.weapon)) ? it.weapon : (sl.weapons.length > 1 ? (sl.pick || sl.weapons[0]) : sl.weapons[0]);
+      sl.manual = true;
+    });
+  }
+
+  function manualSlotOptions(){
+    const out = [];
+    S.parties.forEach((pt, pi) => pt.slots.forEach((sl, si) => {
+      if (sl.weapons.length) out.push({ pi, si, label: pt.name + ' · ' + sl.weapons.join(' / '), player: sl.player || '' });
+    }));
+    return out;
+  }
+
+  let manSaveTimer = null;
+  function scheduleManualSave(){
+    if (manSaveTimer) clearTimeout(manSaveTimer);
+    manSaveTimer = setTimeout(() => { manSaveTimer = null; persistManual(); }, 650);
+  }
+
+  async function persistManual(){
+    const key = sessionStorage.getItem('feedbackModKey');
+    if (!key || !S.token) return;
+    try {
+      const res = await fetch(ROSTER_MANUAL_ENDPOINT, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, eventKey: S.token, action: 'save', items: S.manualAssign })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { flash('Manuell: Mod-Key ungültig – neu anmelden'); return; }
+      if (!res.ok) { flash('Manuell: ' + (data.hint || data.error || ('Fehler ' + res.status))); return; }
+      if (Array.isArray(data.items)) S.manualAssign = normalizeManual(data.items);
+      if (data.finalSync && data.finalSync.updated) flash('Manuell gespeichert – finale Discord-Nachricht aktualisiert');
+    } catch(e){ flash('Manuell: Netzwerkfehler'); }
+  }
+
+  function manualChanged(){
+    applyManualOverlay();
+    S.log = null;
+    render();
+    scheduleCompSync(750);
+    scheduleManualSave();
+  }
+
+  function setManualSlot(player, pi, si){
+    const nm = String(player || '').trim();
+    const sl = S.parties[pi] && S.parties[pi].slots[si];
+    if (!nm || !sl || !sl.weapons.length) return;
+    manual();
+    let next = normalizeManual(S.manualAssign).filter(it => manLow(it.player) !== manLow(nm) && !(it.pi === pi && it.si === si));
+    next.push({ player: nm, pi, si, weapon: sl.weapons[0] || '' });
+    S.manualAssign = normalizeManual(next);
+    manualChanged();
+  }
+
+  function setManualBench(player){
+    const nm = String(player || '').trim();
+    if (!nm) return;
+    manual();
+    let next = normalizeManual(S.manualAssign).filter(it => manLow(it.player) !== manLow(nm));
+    next.push({ player: nm, pi: null, si: null, weapon: '' });
+    S.manualAssign = normalizeManual(next);
+    manualChanged();
+  }
+
+  function removeManualRule(player, rebuild){
+    const nm = manLow(player);
+    S.manualAssign = normalizeManual(S.manualAssign).filter(it => manLow(it.player) !== nm);
+    applyManualOverlay();
+    S.log = null; S.builtAt = null;
+    if (rebuild && S.parties.length) build(true);
+    else render();
+    scheduleCompSync(750);
+    scheduleManualSave();
+  }
+
+  function manSetP(v){ S.manP = String(v || ''); }
+  function manSetS(v){ S.manS = String(v || ''); }
+
+  function manPickValue(){
+    const el = byId('rb-man-p');
+    return (el && el.value) ? el.value : S.manP;
+  }
+  function manAssign(){
+    const player = manPickValue();
+    const sel = byId('rb-man-s');
+    const sv = (sel && sel.value) ? sel.value : S.manS;
+    if (!player) { flash('Keinen Spieler gewählt'); return; }
+    const parts = String(sv || '').split(':').map(Number);
+    if (parts.length !== 2 || !Number.isFinite(parts[0])) { flash('Keinen Slot gewählt'); return; }
+    setManualSlot(player, parts[0], parts[1]);
+    S.manP = player; S.manS = String(sv); renderManual();
+    flash('Manuell zugeordnet: ' + player);
+  }
+  function manBench(){
+    const player = manPickValue();
+    if (!player) { flash('Keinen Spieler gewählt'); return; }
+    setManualBench(player);
+    S.manP = player; renderManual();
+    flash('Manuell auf Bank: ' + player);
+  }
+  function manAuto(){
+    const player = manPickValue();
+    if (!player) { flash('Keinen Spieler gewählt'); return; }
+    removeManualRule(player, true);
+    flash('Manuelle Regel entfernt: ' + player);
+  }
+  function manRemoveRule(player){
+    removeManualRule(player, true);
+  }
+  function manClear(){
+    if (!S.manualAssign.length) { flash('Keine manuellen Zuteilungen'); return; }
+    if (!confirm('Alle manuellen Zuteilungen dieses Events entfernen?')) return;
+    S.manualAssign = [];
+    applyManualOverlay();
+    S.log = null; S.builtAt = null;
+    if (S.parties.length) build(true);
+    else render();
+    scheduleCompSync(750);
+    scheduleManualSave();
+    flash('Manuelle Zuteilungen gelöscht');
+  }
+
+  async function manSyncDiscord(){
+    if (S.manualSyncing) return;
+    if (!S.token) { flash('Erst Event verbinden'); return; }
+    const key = sessionStorage.getItem('feedbackModKey');
+    if (!key) { flash('Nicht als Moderator angemeldet'); return; }
+    S.manualSyncing = true; S.manMsg = 'Lese Discord-Befehle…'; S.manApplied = []; S.manErrors = []; renderManual();
+    try {
+      const res = await fetch(ROSTER_MANUAL_ENDPOINT, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, eventKey: S.token, action: 'syncDiscord' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { flash('Mod-Key ungültig – neu anmelden'); S.manualSyncing = false; return; }
+      if (!res.ok) {
+        S.manMsg = 'Fehler: ' + (data.hint || data.error || ('HTTP ' + res.status));
+        flash('Discord-Zuteilungen: ' + (data.hint || data.error || 'Fehler'));
+        S.manualSyncing = false; renderManual(); return;
+      }
+      if (Array.isArray(data.items)) S.manualAssign = normalizeManual(data.items);
+      const applied = Array.isArray(data.applied) ? data.applied.map(x => String(x).replace(/\*\*/g, '')) : [];
+      const errors = Array.isArray(data.errors) ? data.errors.map(x => String(x).replace(/\*\*/g, '')) : [];
+      S.manApplied = applied; S.manErrors = errors;
+      S.manMsg = (Number(data.messages) || 0) + ' Nachricht(en) · ' + (Number(data.commands) || 0) + ' Befehl(e) · ' + applied.length + ' übernommen' + (errors.length ? ' · ' + errors.length + ' Fehler' : '');
+      applyManualOverlay();
+      S.log = null; S.builtAt = null;
+      if (S.parties.length) build(true);
+      scheduleCompSync(750);
+      flash(applied.length ? ('Aus Discord übernommen: ' + applied.length) : (errors.length ? 'Discord: ' + errors.length + ' Fehler' : 'Keine neuen Discord-Befehle'));
+    } catch(e){ S.manMsg = 'Netzwerkfehler'; flash('Discord-Zuteilungen: Netzwerkfehler'); }
+    S.manualSyncing = false; renderManual();
+  }
+
+  function renderManual(){
+    const bar = byId('rb-manbar');
+    if (!bar) return;
+    const pSel = byId('rb-man-p'), sSel = byId('rb-man-s');
+    if (!pSel || !sSel) return;
+    const slots = manualSlotOptions();
+    const items = Array.isArray(S.manualAssign) ? S.manualAssign : [];
+    const overridden = new Set(items.map(it => manLow(it.player)));
+    const players = S.players.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    if (!players.some(p => p.name === S.manP)) S.manP = (items[0] && items[0].player) || (players[0] ? players[0].name : '');
+    pSel.innerHTML = players.map(p => {
+      const sl = findSlot(p.name);
+      const mark = overridden.has(manLow(p.name)) ? ' 📌' : '';
+      return `<option value="${esc(p.name)}">${esc(p.name)}${mark} — ${sl ? ('gesetzt') : 'Bank'}</option>`;
+    }).join('');
+    if (S.manP) pSel.value = S.manP;
+    if (!slots.some(s => String(s.pi) + ':' + String(s.si) === S.manS)) {
+      const firstFree = slots.find(s => !s.player);
+      S.manS = firstFree ? (firstFree.pi + ':' + firstFree.si) : (slots[0] ? (slots[0].pi + ':' + slots[0].si) : '');
+    }
+    sSel.innerHTML = slots.map(s => `<option value="${s.pi}:${s.si}">${esc(s.label)} — ${s.player ? esc(s.player) : 'frei'}</option>`).join('');
+    if (S.manS) sSel.value = S.manS;
+    const list = byId('rb-manlist');
+    if (list) {
+      list.innerHTML = items.length ? items.map(it => {
+        const label = (it.pi === null || it.pi === undefined || it.si === null || it.si === undefined)
+          ? 'Bank'
+          : (S.parties[it.pi] && S.parties[it.pi].slots[it.si] ? (S.parties[it.pi].name + ' · ' + (S.parties[it.pi].slots[it.si].weapons.join(' / ') || 'Slot')) : ('Slot ' + (Number(it.pi) + 1) + ':' + (Number(it.si) + 1)));
+        return `<span class="rb-manrule">📌 <b>${esc(it.player)}</b> → ${esc(label)}<button type="button" data-rm="${esc(it.player)}" title="Manuelle Regel entfernen">×</button></span>`;
+      }).join('') : '<span class="mut" style="font-size:.7rem">Keine manuellen Zuteilungen – Drag &amp; Drop, Klick auf freie Slots oder die Auswahl oben nutzen.</span>';
+      list.querySelectorAll('button[data-rm]').forEach(b => b.addEventListener('click', () => manRemoveRule(b.dataset.rm)));
+    }
+    const msg = byId('rb-manmsg');
+    if (msg) {
+      let h = S.manMsg ? esc(S.manMsg) : '';
+      if (S.manApplied && S.manApplied.length) h += '<br>' + S.manApplied.map(x => '✓ ' + esc(x)).join('<br>');
+      if (S.manErrors && S.manErrors.length) h += '<br><span class="err">' + S.manErrors.map(x => '✗ ' + esc(x)).join('<br><span class="err">') + '</span>';
+      msg.innerHTML = h;
+      msg.style.display = h ? '' : 'none';
+    }
   }
 
   /* ---------------- Discord ---------------- */
@@ -4301,6 +4648,13 @@ const RB = (function(){
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401){ flash('Discord: Mod-Key ungültig – neu anmelden'); return; }
+      if (res.ok && data.skipped === 'final_active'){
+        compLastAt = Date.now();
+        S.compText = text;
+        flash('Final aktiv – manuelle Änderung übernimmt der Worker direkt');
+        loadChanges(true);
+        return;
+      }
       if (!res.ok){
         saveNotifyLog('Fehler ' + res.status);
         flash('Discord: ' + (data.hint || data.error || 'Aktualisierung fehlgeschlagen'));
@@ -4381,7 +4735,19 @@ const RB = (function(){
             <button class="b" onclick="RB.bump()" title="Aktuelle Zuweisung als einen gespielten Einsatz zählen">Historie +1</button>
             <button class="b" id="rb-notify" onclick="RB.toggleNotify()" title="Hält die eine Comp-Nachricht im Discord aktuell (Party 1 + 2)">Discord: an</button>
           </div>
-          <div id="rb-stats" class="mut" style="padding:6px 10px;font-size:.73rem;border-bottom:var(--bw) solid var(--ln)"></div>
+          <div class="rb-manbar" id="rb-manbar">
+            <span class="lbl">📌 Manuell</span>
+            <select id="rb-man-p" onchange="RB.manSelP(this.value)" title="Spieler wählen"></select>
+            <select id="rb-man-s" onchange="RB.manSelS(this.value)" title="Slot wählen"></select>
+            <button class="b small" onclick="RB.manAssign()" title="Ausgewählten Spieler manuell auf den Slot setzen">Zuordnen</button>
+            <button class="b small" onclick="RB.manBench()" title="Spieler manuell auf die Bank setzen">Bank</button>
+            <button class="b small" onclick="RB.manAuto()" title="Manuelle Regel für diesen Spieler aufheben (Auto/Final entscheidet wieder)">Auto</button>
+            <button class="b small" onclick="RB.manSyncDiscord()" title="Befehle aus dem Discord-Kanal 📝・zuordnung einlesen (nur bei Bedarf, kein Auto-Polling)">Aus Discord übernehmen</button>
+            <button class="b small" onclick="RB.manClear()" title="Alle manuellen Zuteilungen dieses Events entfernen">Alle lösen</button>
+          </div>
+          <div class="rb-manmsg" id="rb-manmsg" style="display:none"></div>
+          <div class="rb-manlist" id="rb-manlist"></div>
+          <div id="rb-stats" class="mut" style="padding:8px 12px;font-size:.74rem;border-bottom:var(--bw) solid var(--ln)"></div>
           <div class="rb-parties" id="rb-parties"><p class="rb-msg">Noch keine Comp geladen.</p></div>
         </section>
         <section class="rb-panel">
@@ -4403,7 +4769,7 @@ const RB = (function(){
   function render(){
     const p = byId('rb-players');
     if (!p) return; // Seite nicht sichtbar
-    renderPlayers(); renderComp(); renderBrain(); renderChanges();
+    renderPlayers(); renderComp(); renderManual(); renderBrain(); renderChanges();
     const players = S.players.length;
     const active = flatSlots().filter(s => s.weapons.length).length;
     byId('rb-cnt-players').textContent = players;
@@ -4422,9 +4788,12 @@ const RB = (function(){
       const hist = S.hist[p.name] || {};
       const chips = (p.prefs || []).map(w => {
         const n = hist[canon(w)] || 0;
-        return `<span class="rb-chip" style="border-left-color:${ROLE_COLOR[roleOf(w)] || '#888'}" title="${esc(roleOf(w))} · ${n} Einsätze">${esc(w)}${n ? `<b>${n}</b>` : ''}</span>`;
+        return `<span class="rb-chip" style="border-left-color:${ROLE_COLOR[roleOf(w)] || '#888'}" title="${esc(roleOf(w))} · ${n} Einsätze">${weaponIconHTML(w)}<span>${esc(w)}</span>${n ? `<b>${n}</b>` : ''}</span>`;
       }).join('');
       const total = Object.values(hist).reduce((a,b) => a+b, 0);
+      const pref0 = (p.prefs || [])[0];
+      const avCol = pref0 ? (ROLE_COLOR[roleOf(pref0)] || '#8c8c8c') : '#8c8c8c';
+      const initials = String(p.name || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?';
       const d = S.deaths[p.name];
       let deathLine = '';
       if (d) {
@@ -4437,6 +4806,7 @@ const RB = (function(){
       }
       return `<div class="rb-card ${p.tentative ? 'tent' : ''}" draggable="true" data-name="${esc(p.name)}">
         <div class="top">
+          <span class="rb-av" style="border-color:${avCol};color:${avCol}">${esc(initials)}</span>
           <span class="rb-nm">${esc(p.name)}</span>
           ${p.manual ? '<span class="rb-tag" title="Ohne AlbionZvZ-Anmeldung eingetragen">manuell</span>' : ''}
           ${prioNum(p.name) !== null ? `<span class="rb-tag" style="border-color:#c4a1ff;color:#c4a1ff" title="Selbst eingetragene Prio (0-10) - zaehlt bei der Zuteilung">Prio ${prioNum(p.name)}/10</span>` : ''}
@@ -4472,19 +4842,25 @@ const RB = (function(){
     wrap.innerHTML = S.parties.map((pt, pi) => {
       const active = pt.slots.filter(s => s.weapons.length);
       const filled = active.filter(s => s.player).length;
-      return `<div class="rb-party">
-        <h4>${esc(pt.name)}<span>${filled}/${active.length}</span></h4>
-        <div>${pt.slots.map((sl, si) => {
-          if (!sl.weapons.length) return `<div class="rb-slot empty" style="border-left-color:var(--ln)"><div style="flex:1"><div class="w">Empty</div></div></div>`;
-          const c = ROLE_COLOR[roleOf(sl.weapons[0])] || '#888';
+      const pct = active.length ? Math.round(filled / active.length * 100) : 0;
+      const isRes = pt.tier !== 'main';
+      return `<div class="rb-party ${isRes ? 'reserve' : ''}">
+        <h4><span class="pt-title">${isRes ? '🪑' : '⚔️'} ${esc(pt.name)}</span><span class="count">${filled}/${active.length}</span><span class="bar"><i style="width:${pct}%"></i></span></h4>
+        <div class="rb-slot-list">${pt.slots.map((sl, si) => {
+          if (!sl.weapons.length) return '';
+          const w0 = sl.pick || sl.weapons[0];
+          const role = roleOf(sl.weapons[0]);
+          const c = ROLE_COLOR[role] || '#888';
           const empty = !sl.player;
-          const why = sl.player && S.builtAt ? reasonFor({ prefs: (S.players.find(x => x.name === sl.player) || {}).prefs || [], hist: S.hist[sl.player] || {}, caller: sl.player === (S.event||{}).shotCaller, prio: prioNum(sl.player) }, sl, sl.pick).head : '';
-          return `<div class="rb-slot ${empty ? 'empty' : ''}" data-pi="${pi}" data-si="${si}" style="border-left-color:${c}" title="${esc(roleOf(sl.weapons[0]))}">
-            <div style="flex:1;min-width:0">
+          const why = sl.player && !sl.manual && S.builtAt ? reasonFor({ prefs: (S.players.find(x => x.name === sl.player) || {}).prefs || [], hist: S.hist[sl.player] || {}, caller: sl.player === (S.event||{}).shotCaller, prio: prioNum(sl.player) }, sl, sl.pick).head : '';
+          return `<div class="rb-slot ${empty ? 'empty' : ''} ${sl.manual ? 'man' : ''}" data-pi="${pi}" data-si="${si}" style="--rc:${c}" title="${esc(role)}${sl.caller ? ' · Caller-Slot' : ''}">
+            <span class="sl-ico">${weaponIconHTML(w0)}</span>
+            <div class="sl-main">
               <div class="w">${esc(sl.weapons.join(' / '))}${sl.caller ? ' · Caller' : ''}</div>
-              <div class="p">${empty ? 'frei' : esc(sl.player) + (sl.weapons.length > 1 && sl.pick ? ' <span class="mut" style="font-weight:400">· ' + esc(sl.pick) + '</span>' : '')}</div>
+              <div class="p">${empty ? 'frei – klicken zum Besetzen' : esc(sl.player) + (sl.weapons.length > 1 && sl.pick ? ' <span class="mut" style="font-weight:400">· ' + esc(sl.pick) + '</span>' : '')}</div>
             </div>
-            ${empty ? '' : `<span class="why">${esc(why)}</span><button class="x" title="Entfernen">×</button>`}
+            ${sl.manual ? '<span class="pin" title="Manuell zugeteilt (Website oder Discord)">📌 manuell</span>' : ''}
+            ${empty ? '' : `<span class="why">${esc(why)}</span><button class="x" title="Manuell auf die Bank setzen">×</button>`}
           </div>`;
         }).join('')}</div>
       </div>`;
@@ -4506,10 +4882,10 @@ const RB = (function(){
       const x = el.querySelector('.x');
       if (x) x.addEventListener('click', e => {
         e.stopPropagation();
-        manual();
-        const sl = S.parties[pi].slots[si]; sl.player = null; sl.pick = null;
-        S.log = null; S.builtAt = null;
-        render();
+        const sl = S.parties[pi].slots[si];
+        if (!sl.player) return;
+        setManualBench(sl.player);
+        flash('Manuell auf Bank: ' + sl.player);
       });
     });
     renderStats();
@@ -4522,10 +4898,12 @@ const RB = (function(){
     const main = all.filter(s => s.tier === 'main' && s.weapons.length);
     const res = all.filter(s => s.tier === 'reserve' && s.weapons.length);
     const bench = S.players.filter(p => !findSlot(p.name)).length;
+    const manCount = (S.manualAssign || []).length;
     el.innerHTML = `<span><b>${main.filter(s => s.player).length}</b>/${main.length} Haupt</span> · `
       + `<span><b>${res.filter(s => s.player).length}</b>/${res.length} Reserve</span> · `
       + `<span><b>${main.filter(s => !s.player).length + res.filter(s => !s.player).length}</b> offen</span> · `
       + `<span><b>${bench}</b> Bank</span> · <span><b>${S.players.length}</b> angemeldet</span>`
+      + (manCount ? ` · <span style="color:#c4a1ff"><b>${manCount}</b> 📌 manuell</span>` : '')
       + (S.auto ? ` · <span style="color:var(--accent,#c4a1ff)">Auto${S.lastAuto ? ' · ' + new Date(S.lastAuto).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' }) : ''}</span>` : '')
       + (notifyStatusText() ? ` · <span>${notifyStatusText()}</span>` : '');
   }
@@ -4573,15 +4951,8 @@ const RB = (function(){
   function place(pi, si, name){
     const target = S.parties[pi].slots[si];
     if (!target.weapons.length || target.player === name) return;
-    manual();
-    const from = findSlot(name);
-    const prev = target.player;
-    if (from){ from.player = prev || null; from.pick = null; }
-    target.player = name;
-    target.pick = pickFor(name, target, S.parties[pi].tier);
-    if (from && prev) from.pick = pickFor(prev, from, S.parties[findSlotPi(from)] ? S.parties[findSlotPi(from)].tier : 'main');
-    S.log = null; S.builtAt = null;
-    render();
+    setManualSlot(name, pi, si);
+    flash('Manuell zugeordnet: ' + name);
   }
   function findSlotPi(slot){
     for (let i = 0; i < S.parties.length; i++) if (S.parties[i].slots.includes(slot)) return i;
@@ -4598,16 +4969,17 @@ const RB = (function(){
 
     const rows = cands.map(c => {
       const r = reasonFor({ prefs:c.p.prefs, hist:S.hist[c.p.name] || {}, caller:false, prio:c.p.prio }, slot, c.bp.pick);
+      const pi2 = prioNum(c.p.name);
       return `<div class="rb-pick" data-name="${esc(c.p.name)}">
-        <span class="dot" style="background:${ROLE_COLOR[roleOf(slot.weapons[0])] || '#888'}"></span>
-        <span><b>${esc(c.p.name)}</b>${slot.weapons.length > 1 && c.bp.pick ? ` <span class="mut" style="font-size:.72rem">→ ${esc(c.bp.pick)}</span>` : ''}
+        ${weaponIconHTML(c.bp.pick || slot.weapons[0], 'lg')}
+        <span style="min-width:0"><b>${esc(c.p.name)}</b>${pi2 !== null ? ` <span class="rb-tag" style="border-color:#c4a1ff;color:#c4a1ff">Prio ${pi2}/10</span>` : ''}${slot.weapons.length > 1 && c.bp.pick ? ` <span class="mut" style="font-size:.72rem">→ ${esc(c.bp.pick)}</span>` : ''}
         <br><span class="mut" style="font-size:.72rem">${esc(r.text)}</span></span>
         <span class="sc">${Math.round(c.bp.score)} Pkt</span>
       </div>`;
     }).join('');
 
-    byId('rb-modal').innerHTML = `<h3>${esc(slot.weapons.join(' / '))} besetzen</h3>
-      <p class="mut" style="font-size:.83rem;margin:0 0 8px">${esc(S.parties[pi].name)} · ${cands.length} freie Spieler</p>
+    byId('rb-modal').innerHTML = `<h3>${weaponIconHTML(slot.weapons[0], 'sm')} ${esc(slot.weapons.join(' / '))} besetzen</h3>
+      <p class="mut" style="font-size:.83rem;margin:0 0 8px">${esc(S.parties[pi].name)} · ${cands.length} freie Spieler · Klick setzt den Spieler <b>manuell</b> (📌, bleibt gespeichert)</p>
       ${rows || '<p class="rb-msg">Keine freien Spieler.</p>'}
       <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="b" onclick="RB.closePick()">Schließen</button></div>`;
     byId('rb-modal').querySelectorAll('.rb-pick').forEach(el => {
@@ -4697,7 +5069,8 @@ const RB = (function(){
   }
 
   return { page, init, connect, refresh, build, copy, bump, toggleLive, toggleAuto, toggleNotify, pinLink, reloadComp, closePick,
-    reloadChanges: () => loadChanges(true), showAddPlayer, closeAddPlayer, confirmAddPlayer, removeManualPlayer };
+    reloadChanges: () => loadChanges(true), showAddPlayer, closeAddPlayer, confirmAddPlayer, removeManualPlayer,
+    manSelP: manSetP, manSelS: manSetS, manAssign, manBench, manAuto, manClear, manSyncDiscord, manRemoveRule };
 })();
 
 P['admin-roster'] = () => RB.page();

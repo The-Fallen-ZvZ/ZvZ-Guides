@@ -12,6 +12,20 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Roster-Brain 2.0: manuelle Zuteilung (Website + Discord), neues Design, Albion-Icons
+
+- **Manuelle Zuteilung (persistent, Event-weit):**
+  - Website: neue Leiste **📌 Manuell** im Comp-Panel (Spieler + Slot wählen → **Zuordnen**, **Bank**, **Auto**, **Aus Discord übernehmen**, **Alle lösen**), Regel-Chips mit ×; Drag & Drop, Klick auf freie Slots und Slot-× erzeugen jetzt persistente Regeln statt nur lokaler Änderungen; lila `📌 manuell`-Markierung, Zähler in der Statistik; Regeln bleiben nach Build/Reload/auf anderen Geräten erhalten.
+  - Worker: neue Route `GET/POST /manual` (Mod-Key, KV `rb:manual:v1:<scope>`, 30 Tage): `save` (validiert/dedupliziert), `clear`, `syncDiscord`; `/roster` liefert `manual[]`; Cron/Seite unverändert — kein Polling, Discord-Abruf nur bei `syncDiscord`.
+  - Discord: neuer Kanal **`📝・zuordnung`** (Discord-Setup-Config, angepinnte Hilfe) mit Befehlen `Name = Waffe`, `Name = Waffe (2)`, `Name = Bank`, `Name = Auto`; `syncDiscord` liest nur neue Nachrichten (Merker `discordLastId`), ignoriert Bots/`//`, meldet übernommene Befehle und Fehler; Kanal wird über `zuordnung`/`zuteilung`/`assignment` im Namen oder `DISCORD_ASSIGN_CHANNEL_ID` gefunden.
+  - Finale AlbionZvZ-Zuteilung: `finalCompText` legt manuelle Regeln über die finale Aufteilung (Spieler aus finalen Slots entfernen, manuell zuordnen bzw. Bank); `syncOneFinal` nimmt die manuellen Regeln in die Signatur auf; `save/clear/syncDiscord` schreiben die finale Nachricht sofort neu; `POST /comp` bleibt bei aktiver finaler Zuteilung gesperrt (Seite meldet „Final aktiv – manuelle Änderung übernimmt der Worker direkt“).
+- **Roster-Brain 2.0 (Optik):** Party-Köpfe mit Fortschrittsbalken, Slot-Karten mit Albion-Icon, Rollenfarbbalken, Hover/Drop-Zuständen und `📌 manuell`-Chip, Spielerkarten mit Avatar-Kürzel und Waffen-Icons in den Wunsch-Chips, polierte Statistik/Brain/Änderungsliste, neues Pick-Modal mit Icon und Prio-Badge, eigenes CSS-Override-Block am Ende des `<style>`-Bereichs.
+- **Albion-Icons aus bestehender API:** globale `WEAPON_ICON_IDS` + `weaponIconHTML()` (render.albiononline.com, gleiche Quelle wie Meta-Vergleich/Regear-Lager; Fallback auf Kürzel bei fehlender ID oder Ladefehler) für Slots, Spielerkarten, Pick-Modal.
+- **Version:** `app-version` + `version.json` = `2026-12-19-3`, Worker-Version `2026-12-19-3`.
+- **Doku:** Moderator-Roster (Abschnitt „Manuelle Zuteilung“, Route, Gehirn-Regel), Code-Landkarte; Discord-Setup-Konfiguration (`📝・zuordnung` + Pin-Hilfe).
+- **Tests:** `node --check` Inline-JS + Worker OK; Worker-Test mit Mocks: `/manual` Auth, `syncDiscord` (Zuordnung, Bank, `(2)`, Auto, Bot-Nachricht ignoriert, Fehler, Merker), `save` (Bereinigung), `clear`, `bad_event`; finaler Overlay-Test (Relgok aus 1H-Mace-Slot entfernt → manuell Longbow, Amayana Bank, nach `clear` wieder Final-Slot, PATCH der Nachricht); Headless-Chrome-Test: Manuell-Leiste (3 Spieler/5 Slots), 5 Slot-Karten mit 2 Fortschrittsbalken, `Nox` 📌 aus `/roster`, Icons in Slots/Karten, Zuordnen speichert per POST, 2 Regeln/2 Slots, Comp-Update, „Aus Discord übernehmen“ übernimmt Regeln + Fehleranzeige, × entfernt Regel und speichert; keine Konsolenfehler.
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-19_manual_index.html`, `Backups/worker_2026-12-19_manual.js`.
+
 ### 2026-12-19 – Prio 0–10, Discord-Anmeldung per Reaktion, Roster-Gewichtung
 
 - **Neue Admin-Seite `#admin-prio` („Prio & Anmeldung“)**, nur nach Moderatoren-Login (Sidebar-Link im Admin-Block, Live-Editor ausgenommen, `rb-wide`):
