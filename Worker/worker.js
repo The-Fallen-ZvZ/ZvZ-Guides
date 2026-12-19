@@ -524,7 +524,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-9';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-10';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -3093,7 +3093,19 @@ async function prioDiscord(env, method, path, body) {
 /** Discord-Server des Bots (fuer Kanal-/Mitgliedersuche). */
 async function prioDiscordGuildId(env) {
   if (env.DISCORD_GUILD_ID) return String(env.DISCORD_GUILD_ID);
+  /* Zuerst den Server des Haupt-Zielkanals (DISCORD_CHANNEL_ID) verwenden -
+     der Bot kann auf mehreren Servern sein, "erste Gilde" waere dann falsch. */
   const cached = await kvGet(env, 'prio:discordguild');
+  if (env.DISCORD_CHANNEL_ID) {
+    try {
+      const ch = await prioDiscord(env, 'GET', '/channels/' + env.DISCORD_CHANNEL_ID);
+      if (ch && ch.guild_id) {
+        const id = String(ch.guild_id);
+        if (!cached || cached.id !== id) await kvPut(env, 'prio:discordguild', { id, at: Date.now() }, 43200);
+        return id;
+      }
+    } catch (e) { /* Fallback unten */ }
+  }
   if (cached && cached.id && Date.now() - (cached.at || 0) < 12 * 3600000) return cached.id;
   try {
     const guilds = await prioDiscord(env, 'GET', '/users/@me/guilds');
@@ -3940,9 +3952,12 @@ async function handleRoles(request, env, url) {
       channelId: st.channelId || null,
       guildId: st.guildId || null,
       lastSync: st.lastSync || 0,
+      version: WORKER_VERSION,
       lastChanges: Array.isArray(st.lastChanges) ? st.lastChanges : [],
       lastDetails: Array.isArray(st.lastDetails) ? st.lastDetails : [],
       ownerId: st.ownerId || null,
+      guildId: st.guildId || null,
+      roleChannelId: st.channelId || null,
       lastError: st.lastError || null,
       mapping: Array.isArray(st.mapping) ? st.mapping : [],
       allow: Array.isArray(st.allow) ? st.allow : [],

@@ -12,6 +12,12 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Rollen per Reaktion: Server über Hauptkanal, Einzelmitglieder-Fallback, sichtbare Fehler (Worker/App `2026-12-19-10`)
+
+- **Worker:** `prioDiscordGuildId` nimmt jetzt zuerst den Server des Haupt-Zielkanals `DISCORD_CHANNEL_ID` (statt „erste Gilde“ des Bots – bei mehreren Servern war der Rollen-Abgleich sonst auf dem falschen Server); `roleGuildMembers`/`roleGetMember` holen Mitglieder einzeln, falls die Gildenliste ohne GUILD_MEMBERS-Intent leer bleibt; `/roles` GET liefert `version`, `guildId`, `roleChannelId`; Version `2026-12-19-10`.
+- **App `#admin-prio`:** Fehler beim Laden von `/roles` werden im Panel angezeigt (inkl. Hinweis auf Worker-Version) statt still zu verschwinden; bei aktivem Auto wird beim Öffnen der Seite einmal abgeglichen, wenn der letzte Sync > 30 s her ist; `app-version`/`version.json` = `2026-12-19-10`.
+- **Hinweis:** In Cloudflare `DISCORD_CHANNEL_ID` auf den THE-FALLEN-Kanal setzen (dann wird der Server eindeutig erkannt).
+
 ### 2026-12-19 – Rollen per Reaktion: Diagnose, Emoji-Varianten, Inhaber-Freigabe (Worker `2026-12-19-8`, App `2026-12-19-8`)
 
 - **Worker:** `roleReactionUsers` probiert Emoji-Varianten mit/ohne Variation Selector (U+FE0F) und ist robust bei 404/leeren Antworten; Server-Inhaber (`owner_id`) ist immer freigeschaltet; `syncReactionRoles` liefert/ speichert `details` je Emoji (Reaktionen, vergeben, entfernt, ohne Freigabe-Rolle, nicht auf Server, Fehler); `/roles` GET liefert `lastDetails`/`ownerId`.

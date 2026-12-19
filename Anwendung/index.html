@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-8">
+<meta name="app-version" content="2026-12-19-10">
 <script>
 (function(){
     try{
@@ -8532,13 +8532,17 @@ const PRIO = (function(){
           S.guildAt = Date.now();
         } catch(e){ /* Gildenliste ist optional */ }
       }
-      try { S.roles = await call('/roles'); } catch(e){ S.roles = null; }
+      try { S.roles = await call('/roles'); S.rolesError = ''; } catch(e){ S.rolesError = e.message; }
       if (S.sel) syncDraftFromState();
     } catch(e){
       S.loading = false;
       S.error = e.message;
     }
     renderAll();
+    /* Auto-Abgleich: beim Öffnen der Seite einmal abgleichen, wenn Auto an und letzter Sync > 30 s her */
+    try {
+      if (S.roles && S.roles.enabled && !S.busy && Date.now() - (S.roles.lastSync || 0) > 30000) await rolesSync(true);
+    } catch (e) { /* egal */ }
   }
 
   function page(){
@@ -8584,7 +8588,10 @@ const PRIO = (function(){
   function renderRoles(){
     const el = byId('pr-roles'); if (!el) return;
     const r = S.roles;
-    if (!r) { el.innerHTML = ''; return; }
+    if (!r) {
+      el.innerHTML = S.rolesError ? `<section class="rb-panel" style="margin-bottom:12px"><h3>Rollen per Reaktion</h3><div class="pr-editor"><p class="rb-msg rb-red" style="margin:0">Status konnte nicht geladen werden: ${esc(S.rolesError)}<br><span class="mut">Worker muss Version 2026-12-19-10 haben (Route /roles) – Datei aus der Zwischenablage in Cloudflare einfügen und deployen.</span></p></div></section>` : '';
+      return;
+    }
     const on = !!r.enabled;
     const map = (r.mapping || []).map(m => `<span class="rb-chip">${esc(m.emoji)} ${esc(m.roleName || m.label)}</span>`).join('');
     const allow = (r.allow || []).map(a => `<span class="rb-chip">${esc(a.name)}</span>`).join('');
@@ -8605,12 +8612,12 @@ const PRIO = (function(){
   }
 
   async function loadRoles(){
-    try { S.roles = await call('/roles'); } catch(e){ S.roles = null; }
+    try { S.roles = await call('/roles'); S.rolesError = ''; } catch(e){ S.roles = null; S.rolesError = e.message; }
     renderRoles();
   }
-  async function rolesSync(){
+  async function rolesSync(silent){
     if (S.busy) return;
-    S.busy = true; S.notice = 'Gleiche Rollen ab…'; renderAll();
+    S.busy = true; if (!silent) { S.notice = 'Gleiche Rollen ab…'; renderAll(); }
     try {
       const out = await call('/roles', { method:'POST', body: JSON.stringify({ action: 'sync' }) });
       const ch = Array.isArray(out.changes) ? out.changes.length : 0;
@@ -8845,7 +8852,7 @@ const PRIO = (function(){
   function setFilter(v){ S.filter = String(v || ''); renderList(); }
   function setSort(v){ S.sort = String(v || 'prio'); renderList(); }
   async function init(){
-    S.sel = null; S.draft = { weapons: [] }; S.filter = ''; S.sort = 'prio'; S.notice = ''; S.error = ''; S.roles = null;
+    S.sel = null; S.draft = { weapons: [] }; S.filter = ''; S.sort = 'prio'; S.notice = ''; S.error = ''; S.roles = null; S.rolesError = '';
     const q = byId('pr-q'); if (q) q.value = '';
     const so = byId('pr-sort'); if (so) so.value = 'prio';
     await load({});
