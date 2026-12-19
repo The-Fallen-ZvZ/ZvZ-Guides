@@ -12,6 +12,19 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Prio 0–10, Discord-Anmeldung per Reaktion, Roster-Gewichtung
+
+- **Neue Admin-Seite `#admin-prio` („Prio & Anmeldung“)**, nur nach Moderatoren-Login (Sidebar-Link im Admin-Block, Live-Editor ausgenommen, `rb-wide`):
+  - Spielerliste aus Gildenmitgliedern (`/guild`) + Prio-Einträgen + aktuellen Anmeldern, Suche + Sortierung (Prio/Name/Anmeldungen), Prio-Pillen, Waffen-Icons, Anmeldezahlen
+  - Editor: Prio 0–10 per Schieberegler/Zahlenknöpfen/„Prio leeren“, bis zu 3 Waffen aus `WEAPON_CATS` mit Albion-Icons (`render.albiononline.com`, Fallback-Kürzel), Speichern/Zurücksetzen/Löschen; KPIs, 0–10-Verteilungsbalken
+  - Anmelde-Block: aktuelle Runde, Angemeldete, Sync-Zeitpunkt, Discord-Link, Knöpfe **Reaktionen einlesen** und **Neue Anmelde-Runde**; Runden-Historie
+- **Worker `/prio`** (GET/POST, Mod-Key, KV `prio:state:v1`): `save`/`remove`/`sync`/`newRound`; erkennt den Discord-Kanal mit „anmeldung“ im Namen (oder `DISCORD_SIGNUP_CHANNEL_ID`) und postet eine ✅-Anmelde-Nachricht mit Pin; liest Reaktionen (Bot gefiltert, Discord-Nick → Albion-Name über Gildenliste), aktualisiert die Nachricht; neue Runde zählt `signupCount` je Angemeldetem, markiert die alte Nachricht als abgeschlossen, Historie max. 30; Cron-Sync stündlich; `/health` → `prio`; Worker-Version `2026-12-19-1`.
+- **Roster-Brain (`RB`)**: lädt Prio über `GET /prio?sync=0`, `scoreWeapon` addiert `(prio − 5) × 1,8` (±9 Punkte, Wünsche bleiben stärker), Badge/Begründung/Hinweis zeigen die Prio.
+- **Version:** `app-version` und `version.json` auf `2026-12-19-1` erhöht (alte Seiten laden automatisch neu).
+- **Doku:** neu [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio-Anmeldung]]; Ergänzungen in Moderator-Roster und Code-Landkarte.
+- **Tests:** Inline-JS + Worker `node --check` OK; Worker-Test mit KV/Discord-Mock (Auth, Anmeldung per Reaktion, Namensauflösung, Speichern/Validierung, Rundenabschluss/Zähler, Historie, Entfernen, Cron) OK; Headless-Chrome-Test der Admin-Seite (Rendern, Auswahl, Prio 10, dritte Waffe + Deaktivierung, Speichern, Sync, neue Runde, Suche, keine Konsolenfehler) OK.
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-19_prio_index.html`, `Backups/worker_2026-12-19_prio.js`.
+
 ### 2026-12-17 – Fix: Menschen wurden fälschlich als KI eingestuft (Guard-Mismatch + Fehlalarm-Heuristiken)
 
 - **Ursache gefunden:** Die live deployte Website lief noch auf Version `2026-12-16-2` (Client sendet Guard **v1**), der live deployte Worker verlangte aber bereits Guard **v2**. Dadurch lehnte der Worker **jeden menschlichen Lauf** mit `guard_version` ab – die Meldung „Lauf nicht als menschlich eingestuft (guard_version)“ erschien auch bei normalen Spielern. Zusätzlich blieben `guardSession`-Flags innerhalb einer geöffneten Modal-Sitzung über mehrere Runs erhalten (einmaliger Fehlalarm sperrte alle weiteren menschlichen Versuche).

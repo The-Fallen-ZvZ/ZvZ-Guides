@@ -17,6 +17,9 @@
          GET  /guildrecent?guild=<id>&force=1&key=<mod-key>
          GET  /alerts?guild=<id>&notify=0|1&force=1&key=<mod-key>
          GET  /deaths/detail?guild=<id>&name=<name>&key=<mod-key>
+        - Prio & Discord-Anmeldung (Mod-Key):
+             GET  /prio?key=<mod-key>[&sync=0|1]   (Spieler-Prio 0-10, Waffen, Anmeldezahlen, Runde)
+             POST /prio?key=<mod-key> { action:"save"|"remove"|"sync"|"newRound" }
         - Regear-Lager (oeffentlich lesbar):
              GET  /regear                      (ohne Key)
              POST /regear                      (X-Lead-Name, X-Lead-Code; ohne LEAD_*: ?key=<mod-key>)
@@ -490,7 +493,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-02-9';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-1';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -1650,6 +1653,17 @@ async function handleHealth(request, env, url) {
       : null;
   } catch (e) { out.cron = null; out.cronRaw = 'error: ' + String(e && e.message || e); }
 
+  try {
+    const pst = await prioLoad(env);
+    out.prio = {
+      players: Object.keys(pst.players || {}).length,
+      signupRound: pst.signup.round || 0,
+      reactors: (pst.signup.reactors || []).length,
+      signupMessage: pst.signup.messageId || null,
+      syncedAt: pst.signup.syncedAt || null
+    };
+  } catch (e) { out.prio = { error: String(e && e.message || e) }; }
+
   return rosterJson(out);
 }
 
@@ -2794,6 +2808,410 @@ async function handleDodge(request, env, url) {
   return dgJson({ ok: true, saved, name, best, rank, board });
 }
 
+/* ============================================================
+   PRIO & DISCORD-ANMELDUNG (per Reaktion)
+   ----------------------------------------------------------------------------
+   GET  /prio?key=<mod-key>[&sync=0|1]
+        -> Spieler (Prio 0-10, Waffen, Anmeldezahlen) + aktuelle Anmelderunde
+   POST /prio?key=<mod-key>  { action }
+        action: "save"      { name, prio (0-10|null), weapons[<=3], by? }
+        action: "remove"    { name }
+        action: "sync"      Reaktionen auf der Anmelde-Nachricht jetzt einlesen
+        action: "newRound"  aktuelle Runde abschliessen (zaehlt Anmeldungen),
+                            neue Anmelde-Nachricht in den Kanal mit "anmeldung"
+   KV: prio:state:v1 (dauerhaft; Spieler, Runde, Historie)
+   ============================================================ */
+const PRIO_KEY = 'prio:state:v1';
+const PRIO_SIGNUP_EMOJI = '✅';
+const PRIO_MAX_WEAPONS = 3;
+const PRIO_SYNC_GAP_MS = 45 * 1000;
+const PRIO_RB_GUILD = 'p9uAFij9ReO0BhIhHlVa8g';
+
+function prioKey(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+function prioCleanName(name) {
+  return String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+}
+function prioDefaultState() {
+  return {
+    version: 1,
+    updatedAt: 0,
+    players: {},
+    signup: { round: 0, messageId: null, channelId: null, createdAt: 0, updatedAt: 0, syncedAt: 0, reactors: [], history: [] },
+    lastSyncAt: 0
+  };
+}
+async function prioLoad(env) {
+  let st = null;
+  try { const raw = await env.FEEDBACK_TF.get(PRIO_KEY); st = raw ? JSON.parse(raw) : null; } catch (e) { st = null; }
+  const d = prioDefaultState();
+  if (!st || typeof st !== 'object') st = d;
+  st.players = (st.players && typeof st.players === 'object') ? st.players : {};
+  const s = (st.signup && typeof st.signup === 'object') ? st.signup : {};
+  st.signup = {
+    round: Number(s.round) || 0,
+    messageId: s.messageId || null,
+    channelId: s.channelId || null,
+    createdAt: Number(s.createdAt) || 0,
+    updatedAt: Number(s.updatedAt) || 0,
+    syncedAt: Number(s.syncedAt) || 0,
+    reactors: Array.isArray(s.reactors) ? s.reactors.filter(r => r && r.name).map(r => ({ id: String(r.id || ''), name: prioCleanName(r.name) })) : [],
+    history: Array.isArray(s.history) ? s.history.slice(0, 30).map(h => ({
+      round: Number(h.round) || 0, closedAt: Number(h.closedAt) || 0,
+      names: Array.isArray(h.names) ? h.names.map(prioCleanName).filter(Boolean) : []
+    })) : []
+  };
+  st.lastSyncAt = Number(st.lastSyncAt) || 0;
+  for (const [k, p] of Object.entries(st.players)) {
+    if (!p || typeof p !== 'object') { delete st.players[k]; continue; }
+    const nm = prioCleanName(p.name || k);
+    if (!nm) { delete st.players[k]; continue; }
+    p.name = nm;
+    if (p.prio === null || p.prio === undefined || p.prio === '') p.prio = null;
+    else {
+      const n = Math.round(Number(p.prio));
+      p.prio = Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : null;
+    }
+    p.weapons = Array.isArray(p.weapons) ? p.weapons.map(w => String(w || '').trim()).filter(Boolean).slice(0, PRIO_MAX_WEAPONS) : [];
+    p.updatedAt = Number(p.updatedAt) || 0;
+    p.updatedBy = p.updatedBy || null;
+    p.signupCount = Math.max(0, Number(p.signupCount) || 0);
+    p.lastSignupAt = Number(p.lastSignupAt) || 0;
+  }
+  return st;
+}
+async function prioSave(env, st) {
+  st.updatedAt = Date.now();
+  await env.FEEDBACK_TF.put(PRIO_KEY, JSON.stringify(st));
+  return st;
+}
+function prioPlayer(st, name, create) {
+  const key = prioKey(name);
+  if (!key) return null;
+  if (!st.players[key]) {
+    if (!create) return null;
+    st.players[key] = { name: prioCleanName(name), prio: null, weapons: [], updatedAt: 0, updatedBy: null, signupCount: 0, lastSignupAt: 0, discordId: null };
+  }
+  return st.players[key];
+}
+
+async function prioDiscord(env, method, path, body) {
+  if (!env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt');
+  const res = await fetch(DISCORD_API + path, {
+    method,
+    headers: discordAuth(env),
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+  if (!res.ok) {
+    const msg = data && data.message ? data.message + ' (HTTP ' + res.status + ')' : 'HTTP ' + res.status;
+    const err = new Error(msg); err.status = res.status; throw err;
+  }
+  return data;
+}
+
+/** Discord-Server des Bots (fuer Kanal-/Mitgliedersuche). */
+async function prioDiscordGuildId(env) {
+  if (env.DISCORD_GUILD_ID) return String(env.DISCORD_GUILD_ID);
+  const cached = await kvGet(env, 'prio:discordguild');
+  if (cached && cached.id && Date.now() - (cached.at || 0) < 12 * 3600000) return cached.id;
+  try {
+    const guilds = await prioDiscord(env, 'GET', '/users/@me/guilds');
+    if (Array.isArray(guilds) && guilds.length) {
+      const id = String(guilds[0].id);
+      await kvPut(env, 'prio:discordguild', { id, at: Date.now() }, 43200);
+      return id;
+    }
+  } catch (e) { /* egal */ }
+  return null;
+}
+
+/** Kanal fuer die Anmelde-Nachricht: DISCORD_SIGNUP_CHANNEL_ID oder Kanal mit "anmeldung" im Namen. */
+async function prioResolveSignupChannel(env) {
+  if (env.DISCORD_SIGNUP_CHANNEL_ID) return String(env.DISCORD_SIGNUP_CHANNEL_ID);
+  const cached = await kvGet(env, 'prio:signupchannel');
+  if (cached && cached.id && Date.now() - (cached.at || 0) < 3600000) return cached.id;
+  try {
+    const guildId = await prioDiscordGuildId(env);
+    if (guildId) {
+      const channels = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/channels');
+      const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const list = Array.isArray(channels) ? channels : [];
+      const found = list.find(c => (c.type === 0 || c.type === 5) && /anmeldung|signup/.test(norm(c.name)));
+      if (found) {
+        await kvPut(env, 'prio:signupchannel', { id: found.id, at: Date.now() }, 3600);
+        return found.id;
+      }
+    }
+  } catch (e) { /* Fallback unten */ }
+  return env.DISCORD_CHANNEL_ID || null;
+}
+
+function prioSignupPayload(round, reactors, closed) {
+  const names = (reactors || []).map(r => r.name).filter(Boolean);
+  const shown = names.slice(0, 30);
+  const list = shown.length ? shown.join(', ') + (names.length > 30 ? ' … (+' + (names.length - 30) + ')' : '') : 'Noch niemand angemeldet.';
+  const embed = {
+    title: closed ? ('✅ ZvZ-Anmeldung · Runde ' + round + ' (abgeschlossen)') : ('✅ ZvZ-Anmeldung · Runde ' + round),
+    color: closed ? 0x8c8c8c : 0xc4a1ff,
+    description: closed
+      ? ('Diese Anmelderunde ist abgeschlossen. **' + names.length + ' Anmeldung(en)** wurden gezählt.')
+      : 'Reagiere mit **✅** auf diese Nachricht, um dich für das nächste ZvZ anzumelden.\nReaktion wieder entfernen = wieder abmelden.',
+    footer: { text: 'The-Fallen · Anmeldung · Runde ' + round }
+  };
+  if (!closed) {
+    embed.fields = [
+      { name: 'Angemeldet (' + names.length + ')', value: (list || '-').slice(0, 1024), inline: false },
+      { name: 'So gehts', value: '1. ✅ unten anklicken\n2. Fertig – dein Name erscheint in der Liste und zählt in der Prio-Übersicht im Moderator-Bereich.', inline: false }
+    ];
+  }
+  return { allowed_mentions: { parse: [] }, embeds: [embed] };
+}
+
+async function prioPostSignupMessage(env, round) {
+  const channelId = await prioResolveSignupChannel(env);
+  if (!channelId) throw new Error('Kein Anmeldekanal gefunden (Kanal mit „anmeldung“ im Namen anlegen oder DISCORD_SIGNUP_CHANNEL_ID setzen).');
+  const msg = await prioDiscord(env, 'POST', '/channels/' + channelId + '/messages', prioSignupPayload(round, [], false));
+  if (!msg || !msg.id) throw new Error('Discord hat keine Nachrichten-ID zurückgegeben.');
+  try { await prioDiscord(env, 'PUT', '/channels/' + channelId + '/messages/' + msg.id + '/reactions/' + encodeURIComponent(PRIO_SIGNUP_EMOJI) + '/@me'); } catch (e) { /* Reaktion optional */ }
+  try { await prioDiscord(env, 'PUT', '/channels/' + channelId + '/pins/' + msg.id); } catch (e) { /* Anpinnen optional */ }
+  return { channelId, messageId: msg.id };
+}
+
+async function prioReactionUsers(env, channelId, messageId) {
+  const all = [];
+  let after = null;
+  for (let page = 0; page < 5; page++) {
+    const q = '?limit=100' + (after ? '&after=' + encodeURIComponent(after) : '');
+    const res = await fetch(DISCORD_API + '/channels/' + channelId + '/messages/' + messageId + '/reactions/' + encodeURIComponent(PRIO_SIGNUP_EMOJI) + q, { headers: discordAuth(env) });
+    if (res.status === 404) return { missing: true, users: [] };
+    if (!res.ok) throw new Error('Reaktionen konnten nicht gelesen werden (HTTP ' + res.status + ')');
+    const arr = await res.json().catch(() => []);
+    if (!Array.isArray(arr) || !arr.length) break;
+    all.push(...arr);
+    if (arr.length < 100) break;
+    after = arr[arr.length - 1].id;
+  }
+  return { missing: false, users: all.filter(u => u && u.id && !u.bot) };
+}
+
+async function prioDiscordName(env, guildId, user) {
+  const ck = 'prio:dname:' + guildId + ':' + user.id;
+  const cached = await kvGet(env, ck);
+  if (cached && cached.n) return cached.n;
+  let name = '';
+  try {
+    const m = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/members/' + user.id);
+    name = (m && (m.nick || (m.user && (m.user.global_name || m.user.username)))) || '';
+  } catch (e) {
+    name = user.global_name || user.username || '';
+  }
+  name = prioCleanName(name);
+  if (name) await kvPut(env, ck, { n: name, at: Date.now() }, 604800);
+  return name;
+}
+
+/** Albion-Gildennamen (Schreibweise) fuer die Zuordnung der Discord-Anzeigenamen. */
+async function prioCanonicalNames(env) {
+  const map = new Map();
+  try {
+    const gid = env.ALERT_GUILD || PRIO_RB_GUILD;
+    const members = await guildMembers(env, gid);
+    (members || []).forEach(m => { if (m && m.name) map.set(prioKey(m.name), m.name); });
+  } catch (e) { /* ohne Gildenliste weiter */ }
+  return map;
+}
+
+async function prioSyncSignups(env, st, opts) {
+  opts = opts || {};
+  const s = st.signup;
+  if (!s || !s.messageId || !s.channelId || !env.DISCORD_TOKEN) return { ok: false, skipped: true, reason: 'no_signup' };
+  const now = Date.now();
+  if (!opts.force && s.syncedAt && now - s.syncedAt < PRIO_SYNC_GAP_MS) return { ok: true, skipped: true };
+
+  const res = await prioReactionUsers(env, s.channelId, s.messageId);
+  if (res.missing) return { ok: false, error: 'message_missing' };
+  let guildId = null;
+  try { const ch = await prioDiscord(env, 'GET', '/channels/' + s.channelId); guildId = ch && ch.guild_id; } catch (e) { /* egal */ }
+  const canonical = await prioCanonicalNames(env);
+  const reactors = [];
+  const seen = new Set();
+  for (const u of res.users) {
+    if (!u || !u.id || seen.has(u.id)) continue;
+    seen.add(u.id);
+    let nm = guildId ? await prioDiscordName(env, guildId, u) : prioCleanName(u.global_name || u.username || '');
+    if (!nm) nm = 'Discord-' + String(u.id).slice(-4);
+    const canon = canonical.get(prioKey(nm));
+    if (canon) nm = canon;
+    reactors.push({ id: String(u.id), name: nm });
+  }
+  reactors.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const before = (s.reactors || []).map(r => r.id + ':' + r.name.toLowerCase()).sort().join('|');
+  const after = reactors.map(r => r.id + ':' + r.name.toLowerCase()).sort().join('|');
+  const changed = before !== after;
+  s.reactors = reactors;
+  s.syncedAt = now;
+  st.lastSyncAt = now;
+  reactors.forEach(r => prioPlayer(st, r.name, true));
+  if (changed) {
+    s.updatedAt = now;
+    try { await prioDiscord(env, 'PATCH', '/channels/' + s.channelId + '/messages/' + s.messageId, prioSignupPayload(s.round, reactors, false)); } catch (e) { /* Nachricht darf fehlen */ }
+  }
+  await prioSave(env, st);
+  return { ok: true, changed, count: reactors.length };
+}
+
+/** Aktuelle Runde abschliessen: jeder Angemeldete bekommt +1 Anmeldung. */
+async function prioFinalizeRound(env, st) {
+  const s = st.signup;
+  if (!s || !s.round) return;
+  const now = Date.now();
+  const names = (s.reactors || []).map(r => r.name).filter(Boolean);
+  if (names.length) {
+    s.history.unshift({ round: s.round, closedAt: now, names });
+    s.history = s.history.slice(0, 30);
+    for (const r of s.reactors || []) {
+      const p = prioPlayer(st, r.name, true);
+      if (!p) continue;
+      p.signupCount = (Number(p.signupCount) || 0) + 1;
+      p.lastSignupAt = now;
+      if (r.id) p.discordId = r.id;
+    }
+  }
+  if (s.channelId && s.messageId) {
+    try { await prioDiscord(env, 'PATCH', '/channels/' + s.channelId + '/messages/' + s.messageId, prioSignupPayload(s.round, s.reactors || [], true)); } catch (e) { /* alte Nachricht egal */ }
+  }
+}
+
+async function prioStartNewRound(env, st) {
+  const s = st.signup;
+  if (s.round && s.messageId) await prioFinalizeRound(env, st);
+  const round = (Number(s.round) || 0) + 1;
+  const posted = await prioPostSignupMessage(env, round);
+  st.signup = Object.assign({}, st.signup, {
+    round,
+    messageId: posted.messageId,
+    channelId: posted.channelId,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    syncedAt: Date.now(),
+    reactors: []
+  });
+  st.lastSyncAt = Date.now();
+  await prioSave(env, st);
+  return st.signup;
+}
+
+async function prioCron(env) {
+  if (!env.DISCORD_TOKEN || !env.FEEDBACK_TF) return;
+  const st = await prioLoad(env);
+  if (st.signup && st.signup.messageId) await prioSyncSignups(env, st, { force: true });
+}
+
+function prioPublic(st) {
+  const reactors = st.signup.reactors || [];
+  const inSignup = new Set(reactors.map(r => prioKey(r.name)));
+  const players = Object.values(st.players).map(p => ({
+    name: p.name,
+    prio: p.prio === undefined ? null : p.prio,
+    weapons: p.weapons || [],
+    updatedAt: p.updatedAt || 0,
+    updatedBy: p.updatedBy || null,
+    signupCount: Number(p.signupCount) || 0,
+    lastSignupAt: Number(p.lastSignupAt) || 0,
+    inSignup: inSignup.has(prioKey(p.name))
+  }));
+  players.sort((a, b) => {
+    const ap = a.prio === null ? -1 : a.prio;
+    const bp = b.prio === null ? -1 : b.prio;
+    if (bp !== ap) return bp - ap;
+    return a.name.localeCompare(b.name, 'de');
+  });
+  return {
+    ok: true,
+    version: WORKER_VERSION,
+    now: new Date().toISOString(),
+    updatedAt: st.updatedAt || 0,
+    players,
+    signup: {
+      round: st.signup.round || 0,
+      messageId: st.signup.messageId || null,
+      channelId: st.signup.channelId || null,
+      createdAt: st.signup.createdAt || 0,
+      updatedAt: st.signup.updatedAt || 0,
+      syncedAt: st.signup.syncedAt || 0,
+      reactors: reactors.map(r => r.name),
+      count: reactors.length,
+      history: (st.signup.history || []).map(h => ({ round: h.round, closedAt: h.closedAt, count: (h.names || []).length, names: h.names || [] }))
+    }
+  };
+}
+
+async function handlePrio(request, env, url) {
+  if (!env.FEEDBACK_TF) return rosterJson({ error: 'kv_missing' }, 500);
+
+  if (request.method === 'GET') {
+    if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) return rosterJson({ error: 'unauthorized' }, 401);
+    const st = await prioLoad(env);
+    if (url.searchParams.get('sync') !== '0' && st.signup && st.signup.messageId && env.DISCORD_TOKEN) {
+      try { await prioSyncSignups(env, st, { force: url.searchParams.get('sync') === '1' }); } catch (e) { /* Ansicht nicht blockieren */ }
+    }
+    return rosterJson(prioPublic(st));
+  }
+
+  if (request.method !== 'POST') return rosterJson({ error: 'method_not_allowed' }, 405);
+  const body = await request.json().catch(() => null);
+  const key = url.searchParams.get('key') || (body && body.key) || '';
+  if (!env.MOD_KEY || key !== env.MOD_KEY) return rosterJson({ error: 'unauthorized' }, 401);
+  if (!body || typeof body !== 'object') return rosterJson({ error: 'bad_body' }, 400);
+  const action = String(body.action || '');
+  const st = await prioLoad(env);
+
+  if (action === 'save') {
+    const name = prioCleanName(body.name);
+    if (!name) return rosterJson({ error: 'name_missing' }, 400);
+    let prio = body.prio;
+    if (prio === null || prio === undefined || prio === '') prio = null;
+    else {
+      prio = Math.round(Number(prio));
+      if (!Number.isFinite(prio) || prio < 0 || prio > 10) return rosterJson({ error: 'bad_prio', hint: 'Prio muss zwischen 0 und 10 liegen.' }, 400);
+    }
+    const weapons = Array.isArray(body.weapons) ? body.weapons.map(w => String(w || '').trim().slice(0, 60)).filter(Boolean) : [];
+    const uniq = [...new Set(weapons)];
+    if (uniq.length > PRIO_MAX_WEAPONS) return rosterJson({ error: 'too_many_weapons', hint: 'Maximal ' + PRIO_MAX_WEAPONS + ' Waffen wählen.' }, 400);
+    const p = prioPlayer(st, name, true);
+    p.prio = prio;
+    p.weapons = uniq;
+    p.updatedAt = Date.now();
+    p.updatedBy = prioCleanName(body.by) || 'Mod';
+    await prioSave(env, st);
+    return rosterJson(prioPublic(st));
+  }
+  if (action === 'remove') {
+    const k = prioKey(body.name);
+    if (!k || !st.players[k]) return rosterJson({ error: 'not_found' }, 404);
+    delete st.players[k];
+    await prioSave(env, st);
+    return rosterJson(prioPublic(st));
+  }
+  if (action === 'sync') {
+    try {
+      const r = await prioSyncSignups(env, st, { force: true });
+      return rosterJson(Object.assign(prioPublic(st), { sync: r }));
+    } catch (e) { return rosterJson({ error: 'sync_failed', hint: String(e && e.message || e) }, 502); }
+  }
+  if (action === 'newRound') {
+    try {
+      await prioStartNewRound(env, st);
+      return rosterJson(Object.assign(prioPublic(st), { info: 'Neue Anmelde-Runde gestartet.' }));
+    } catch (e) { return rosterJson({ error: 'signup_failed', hint: String(e && e.message || e) }, 502); }
+  }
+  return rosterJson({ error: 'unknown_action' }, 400);
+}
+
 async function handleAuth(request, env, url) {
   const headers = {
     'Access-Control-Allow-Origin': '*',
@@ -2920,6 +3338,14 @@ export default {
     if (url.pathname === '/deaths/detail') {
       try { return await handleDeathDetail(request, env, url); }
       catch (e) { return rosterJson({ error: 'detail_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    // ==========================================
+    // PRIO & DISCORD-ANMELDUNG (per Reaktion)
+    // ==========================================
+    if (url.pathname === '/prio') {
+      try { return await handlePrio(request, env, url); }
+      catch (e) { return rosterJson({ error: 'prio_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     // ==========================================
@@ -3062,7 +3488,8 @@ export default {
 
     ctx.waitUntil(Promise.all([
       checkDeathAlerts(env, guild).catch(e => console.log('[cron] alerts: ' + String(e && e.message || e))),
-      syncFinalAssignments(env).catch(e => console.log('[cron] final: ' + String(e && e.message || e)))
+      syncFinalAssignments(env).catch(e => console.log('[cron] final: ' + String(e && e.message || e))),
+      prioCron(env).catch(e => console.log('[cron] prio: ' + String(e && e.message || e)))
     ]));
   }
 };

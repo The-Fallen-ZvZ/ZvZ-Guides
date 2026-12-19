@@ -78,7 +78,10 @@ Für Comp- und Todeskarten braucht der Bot in dem Kanal:
 | **Nachrichtenverlauf lesen** (`READ_MESSAGE_HISTORY`) | eigene Nachricht beim Aktualisieren finden |
 | **Nachrichten verwalten** (`MANAGE_MESSAGES`) | nur für den angepinnten Roster-Link |
 
-Einzustellen an zwei Stellen: **Servereinstellungen → Rollen → Bot-Rolle** (gilt serverweit) und – falls der Kanal eigene Rechte hat – **Kanaleinstellungen → Berechtigungen → Bot**. Beim Einladen des Bots müssen `bot` + `applications.commands` und dieselben Rechte im OAuth-Link stehen; fehlt „Links einbetten" beim Invite, reicht ein Rollen-Update.
+Einzustellen an zwei Stellen: **Servereinstellungen → Rollen → Bot-Rolle** (gilt serverweit) und – falls der Kanal eigene Rechte hat – **Kanaleinstellungen → Berechtigungen → Bot**. Beim Einladen des Bots müssen `bot` + `applications.commands` und dieselben Rechte im OAuth-Link stehen; fehlt „Links einbetten“ beim Invite, reicht ein Rollen-Update.
+
+> [!note] Server-Umbau über denselben Bot
+> Rollen, Kanäle, Rechte und Optik des Servers richtet [[02_Projekte/Discord-Setup/Projektübersicht|Discord-Setup]] über genau diesen Bot ein. Der Worker arbeitet mit **Kanal-IDs**: Umbenennen und Verschieben von `zvz-planung` ist unschädlich, solange die in `DISCORD_CHANNEL_ID` / `DISCORD_EXTRA_CHANNELS` hinterlegten Kanäle bestehen bleiben. Das Setup erkennt die Worker-Zielkanäle automatisch an den Bot-Nachrichten (Fußzeile „automatisch aktualisiert“, Todeskarten, angepinnter „Roster-Brain“-Link), schützt sie vor `--prune` und übernimmt den Hauptkanal als `zvz-planung` – die Kanal-ID bleibt, **Cloudflare muss nicht angepasst werden**. Der Fallback-Kanal `1577630434454536265` ist zusätzlich in `protect_channel_ids` eingetragen. Den Kanal `zvz-planung` legt das Setup als Bot-Mitglieds-Overwrite mit allen nötigen Rechten an, zusätzlich zur Administrator-Rolle.
 
 Prüfen:
 
@@ -363,7 +366,8 @@ Gezählt wird nur, was die API selbst als Tod im Killfeed führt (`playerStats.d
    GET /battles?guild=<id>&days=14&key=<mod-key>          → Fights mit Gegnern + Battleboard-Link
    GET /alerts?guild=<id>&key=<mod-key>                  → Todes-Erinnerung prüfen
    GET /final?event=<64-hex>&key=<mod-key>               → finale AlbionZvZ-Zuweisung in Discord
-   GET /health?key=<mod-key>                             → Version, cron, events, finals
+   GET /health?key=<mod-key>                             → Version, cron, events, finals, prio
+   GET /prio?key=<mod-key>[&sync=0|1]                    → Prio 0–10, Waffen, Anmelde-Runden
    ```
 
    Ohne `key` muss überall `401 unauthorized` kommen. `&force=1` umgeht den 12-h-Cache (Button „Daten aktualisieren" im Statistik-Tab).
@@ -458,6 +462,7 @@ Die Engine arbeitet zweistufig (erst Party 1 + 2, dann Reserve), setzt den Calle
 
 - Schwellen: **18** Punkte in der Haupt-Comp, **60** in der Reserve.
 - Der Caller ist gesetzt und löst keine Konflikte aus.
+- **Prio 0–10** (selbst eingetragen im Admin-Bereich `#admin-prio`, siehe [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio & Anmeldung]]): `(prio − 5) × 1,8` → max. ±9 Punkte; Wünsche bleiben stärker. Die Anmeldungen per Discord-Reaktion (Kanal `📋・anmeldung`, ✅) werden dort als Runden gezählt und angezeigt.
 - Dummy-Spalten erlauben leere Slots.
 - Rollen außerhalb der Comp (Occult, Heron, Hoj, Infernal Staff, Riftglaive, Lifecursed) werden über `playstyle` der Familie zugeordnet.
 
