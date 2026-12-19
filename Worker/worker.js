@@ -25,6 +25,9 @@
              GET  /manual?event=<64-hex>&key=<mod-key>
              POST /manual?key=<mod-key> { action:"save"|"clear"|"syncDiscord", eventKey, items? }
              (Discord-Befehle stehen im Kanal mit "zuordnung" im Namen, z. B. "Relgok = 1H Mace")
+        - Discord-Interaktionen (Comp-Nachricht mit Rollen-Dropdown, Anmeldung direkt auf der Comp):
+             POST /discord/interactions      (Ed25519-Signatur, DISCORD_PUBLIC_KEY; PING + Select-Menue "tf_signup")
+             GET/POST /roles?key=<mod-key>   (Rollen per Reaktion: status | sync | enable | disable; KV rb:roleroles:v1)
         - Regear-Lager (oeffentlich lesbar):
              GET  /regear                      (ohne Key)
              POST /regear                      (X-Lead-Name, X-Lead-Code; ohne LEAD_*: ?key=<mod-key>)
@@ -472,6 +475,20 @@ async function handleRoster(request, env, url) {
       note: p.comment || ''
     }));
 
+  /* Discord-Anmeldungen direkt von der Comp-Nachricht (Dropdown) als Spieler ergaenzen. */
+  let discordSignups = [];
+  try {
+    const scope = 'ev-' + token.slice(0, 24);
+    discordSignups = await compSignups(env, scope);
+    const have = new Set(players.map(p => String(p.name || '').trim().toLowerCase()));
+    discordSignups.forEach(ds => {
+      const key = String(ds.name || '').trim().toLowerCase();
+      if (!key || have.has(key)) return;
+      have.add(key);
+      players.push({ name: ds.name, prefs: ds.value ? [ds.value] : [], tentative: false, note: '', discord: true });
+    });
+  } catch (e) { discordSignups = []; }
+
   /* Finale Zuweisung von AlbionZvZ sofort in Discord nachziehen - der Cron
      macht dasselbe zusaetzlich jede Stunde, auch ohne offene Seite. */
   let final = null;
@@ -491,6 +508,7 @@ async function handleRoster(request, env, url) {
     playstyles: meta.playstyles,
     players,
     manual: manualItems,
+    discordSignups: discordSignups.map(x => ({ name: x.name, value: x.value })),
     final: final ? {
       assigned: final.assigned || 0,
       updated: !!final.updated,
@@ -506,7 +524,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-19-3';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-19-4';       // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -747,9 +765,10 @@ function compPayload(content){
 }
 
 /** Eine Comp-Nachricht in genau einem Kanal anlegen/aktualisieren. */
-async function upsertOneComp(env, channel, scope, body){
+async function upsertOneComp(env, channel, scope, body, opts){
   const key = compMsgKey(channel, scope);
   const prev = await kvGet(env, key);
+  const token = (opts && opts.token) || null;
 
   if (prev && prev.id) {
     const res = await fetch(DISCORD_API + '/channels/' + channel + '/messages/' + prev.id, {
@@ -757,6 +776,7 @@ async function upsertOneComp(env, channel, scope, body){
     });
     if (res.ok) {
       await kvPut(env, key, { id: prev.id, at: Date.now() }, 30 * 86400);
+      try { await kvPut(env, 'rb:compmap:' + prev.id, { scope, token, channel, at: Date.now() }, 30 * 86400); } catch (e) { /* egal */ }
       return { ok: true, updated: true, id: prev.id };
     }
     const detail = (await res.text()).slice(0, 300);
@@ -778,18 +798,116 @@ async function upsertOneComp(env, channel, scope, body){
   const msg = await send.json();
   if (!msg || !msg.id) return { error: 'no_message_id' };
   await kvPut(env, key, { id: msg.id, at: Date.now() }, 30 * 86400);
+  try { await kvPut(env, 'rb:compmap:' + msg.id, { scope, token, channel, at: Date.now() }, 30 * 86400); } catch (e) { /* egal */ }
   return { ok: true, created: true, id: msg.id };
 }
 
+/* ---------- Discord-Anmeldung direkt auf der Comp-Nachricht (Dropdown) ------- */
+
+/** Discord-Anmeldungen fuer einen Event-Scope: [{ id, name, value, at }] */
+async function compSignups(env, scope) {
+  const ds = await kvGet(env, 'rb:dsignup:' + scope);
+  const users = ds && ds.users && typeof ds.users === 'object' ? ds.users : {};
+  return Object.entries(users).map(([id, u]) => ({
+    id, name: String((u && u.name) || ''), value: String((u && u.value) || ''), at: Number((u && u.at) || 0)
+  })).filter(x => x.name);
+}
+
+async function compSignupSummary(env, scope) {
+  const list = await compSignups(env, scope);
+  if (!list.length) return '';
+  const names = list.map(u => '**' + u.name + '**' + (u.value ? ' (' + u.value + ')' : ''));
+  const shown = names.slice(0, 20).join(', ');
+  return '📝 **Discord-Anmeldungen (' + list.length + '):** ' + shown.slice(0, 900) + (list.length > 20 ? ' … (+' + (list.length - 20) + ')' : '');
+}
+
+function signupOptionsFromList(list) {
+  const out = []; const seen = new Set();
+  (Array.isArray(list) ? list : []).slice(0, 24).forEach(o => {
+    if (!o) return;
+    const value = String(o.value !== undefined ? o.value : (o.label || '')).trim().slice(0, 100);
+    const label = String(o.label !== undefined ? o.label : (o.value || '')).trim().slice(0, 100);
+    if (!value || !label || seen.has(value)) return;
+    seen.add(value);
+    out.push({ label, value });
+  });
+  return out;
+}
+
+function signupOptionsFromMeta(meta) {
+  const out = []; const seen = new Set();
+  (meta && meta.parties ? meta.parties : []).forEach(pt => (pt.slots || []).forEach(sl => {
+    const ws = sl.weapons || [];
+    if (!ws.length) return;
+    const w = ws[0];
+    if (!w || seen.has(w)) return;
+    seen.add(w);
+    const role = slotRoleShort(meta, sl);
+    out.push({ label: (role + ' · ' + ws.join(' / ')).slice(0, 100), value: String(w).slice(0, 100) });
+  }));
+  return out.slice(0, 24);
+}
+
+function signupComponentsFromOptions(options) {
+  if (!Array.isArray(options) || !options.length) return null;
+  const list = []; const seen = new Set();
+  options.forEach(o => {
+    if (!o) return;
+    const value = String(o.value || o.label || '').trim().slice(0, 100);
+    const label = String(o.label || o.value || '').trim().slice(0, 100);
+    if (!value || !label || seen.has(value)) return;
+    seen.add(value);
+    list.push({ label, value });
+  });
+  if (!list.length) return null;
+  list.push({ label: '❌ Abmelden / Eintrag entfernen', value: '__out__' });
+  return [{
+    type: 1,
+    components: [{
+      type: 3,
+      custom_id: 'tf_signup',
+      placeholder: 'Rolle / Waffe für ZvZ wählen …',
+      min_values: 1,
+      max_values: 1,
+      options: list.slice(0, 25)
+    }]
+  }];
+}
+
+/** Comp-Payload inkl. Discord-Anmelde-Liste (Text) und Dropdown (Components). */
+async function buildCompPayload(env, scope, content) {
+  const payload = compPayload(content);
+  const sum = await compSignupSummary(env, scope);
+  if (sum) {
+    if (payload.embeds && payload.embeds[0]) {
+      const e = payload.embeds[0];
+      e.description = ((e.description || '') + '\n\n' + sum).slice(0, 4096);
+    } else if (payload.content) {
+      payload.content = (payload.content + '\n\n' + sum).slice(0, 1990);
+    }
+  }
+  const opts = await kvGet(env, 'rb:dsignupopts:' + scope);
+  const comps = signupComponentsFromOptions(opts);
+  if (comps) payload.components = comps;
+  return JSON.stringify(payload);
+}
+
 /** Eine Comp-Nachricht pro Event und Zielkanal. */
-async function upsertCompMessage(env, scope, content){
+async function upsertCompMessage(env, scope, content, opts){
+  opts = opts || {};
   const channels = channelIds(env);
   if (!env.DISCORD_TOKEN || !channels.length) return { error: 'no_channel' };
 
-  const body = JSON.stringify(compPayload(content));
+  try { await kvPut(env, 'rb:compcontent:' + scope, String(content || ''), 30 * 86400); } catch (e) { /* egal */ }
+  if (Array.isArray(opts.signupOptions) && opts.signupOptions.length) {
+    const cleanOpts = signupOptionsFromList(opts.signupOptions);
+    if (cleanOpts.length) { try { await kvPut(env, 'rb:dsignupopts:' + scope, cleanOpts, 30 * 86400); } catch (e) { /* egal */ } }
+  }
+
+  const body = await buildCompPayload(env, scope, content);
   const results = [];
   for (const channel of channels) {
-    const r = await upsertOneComp(env, channel, scope, body);
+    const r = await upsertOneComp(env, channel, scope, body, { token: opts.token || null });
     results.push(Object.assign({ channel }, r));
   }
 
@@ -856,7 +974,10 @@ async function handleComp(request, env){
     });
   }
 
-  const out = await upsertCompMessage(env, scope, content);
+  const out = await upsertCompMessage(env, scope, content, {
+    token: isEventToken(eventToken) ? eventToken : null,
+    signupOptions: Array.isArray(body.signupOptions) ? body.signupOptions : undefined
+  });
   if (out.error === 'no_channel') {
     return rosterJson({ error: 'no_channel', hint: 'DISCORD_CHANNEL_ID fehlt (Variable im Worker anlegen)' }, 400);
   }
@@ -1159,7 +1280,7 @@ async function syncOneFinal(env, token, force, pre) {
   const text = finalCompText(meta, roster, finalStamp(at), manualState.items);
   if (!text) return { event: label, title, ok: true, final: false, skipped: 'no_content' };
 
-  const out = await upsertCompMessage(env, scope, text);
+  const out = await upsertCompMessage(env, scope, text, { token, signupOptions: signupOptionsFromMeta(meta) });
   if (out.error) {
     return { event: label, title, ok: false, error: out.error, detail: out.detail || null, assigned };
   }
@@ -3500,6 +3621,294 @@ async function handleManual(request, env, url) {
   return rosterJson({ error: 'unknown_action' }, 400);
 }
 
+/* ============================================================
+   DISCORD-INTERAKTIONEN (Comp-Nachricht: Rollen-Dropdown)
+   ----------------------------------------------------------------------------
+   POST /discord/interactions
+   - Signaturpruefung mit Ed25519 (X-Signature-Ed25519 / X-Signature-Timestamp)
+     gegen Worker-Variable DISCORD_PUBLIC_KEY (Public Key aus dem Developer Portal).
+   - PING (type 1) -> { type: 1 } (fuer den Interactions-Endpoint-Test).
+   - Select-Menue "tf_signup" auf der Comp-Nachricht:
+       User waehlt Rolle/Waffe -> Eintrag in rb:dsignup:<scope>, erscheint in der
+       Comp-Nachricht (Text) und als Spieler im Roster (/roster). Zaehlt beim
+       ersten Eintrag je Event als Anmeldung (prio signupCount +1).
+       Option "__out__" entfernt den Eintrag.
+   ============================================================ */
+function interactionJson(obj, status) {
+  return new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json' } });
+}
+function hexToBytes(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return out;
+}
+async function discordVerifyRequest(request, env, rawBody) {
+  const sig = request.headers.get('X-Signature-Ed25519') || '';
+  const ts = request.headers.get('X-Signature-Timestamp') || '';
+  const pub = String(env.DISCORD_PUBLIC_KEY || '');
+  if (!/^[0-9a-fA-F]{128}$/.test(sig) || !ts || !/^[0-9a-fA-F]{64}$/.test(pub)) return false;
+  try {
+    const key = await crypto.subtle.importKey('raw', hexToBytes(pub), { name: 'Ed25519' }, false, ['verify']);
+    return await crypto.subtle.verify('Ed25519', key, hexToBytes(sig), new TextEncoder().encode(ts + rawBody));
+  } catch (e) { return false; }
+}
+function scheduleCompRefresh(env, scope, token, ctx) {
+  const job = (async () => {
+    try {
+      const base = await kvGet(env, 'rb:compcontent:' + scope);
+      if (!base || typeof base !== 'string' || !base.trim()) return;
+      await upsertCompMessage(env, scope, base, { token: token || null });
+    } catch (e) { /* naechster Sync korrigiert */ }
+  })();
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(job);
+}
+async function handleSignupComponent(body, env, ctx) {
+  const data = body.data || {};
+  const user = (body.member && body.member.user) || body.user || {};
+  const userId = String(user.id || '');
+  const reply = content => interactionJson({ type: 4, data: { content: String(content).slice(0, 1900), flags: 64 } });
+  if (!userId) return reply('Kein Benutzer erkannt.');
+  if (data.custom_id !== 'tf_signup') return reply('Unbekannte Aktion.');
+  const value = String((data.values && data.values[0]) || '');
+  const msgId = (body.message && body.message.id) || '';
+  const map = msgId ? await kvGet(env, 'rb:compmap:' + msgId) : null;
+  if (!map || !map.scope) return reply('Diese Anmeldung ist nicht mehr aktiv – bitte die aktuelle Comp-Nachricht nutzen.');
+  const scope = map.scope;
+  const state = (await kvGet(env, 'rb:dsignup:' + scope)) || { scope, users: {}, ever: {}, updatedAt: 0 };
+  if (!state.users || typeof state.users !== 'object') state.users = {};
+  if (!state.ever || typeof state.ever !== 'object') state.ever = {};
+  const display = prioCleanName((body.member && body.member.nick) || user.global_name || user.username || '') || ('Discord-' + userId.slice(-4));
+
+  if (value === '__out__') {
+    const had = !!state.users[userId];
+    if (had) { delete state.users[userId]; state.updatedAt = Date.now(); await kvPut(env, 'rb:dsignup:' + scope, state, 30 * 86400); }
+    scheduleCompRefresh(env, scope, map.token, ctx);
+    return reply(had ? '❌ Deine Discord-Anmeldung für dieses Event wurde entfernt.' : 'Du warst für dieses Event nicht eingetragen.');
+  }
+
+  const prev = state.users[userId];
+  state.users[userId] = { name: display, value: value.slice(0, 60), at: Date.now() };
+  state.updatedAt = Date.now();
+  if (!state.ever[userId]) {
+    try {
+      const pst = await prioLoad(env);
+      const p = prioPlayer(pst, display, true);
+      if (p) {
+        p.signupCount = (Number(p.signupCount) || 0) + 1;
+        p.lastSignupAt = Date.now();
+        state.ever[userId] = Date.now();
+        await prioSave(env, pst);
+      }
+    } catch (e) { /* Prio-Zaehler ist optional */ }
+  }
+  await kvPut(env, 'rb:dsignup:' + scope, state, 30 * 86400);
+  scheduleCompRefresh(env, scope, map.token, ctx);
+  return reply('✅ ' + (prev ? 'Geändert' : 'Angemeldet') + ': **' + display + '** · Rolle/Waffe: **' + value + '**\nDeine Auswahl steht jetzt in der Comp-Nachricht. Ändern: einfach neu wählen · Abmelden: „❌ Abmelden / Eintrag entfernen“.');
+}
+async function handleDiscordInteractions(request, env, ctx) {
+  if (request.method !== 'POST') return interactionJson({ error: 'method_not_allowed' }, 405);
+  const raw = await request.text();
+  if (!env.DISCORD_PUBLIC_KEY) {
+    return interactionJson({ error: 'interactions_not_configured', hint: 'Worker-Variable DISCORD_PUBLIC_KEY (Public Key des Bots) setzen.' }, 503);
+  }
+  const ok = await discordVerifyRequest(request, env, raw);
+  if (!ok) return interactionJson({ error: 'invalid_signature' }, 401);
+  let body = null;
+  try { body = JSON.parse(raw); } catch (e) { return interactionJson({ error: 'bad_json' }, 400); }
+  if (body.type === 1) return interactionJson({ type: 1 });
+  if (body.type === 3) {
+    try { return await handleSignupComponent(body, env, ctx); }
+    catch (e) { return interactionJson({ type: 4, data: { content: 'Fehler beim Speichern – bitte erneut versuchen.', flags: 64 } }); }
+  }
+  return interactionJson({ type: 4, data: { content: 'Diese Aktion wird nicht unterstützt.', flags: 64 } });
+}
+
+/* ============================================================
+   ROLLEN PER REAKTION (Kanal 🎭・rollen)
+   ----------------------------------------------------------------------------
+   Nachricht mit Setup-Marke "rollen" (Footer) und Reaktionen:
+     ⚔️ DPS · 🛡️ Tank · ❤️ Heal · 🔮 Support · 🧩 Fill
+   Rollen gibt es NUR fuer Mitglieder mit Rekrut, Gefallener (alt: Veteran)
+   oder Gildenleitung. Entzogen werden nur Rollen, die per Reaktion vergeben
+   wurden (KV granted) - manuell vergebene Rollen bleiben unberuehrt.
+   Kein Auto-Polling: Cron nur, wenn enabled (KV rb:roleroles:v1), sonst 0 Aufrufe.
+   Admin: GET/POST /roles?key=<mod-key>  { action:"sync"|"enable"|"disable" }
+   ============================================================ */
+const ROLE_ROLE_KEY = 'rb:roleroles:v1';
+const ROLE_ASSIGN_DEFS = [
+  { emoji: '⚔️', keys: ['dps', 'rolledps'], label: 'DPS' },
+  { emoji: '🛡️', keys: ['tank'], label: 'Tank' },
+  { emoji: '❤️', keys: ['heal', 'healer'], label: 'Heal' },
+  { emoji: '🔮', keys: ['support'], label: 'Support' },
+  { emoji: '🧩', keys: ['fill', 'flex'], label: 'Fill' }
+];
+const ROLE_ALLOW_KEYS = ['rekrut', 'gefallener', 'veteran', 'gildenleitung'];
+
+function roleSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+
+async function roleReactionUsers(env, channelId, messageId, emoji) {
+  const all = [];
+  let after = null;
+  for (let page = 0; page < 3; page++) {
+    const q = '?limit=100' + (after ? '&after=' + encodeURIComponent(after) : '');
+    const res = await fetch(DISCORD_API + '/channels/' + channelId + '/messages/' + messageId + '/reactions/' + encodeURIComponent(emoji) + q, { headers: discordAuth(env) });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error('reactions HTTP ' + res.status);
+    const arr = await res.json().catch(() => []);
+    if (!Array.isArray(arr) || !arr.length) break;
+    all.push(...arr);
+    if (arr.length < 100) break;
+    after = arr[arr.length - 1].id;
+  }
+  return all.filter(u => u && u.id && !u.bot);
+}
+
+async function roleFindSetup(env, force) {
+  const cached = await kvGet(env, ROLE_ROLE_KEY);
+  if (!force && cached && cached.guildId && cached.channelId && cached.messageId && Array.isArray(cached.mapping) && cached.mapping.length) return cached;
+  let guildId = (cached && cached.guildId) || null;
+  guildId = guildId || await prioDiscordGuildId(env);
+  if (!guildId) throw new Error('Discord-Server nicht gefunden.');
+  const roles = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/roles');
+  const bySlug = new Map((roles || []).map(r => [roleSlug(r.name), r]));
+  const mapping = [];
+  ROLE_ASSIGN_DEFS.forEach(def => {
+    let role = null;
+    for (const k of def.keys) { if (bySlug.has(k)) { role = bySlug.get(k); break; } }
+    if (role) mapping.push({ emoji: def.emoji, label: def.label, roleId: role.id, roleName: role.name });
+  });
+  if (!mapping.length) throw new Error('Keine Selbst-Rollen (DPS/Tank/Heal/Support/Fill) gefunden – Discord-Setup ausführen.');
+  const allow = (roles || []).filter(r => ROLE_ALLOW_KEYS.includes(roleSlug(r.name))).map(r => ({ id: r.id, name: r.name }));
+  if (!allow.length) throw new Error('Keine Freigabe-Rollen (Rekrut, Gefallener, Gildenleitung) gefunden – Discord-Setup ausführen.');
+  let channelId = (cached && cached.channelId) || env.DISCORD_ROLE_CHANNEL_ID || null;
+  if (!channelId) {
+    const channels = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/channels');
+    const ch = (Array.isArray(channels) ? channels : []).find(c => (c.type === 0 || c.type === 5) && /rollen|roles/.test(roleSlug(c.name)));
+    if (ch) channelId = ch.id;
+  }
+  if (!channelId) throw new Error('Kein Rollen-Kanal gefunden (Kanal mit „rollen“ im Namen oder DISCORD_ROLE_CHANNEL_ID).');
+  let messageId = (cached && cached.messageId) || null;
+  if (!messageId) {
+    const msgs = await prioDiscord(env, 'GET', '/channels/' + channelId + '/messages?limit=50');
+    const found = (Array.isArray(msgs) ? msgs : []).find(m => m && m.author && m.author.bot
+      && (m.embeds || []).some(e => /Setup-Marke:\s*rollen/i.test((e.footer && e.footer.text) || '')));
+    if (found) messageId = found.id;
+  }
+  if (!messageId) throw new Error('Rollen-Nachricht nicht gefunden – Discord-Setup mit Pin „rollen“ ausführen.');
+  const prev = cached || {};
+  const state = Object.assign({}, prev, {
+    guildId, channelId, messageId, mapping, allow,
+    enabled: prev.enabled !== false
+  });
+  await kvPut(env, ROLE_ROLE_KEY, state, 30 * 86400);
+  return state;
+}
+
+async function syncReactionRoles(env, opts) {
+  opts = opts || {};
+  if (!env.DISCORD_TOKEN) throw new Error('DISCORD_TOKEN fehlt.');
+  const state = await roleFindSetup(env, !!opts.discover);
+  const guildId = state.guildId;
+  let membersArr = [];
+  try { membersArr = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/members?limit=1000'); }
+  catch (e) { membersArr = []; }
+  const members = new Map((Array.isArray(membersArr) ? membersArr : []).map(m => [String(m.user && m.user.id || m.id || ''), m]));
+  const granted = (state.granted && typeof state.granted === 'object') ? state.granted : {};
+  const allowIds = new Set((state.allow || []).map(a => a.id));
+  const changes = [];
+  for (const map of (state.mapping || [])) {
+    let users = [];
+    try { users = await roleReactionUsers(env, state.channelId, state.messageId, map.emoji); }
+    catch (e) { users = []; }
+    const wanted = new Set(users.map(u => String(u.id)));
+    for (const uid of wanted) {
+      const member = members.get(uid);
+      if (!member) continue;
+      const hasAllow = (member.roles || []).some(rid => allowIds.has(rid));
+      if (!hasAllow) continue;
+      if ((member.roles || []).includes(map.roleId)) continue;
+      try {
+        await prioDiscord(env, 'PUT', '/guilds/' + guildId + '/members/' + uid + '/roles/' + map.roleId);
+        member.roles = (member.roles || []).concat(map.roleId);
+        granted[uid] = Array.from(new Set([...(granted[uid] || []), map.roleId]));
+        changes.push('+' + map.label + ' für <@' + uid + '>');
+      } catch (e) { changes.push('!' + map.label + ' für <@' + uid + '> (' + String(e && e.message || e).slice(0, 60) + ')'); }
+    }
+    for (const uid of Object.keys(granted)) {
+      const rids = granted[uid];
+      if (!Array.isArray(rids) || !rids.includes(map.roleId) || wanted.has(uid)) continue;
+      const member = members.get(uid);
+      if (member && (member.roles || []).includes(map.roleId)) {
+        try { await prioDiscord(env, 'DELETE', '/guilds/' + guildId + '/members/' + uid + '/roles/' + map.roleId); } catch (e) { /* egal */ }
+        member.roles = (member.roles || []).filter(r => r !== map.roleId);
+        changes.push('−' + map.label + ' für <@' + uid + '>');
+      }
+      granted[uid] = rids.filter(r => r !== map.roleId);
+      if (!granted[uid].length) delete granted[uid];
+    }
+  }
+  state.granted = granted;
+  state.lastSync = Date.now();
+  state.lastChanges = changes.slice(0, 30);
+  state.lastError = null;
+  await kvPut(env, ROLE_ROLE_KEY, state, 30 * 86400);
+  return { ok: true, changes, mapping: (state.mapping || []).length, allow: (state.allow || []).length, messageId: state.messageId, channelId: state.channelId };
+}
+
+async function roleReactionCron(env) {
+  if (!env.DISCORD_TOKEN || !env.FEEDBACK_TF) return;
+  const state = await kvGet(env, ROLE_ROLE_KEY);
+  if (!state || !state.enabled || !state.messageId) return;
+  const now = Date.now();
+  if (state.lastAttemptAt && now - state.lastAttemptAt < 2 * 60 * 1000) return;
+  state.lastAttemptAt = now;
+  await kvPut(env, ROLE_ROLE_KEY, state, 30 * 86400);
+  try { await syncReactionRoles(env, { discover: false }); }
+  catch (e) {
+    try { const s = (await kvGet(env, ROLE_ROLE_KEY)) || state; s.lastError = String(e && e.message || e); await kvPut(env, ROLE_ROLE_KEY, s, 30 * 86400); } catch (_) { /* egal */ }
+  }
+}
+
+async function handleRoles(request, env, url) {
+  if (!env.FEEDBACK_TF) return rosterJson({ error: 'kv_missing' }, 500);
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) return rosterJson({ error: 'unauthorized' }, 401);
+  if (request.method === 'GET') {
+    const st = (await kvGet(env, ROLE_ROLE_KEY)) || {};
+    return rosterJson({
+      ok: true,
+      enabled: !!st.enabled,
+      messageId: st.messageId || null,
+      channelId: st.channelId || null,
+      guildId: st.guildId || null,
+      lastSync: st.lastSync || 0,
+      lastChanges: Array.isArray(st.lastChanges) ? st.lastChanges : [],
+      lastError: st.lastError || null,
+      mapping: Array.isArray(st.mapping) ? st.mapping : [],
+      allow: Array.isArray(st.allow) ? st.allow : [],
+      publicKeyConfigured: !!env.DISCORD_PUBLIC_KEY
+    });
+  }
+  if (request.method !== 'POST') return rosterJson({ error: 'method_not_allowed' }, 405);
+  const body = await request.json().catch(() => ({}));
+  const action = String(body.action || '');
+  if (action === 'sync') {
+    try { const out = await syncReactionRoles(env, { discover: true }); return rosterJson(Object.assign({ ok: true }, out)); }
+    catch (e) { return rosterJson({ error: 'role_sync_failed', hint: String(e && e.message || e) }, 502); }
+  }
+  if (action === 'enable' || action === 'disable') {
+    let st = await kvGet(env, ROLE_ROLE_KEY);
+    if (action === 'enable' && (!st || !st.messageId || !Array.isArray(st.mapping) || !st.mapping.length)) {
+      try { st = await roleFindSetup(env, true); }
+      catch (e) { return rosterJson({ error: 'role_setup_failed', hint: String(e && e.message || e) }, 502); }
+    }
+    if (!st) st = {};
+    st.enabled = action === 'enable';
+    await kvPut(env, ROLE_ROLE_KEY, st, 30 * 86400);
+    return rosterJson({ ok: true, enabled: !!st.enabled });
+  }
+  return rosterJson({ error: 'unknown_action' }, 400);
+}
+
 async function handleAuth(request, env, url) {
   const headers = {
     'Access-Control-Allow-Origin': '*',
@@ -3516,7 +3925,7 @@ async function handleAuth(request, env, url) {
    FETCH-HANDLER
    ============================================================ */
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, DELETE',
@@ -3528,6 +3937,19 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // ==========================================
+    // 0. DISCORD-INTERAKTIONEN (Comp-Nachricht Dropdown, PING)
+    // ==========================================
+    if (url.pathname === '/discord/interactions') {
+      try { return await handleDiscordInteractions(request, env, ctx); }
+      catch (e) { return new Response(JSON.stringify({ error: 'interaction_failed', detail: String(e && e.message || e) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); }
+    }
+
+    if (url.pathname === '/roles' || url.pathname === '/rollen') {
+      try { return await handleRoles(request, env, url); }
+      catch (e) { return rosterJson({ error: 'roles_failed', detail: String(e && e.message || e) }, 500); }
+    }
 
     // ==========================================
     // 0. REGEAR-LAGER
@@ -3774,6 +4196,11 @@ export default {
   async scheduled(event, env, ctx) {
     const guild = env.ALERT_GUILD || 'p9uAFij9ReO0BhIhHlVa8g';
     const now = Date.now();
+
+    /* Rollen per Reaktion: laeuft nur, wenn in /roles aktiviert (sonst 0 Discord-Aufrufe),
+       vor der Stunden-Sperre, damit ein 5-Minuten-Trigger schnellere Rollenvergabe erlaubt. */
+    try { await roleReactionCron(env); }
+    catch (e) { console.log('[cron] rolereactions: ' + String(e && e.message || e)); }
 
     const last = await kvGet(env, 'rb:cron');
     if (last && last.at && now - last.at < CRON_MIN_GAP_MS) return;   // leiser Abbruch

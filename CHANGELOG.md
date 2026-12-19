@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Anmeldung auf der Comp-Nachricht (Dropdown), Rollen per Reaktion, Gast-Sichtbarkeit
+
+- **Anmeldung + ZvZ-Planung verschmolzen:** Die Comp-Nachricht bekommt ein Discord-Select-Menü (`tf_signup`: Rollen/Waffen-Optionen aus der Event-Comp + „Abmelden“) und zeigt `📝 Discord-Anmeldungen (N): Name (Waffe)`. Neuer Endpoint `POST /discord/interactions` mit Ed25519-Signaturprüfung (`DISCORD_PUBLIC_KEY`, PING + Message-Component); Auswahl wird ephemer bestätigt, in `rb:dsignup:<scope>` gespeichert, erhöht beim ersten Eintrag je Event `signupCount` in der Prio-Liste und erscheint als Spieler (`discord: true`, `Discord`-Badge) im Roster (`/roster`), inkl. `discordSignups[]`. `compPayload`/`upsertCompMessage` speichern Basis-Content + `compmap:<msgId>` + Dropdown-Optionen (`rb:dsignupopts`, `rb:compcontent`) und hängen Anmeldeliste + Dropdown bei jedem Update erneut an; Seite sendet `signupOptions` in `POST /comp`.
+- **Rollen per Reaktion:** Neue Route `GET/POST /roles` (Mod-Key, KV `rb:roleroles:v1`): `sync`, `enable`, `disable`; findet Kanal `🎭・rollen` und Nachricht mit `Setup-Marke: rollen`, liest Reaktionen ⚔️🛡️❤️🔮🧩, vergibt ⚔️・DPS / 🛡️・Tank / ❤️・Heal / 🔮・Support / 🧩・Fill **nur** an Mitglieder mit Rekrut, Gefallener (alt Veteran) oder Gildenleitung; entfernt nur per Reaktion vergebene Rollen (`granted`). Cron ruft `roleReactionCron` nur bei aktivem Auto (2-Minuten-Throttle, sonst 0 Discord-Aufrufe). Admin-Panel „Rollen per Reaktion“ auf `#admin-prio` (Status, Rollen, Freigabe-Rollen, „Jetzt abgleichen“, „Auto an/aus“); dort zeigt der Anmelde-Block jetzt den Hinweis auf die Comp-Nachricht statt der alten Reaktions-Runde.
+- **Prio-Seite:** Anmelde-Block auf Comp-Dropdown umgestellt, alte Runden-Historie bleibt lesbar; Top-Leiste nur noch „Aktualisieren“ (alte `sync`/`newRound`-Endpunkte bleiben kompatibel).
+- **Version:** `app-version` + `version.json` = `2026-12-19-4`, Worker-Version `2026-12-19-4`.
+- **Doku:** Prio-Anmeldung neu geschrieben (Merge, Dropdown, Rollen, Gäste, Einrichtung Developer Portal/`DISCORD_PUBLIC_KEY`, Kosten); Moderator-Roster ergänzt (Abschnitt, Routen, Bindings).
+- **Tests:** `node --check` Inline-JS + Worker OK; Ed25519-Interaktionstest (PING, ungültige Signatur 401, `/comp` mit Select-Menü, Auswahl → KV/Prio-Zähler/Nachrichten-PATCH, Ändern ohne Doppelzähler, Abmelden, erneutes Anmelden); Rollen-Test (5 Rollen + 3 Freigabe-Rollen, Rekrut bekommt DPS, Gast nicht, Gildenleitung Support, Reaktion weg entfernt nur selbst vergebene, manuell vergebene bleibt, disable, `/roles` GET); Discord-Setup-Validierung OK.
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-19_interactions_index.html`, `Backups/worker_2026-12-19_interactions.js`.
+
 ### 2026-12-19 – Roster-Brain 2.0: manuelle Zuteilung (Website + Discord), neues Design, Albion-Icons
 
 - **Manuelle Zuteilung (persistent, Event-weit):**

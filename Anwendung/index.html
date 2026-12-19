@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-3">
+<meta name="app-version" content="2026-12-19-4">
 <script>
 (function(){
     try{
@@ -3849,7 +3849,7 @@ const RB = (function(){
     if (Array.isArray(data.manual)) S.manualAssign = normalizeManual(data.manual);
 
     const incoming = (data.players || []).map(p => ({
-      name: p.name, prefs: (p.prefs || []).map(canon), tentative: !!p.tentative
+      name: p.name, prefs: (p.prefs || []).map(canon), tentative: !!p.tentative, discord: !!p.discord
     }));
 
     const known = new Map(S.players.map(p => [p.name.toLowerCase(), p]));
@@ -3864,6 +3864,7 @@ const RB = (function(){
         if (!same) prefsChanged = true;
         old.prefs = p.prefs;
         old.tentative = p.tentative;
+        old.discord = p.discord;
         old.manual = false;                 // jetzt offiziell bei AlbionZvZ angemeldet
         manualNames.delete(p.name.toLowerCase());
         known.delete(p.name.toLowerCase());
@@ -4609,6 +4610,20 @@ const RB = (function(){
     return text;
   }
 
+  /** Dropdown-Optionen fuer die Discord-Anmeldung direkt auf der Comp-Nachricht. */
+  function signupOptionsFromParties(){
+    const out = []; const seen = new Set();
+    S.parties.forEach(pt => pt.slots.forEach(sl => {
+      if (!sl.weapons.length) return;
+      const w = sl.weapons[0];
+      if (!w || seen.has(w)) return;
+      seen.add(w);
+      const role = roleOf(sl.weapons[0]);
+      out.push({ label: (role + ' · ' + sl.weapons.join(' / ')).slice(0, 100), value: String(w).slice(0, 100) });
+    }));
+    return out.slice(0, 24);
+  }
+
   /** Sammelt Änderungen und schickt die Comp kurz danach (entprellt). */
   function scheduleCompSync(delay){
     if (!S.notify || !S.token) return;
@@ -4643,7 +4658,8 @@ const RB = (function(){
           event: (S.event || {}).title || '',
           eventKey: S.token,
           content: text,
-          changes
+          changes,
+          signupOptions: signupOptionsFromParties()
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -4809,6 +4825,7 @@ const RB = (function(){
           <span class="rb-av" style="border-color:${avCol};color:${avCol}">${esc(initials)}</span>
           <span class="rb-nm">${esc(p.name)}</span>
           ${p.manual ? '<span class="rb-tag" title="Ohne AlbionZvZ-Anmeldung eingetragen">manuell</span>' : ''}
+          ${p.discord ? '<span class="rb-tag" style="border-color:#5865f2;color:#8ea1ff" title="Anmeldung über die Discord-Comp-Nachricht (Dropdown)">Discord</span>' : ''}
           ${prioNum(p.name) !== null ? `<span class="rb-tag" style="border-color:#c4a1ff;color:#c4a1ff" title="Selbst eingetragene Prio (0-10) - zaehlt bei der Zuteilung">Prio ${prioNum(p.name)}/10</span>` : ''}
           ${p.name === (S.event || {}).shotCaller ? '<span class="tag" style="border-color:#c4a1ff;color:#c4a1ff">Caller</span>' : ''}
           <span class="rb-seat ${sl ? '' : 'bench'}">${seat}</span>
@@ -8326,7 +8343,7 @@ addEventListener('hashchange', ()=>{
 const PRIO = (function(){
   const S = {
     loading: true, busy: false, error: '', notice: '',
-    state: null, guild: [], guildAt: 0,
+    state: null, guild: [], guildAt: 0, roles: null,
     filter: '', sort: 'prio',
     sel: null,
     draft: { prio: null, weapons: [] }
@@ -8451,6 +8468,7 @@ const PRIO = (function(){
           S.guildAt = Date.now();
         } catch(e){ /* Gildenliste ist optional */ }
       }
+      try { S.roles = await call('/roles'); } catch(e){ S.roles = null; }
       if (S.sel) syncDraftFromState();
     } catch(e){
       S.loading = false;
@@ -8461,14 +8479,13 @@ const PRIO = (function(){
 
   function page(){
     return `<h1>Prio &amp; Anmeldung</h1>
-      <p class="s">Selbst eingetragene Priorität (0–10) und Waffenauswahl der Spieler sowie die Discord-Anmeldung per Reaktion. Die Prio fließt in die Zuteilung des Roster-Brains ein (0 = niedrig, 10 = höchste; max. ±9 Punkte).</p>
+      <p class="s">Selbst eingetragene Priorität (0–10) und Waffenauswahl der Spieler sowie Rollen per Reaktion. Die <b>ZvZ-Anmeldung läuft direkt über die Comp-Nachricht</b> in Discord (Dropdown „Rolle / Waffe“). Die Prio fließt in die Zuteilung des Roster-Brains ein (0 = niedrig, 10 = höchste; max. ±9 Punkte).</p>
       <div class="rb-bar">
         <button class="b" onclick="PRIO.refresh()">Aktualisieren</button>
-        <button class="b" onclick="PRIO.sync()" title="Reaktionen auf der Anmelde-Nachricht in Discord jetzt einlesen">Reaktionen einlesen</button>
-        <button class="b" onclick="PRIO.newRound()" title="Aktuelle Runde abschließen, Anmeldungen zählen und neue Anmelde-Nachricht in #anmeldung posten">Neue Anmelde-Runde</button>
         <span id="pr-status" class="mut" style="font-size:.8rem"></span>
       </div>
       <div id="pr-signup"></div>
+      <div id="pr-roles"></div>
       <div id="pr-kpis" class="pr-kpis"></div>
       <div id="pr-dist" class="pr-dist"></div>
       <div id="pr-error"></div>
@@ -8487,25 +8504,67 @@ const PRIO = (function(){
         </section>
         <div>
           <section class="rb-panel"><h3>Einteilung <span class="rb-count" id="pr-sel-count"></span></h3><div class="pr-editor" id="pr-editor"><p class="rb-msg">Lade.</p></div></section>
-          <section class="rb-panel" style="margin-top:12px"><h3>Anmelde-Runden <span class="rb-count" id="pr-hist-count"></span></h3><div class="pr-editor" id="pr-history"></div></section>
+          <section class="rb-panel" style="margin-top:12px"><h3>Anmeldungen &amp; Runden <span class="rb-count" id="pr-hist-count"></span></h3><div class="pr-editor" id="pr-history"></div></section>
         </div>
       </div>`;
   }
 
   function renderSignup(){
     const el = byId('pr-signup'); if (!el) return;
-    const sg = S.state && S.state.signup;
-    if (!sg || !sg.round) {
-      el.innerHTML = `<section class="rb-panel" style="margin-bottom:12px"><h3>Discord-Anmeldung</h3><div class="pr-editor"><p class="rb-msg" style="margin:0">Noch keine Anmelde-Runde. Mit <b>Neue Anmelde-Runde</b> wird eine Nachricht mit ✅ im Kanal <b>#📋・anmeldung</b> gepostet; Mitglieder melden sich dort per Reaktion an.</p></div></section>`;
-      return;
-    }
-    const names = sg.reactors || [];
-    const link = sg.messageId && sg.channelId ? `<a href="https://discord.com/channels/@me/${esc(sg.channelId)}/${esc(sg.messageId)}" target="_blank" rel="noopener">Zur Discord-Nachricht</a>` : '';
-    el.innerHTML = `<section class="rb-panel" style="margin-bottom:12px"><h3>Discord-Anmeldung <span class="rb-count">Runde ${Number(sg.round) || 0}</span></h3><div class="pr-editor">
-      <div class="pr-signup-meta"><span><b style="color:var(--fg)">${names.length}</b> angemeldet</span><span>·</span><span>${sg.syncedAt ? 'Reaktionen zuletzt gelesen: ' + esc(fmtTime(sg.syncedAt)) : 'Reaktionen noch nicht gelesen'}</span>${link ? '<span>·</span>' + link : ''}</div>
-      <div class="pr-signup-list">${names.length ? names.map(n => `<span class="rb-chip">${esc(n)}</span>`).join('') : '<span class="rb-msg">Noch keine Anmeldungen in dieser Runde.</span>'}</div>
-      <p class="rb-msg" style="margin:0">Im Kanal <b>#📋・anmeldung</b> mit ✅ auf die Nachricht reagieren = angemeldet, Reaktion entfernen = abgemeldet. <b>Neue Anmelde-Runde</b> zählt die aktuelle Runde bei allen Angemeldeten als Anmeldung und postet eine neue Nachricht.</p>
+    el.innerHTML = `<section class="rb-panel" style="margin-bottom:12px"><h3>ZvZ-Anmeldung <span class="rb-count">über die Comp-Nachricht</span></h3><div class="pr-editor">
+      <p class="rb-msg" style="margin:0 0 6px">Anmeldung und Rollenwahl laufen jetzt direkt über die <b>ZvZ-Comp-Nachricht</b> im Discord-Kanal <b>#🎯・zvz-planung</b>: Dort im Dropdown <b>„Rolle / Waffe für ZvZ wählen“</b> auswählen – der Eintrag erscheint in derselben Nachricht, im Roster-Brain als Spieler (<b>Discord</b>-Badge) und zählt hier bei <b>Anmeldungen gesamt</b>.</p>
+      <p class="rb-msg" style="margin:0">Abfallende / Ändern: einfach neu wählen; abmelden über die Option <b>„❌ Abmelden / Eintrag entfernen“</b>. Der erste Eintrag je Event zählt eine Anmeldung. Voraussetzung: Interaktions-Endpoint in Discord (siehe Doku).</p>
     </div></section>`;
+  }
+
+  function renderRoles(){
+    const el = byId('pr-roles'); if (!el) return;
+    const r = S.roles;
+    if (!r) { el.innerHTML = ''; return; }
+    const on = !!r.enabled;
+    const map = (r.mapping || []).map(m => `<span class="rb-chip">${esc(m.emoji)} ${esc(m.roleName || m.label)}</span>`).join('');
+    const allow = (r.allow || []).map(a => `<span class="rb-chip">${esc(a.name)}</span>`).join('');
+    el.innerHTML = `<section class="rb-panel" style="margin-bottom:12px"><h3>Rollen per Reaktion <span class="rb-count">${on ? 'Auto an' : 'Auto aus'}</span></h3><div class="pr-editor">
+      <div class="pr-signup-meta"><span>Status: <b style="color:var(--fg)">${on ? 'aktiv' : 'aus'}</b></span><span>·</span><span>${r.lastSync ? 'zuletzt abgeglichen: ' + esc(fmtTime(r.lastSync)) : 'noch nicht abgeglichen'}</span>${r.publicKeyConfigured ? '' : '<span>·</span><span style="color:#ff8a8a">DISCORD_PUBLIC_KEY fehlt (Dropdown-Interaktionen)</span>'}</div>
+      <div class="pr-signup-list"><span class="mut" style="font-size:.72rem;align-self:center">Rollen:</span>${map || '<span class="rb-msg">Noch keine Rollen gebunden – einmal „Jetzt abgleichen“.</span>'}</div>
+      <div class="pr-signup-list"><span class="mut" style="font-size:.72rem;align-self:center">Nur für:</span>${allow || '<span class="rb-msg">Rekrut / Gefallener / Gildenleitung nicht gefunden – Discord-Setup ausführen.</span>'}</div>
+      ${(r.lastChanges || []).length ? `<p class="rb-msg" style="margin:0 0 6px">Letzte Änderungen: ${esc(r.lastChanges.join(' · '))}</p>` : ''}
+      ${r.lastError ? `<p class="rb-msg rb-red" style="margin:0 0 6px">Fehler: ${esc(r.lastError)}</p>` : ''}
+      <p class="rb-msg" style="margin:0 0 8px">Im Discord-Kanal <b>#🎭・rollen</b> mit ⚔️ DPS, 🛡️ Tank, ❤️ Heal, 🔮 Support oder 🧩 Fill reagieren. Rollen gibt es nur für <b>Rekrut, Gefallener oder Gildenleitung</b>; entfernt werden nur Rollen, die per Reaktion vergeben wurden. Mit <b>Auto an</b> läuft der Abgleich im Cron (Takt = Cron-Trigger); sonst nur über „Jetzt abgleichen“.</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="b small" onclick="PRIO.rolesSync()">Jetzt abgleichen</button>
+        <button class="b small" onclick="PRIO.rolesToggle()">${on ? 'Auto-Abgleich aus' : 'Auto-Abgleich an'}</button>
+      </div>
+    </div></section>`;
+  }
+
+  async function loadRoles(){
+    try { S.roles = await call('/roles'); } catch(e){ S.roles = null; }
+    renderRoles();
+  }
+  async function rolesSync(){
+    if (S.busy) return;
+    S.busy = true; S.notice = 'Gleiche Rollen ab…'; renderAll();
+    try {
+      const out = await call('/roles', { method:'POST', body: JSON.stringify({ action: 'sync' }) });
+      const ch = Array.isArray(out.changes) ? out.changes.length : 0;
+      S.notice = 'Rollen abgeglichen: ' + ch + ' Änderung(en).';
+    } catch(e){ S.notice = 'Rollen: ' + e.message; }
+    S.busy = false;
+    await loadRoles();
+    renderAll();
+  }
+  async function rolesToggle(){
+    if (S.busy) return;
+    const on = !!(S.roles && S.roles.enabled);
+    S.busy = true;
+    try {
+      const out = await call('/roles', { method:'POST', body: JSON.stringify({ action: on ? 'disable' : 'enable' }) });
+      S.notice = out.enabled ? 'Auto-Abgleich der Rollen aktiviert.' : 'Auto-Abgleich der Rollen deaktiviert.';
+    } catch(e){ S.notice = 'Rollen: ' + e.message; }
+    S.busy = false;
+    await loadRoles();
+    renderAll();
   }
 
   function renderKpis(){
@@ -8597,9 +8656,10 @@ const PRIO = (function(){
     const el = byId('pr-history'); if (!el) return;
     const sg = S.state && S.state.signup;
     const hist = (sg && Array.isArray(sg.history)) ? sg.history : [];
-    const cnt = byId('pr-hist-count'); if (cnt) cnt.textContent = hist.length ? hist.length + ' Runden' : '';
-    if (!hist.length){ el.innerHTML = '<p class="rb-msg">Noch keine abgeschlossene Runde. Beim Klick auf <b>Neue Anmelde-Runde</b> werden die Anmeldungen der aktuellen Runde gezählt.</p>'; return; }
-    el.innerHTML = hist.map(h => `<div class="pr-histrow">
+    const cnt = byId('pr-hist-count'); if (cnt) cnt.textContent = hist.length ? hist.length + ' alte Runden' : '';
+    const info = '<p class="rb-msg" style="margin:0 0 8px">Neue Anmeldungen werden pro Event direkt auf der <b>Comp-Nachricht</b> im Discord gewählt und als Spieler in den Roster-Brain übernommen. Jeder erste Eintrag eines Discord-Nutzers je Event erhöht „Anmeldungen gesamt“.</p>';
+    if (!hist.length){ el.innerHTML = info; return; }
+    el.innerHTML = info + hist.map(h => `<div class="pr-histrow">
         <span class="r">Runde ${Number(h.round) || 0}</span>
         <span class="mut">${esc(fmtTime(h.closedAt))}</span>
         <span class="names" title="${esc((h.names || []).join(', '))}">${esc((h.names || []).slice(0, 8).join(', '))}${(h.names || []).length > 8 ? ' …' : ''}</span>
@@ -8613,6 +8673,7 @@ const PRIO = (function(){
     const err = byId('pr-error');
     if (err) err.innerHTML = S.error ? `<div class="rl-warn">${esc(S.error)}</div>` : '';
     renderSignup();
+    renderRoles();
     renderKpis();
     renderList();
     renderEditor();
@@ -8702,12 +8763,12 @@ const PRIO = (function(){
   function setFilter(v){ S.filter = String(v || ''); renderList(); }
   function setSort(v){ S.sort = String(v || 'prio'); renderList(); }
   async function init(){
-    S.sel = null; S.draft = { prio: null, weapons: [] }; S.filter = ''; S.sort = 'prio'; S.notice = ''; S.error = '';
+    S.sel = null; S.draft = { prio: null, weapons: [] }; S.filter = ''; S.sort = 'prio'; S.notice = ''; S.error = ''; S.roles = null;
     const q = byId('pr-q'); if (q) q.value = '';
     const so = byId('pr-sort'); if (so) so.value = 'prio';
     await load({});
   }
-  return { page, init, refresh, sync, newRound, setFilter, setSort, select, setPrio, slide, toggleWeapon, save, remove };
+  return { page, init, refresh, sync, newRound, setFilter, setSort, select, setPrio, slide, toggleWeapon, save, remove, rolesSync, rolesToggle };
 })();
 P['admin-prio'] = () => PRIO.page();
 I['admin-prio'] = () => PRIO.init();

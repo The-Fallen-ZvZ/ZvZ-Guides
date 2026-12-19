@@ -405,6 +405,8 @@ Gezählt wird nur, was die API selbst als Tod im Killfeed führt (`playerStats.d
    GET /prio?key=<mod-key>[&sync=1]                      → Prio 0–10, Waffen, Anmelde-Runden (Discord nur mit sync=1)
    GET /manual?event=<64-hex>&key=<mod-key>              → manuelle Zuteilungen (items[])
    POST /manual?key=<mod-key> { action:"save"|"clear"|"syncDiscord", eventKey, items? }
+   GET/POST /roles?key=<mod-key>                         → Rollen per Reaktion (sync | enable | disable)
+   POST /discord/interactions                            → Discord PING + Dropdown-Anmeldung (Ed25519, DISCORD_PUBLIC_KEY)
    ```
 
    Ohne `key` muss überall `401 unauthorized` kommen. `&force=1` umgeht den 12-h-Cache (Button „Daten aktualisieren" im Statistik-Tab).
@@ -431,9 +433,16 @@ export default {
 
 </details>
 
-**Bindings:** `MOD_KEY`, `DISCORD_TOKEN` und `FEEDBACK_TF` sind vorhanden. `DISCORD_CHANNEL_ID` muss auf den Zielkanal gesetzt sein (Feedback, Anmeldungen, Todes-Erinnerung und Pin). `DISCORD_USER_ID` bleibt optional als DM-Fallback. `ALERT_GUILD` ist optional. Zusätzlich im Dashboard unter **Triggers** einen Cron-Trigger `0 * * * *` anlegen (stündlich), damit Todes-Erinnerung **und** finale AlbionZvZ-Zuweisung ohne offene Seite laufen. Der Worker selbst bremst zusätzlich auf einen Lauf pro Stunde (`CRON_MIN_GAP_MS`), ein versehentlicher 5-Minuten-Trigger ist damit unschädlich.
+**Bindings:** `MOD_KEY`, `DISCORD_TOKEN` und `FEEDBACK_TF` sind vorhanden. **Neu:** `DISCORD_PUBLIC_KEY` (Public Key der Discord-App, für das Anmelde-Dropdown auf der Comp-Nachricht) + im Discord Developer Portal die **Interactions Endpoint URL** `https://<worker>/discord/interactions`; optional `DISCORD_ROLE_CHANNEL_ID`, `DISCORD_GUILD_ID`, `DISCORD_ASSIGN_CHANNEL_ID`. Cron-Trigger kann für schnellere Reaktions-Rollen auf `*/5 * * * *` gestellt werden (Todeswarnungen/finale Zuweisung bleiben stündlich). `DISCORD_CHANNEL_ID` muss auf den Zielkanal gesetzt sein (Feedback, Anmeldungen, Todes-Erinnerung und Pin). `DISCORD_USER_ID` bleibt optional als DM-Fallback. `ALERT_GUILD` ist optional. Zusätzlich im Dashboard unter **Triggers** einen Cron-Trigger `0 * * * *` anlegen (stündlich), damit Todes-Erinnerung **und** finale AlbionZvZ-Zuweisung ohne offene Seite laufen. Der Worker selbst bremst zusätzlich auf einen Lauf pro Stunde (`CRON_MIN_GAP_MS`), ein versehentlicher 5-Minuten-Trigger ist damit unschädlich.
 
 **CORS:** Der Worker antwortet mit `Access-Control-Allow-Origin: *` wie der bisherige Code; der Mod-Key bleibt der Riegel. Dadurch funktioniert die Seite auch von `file://` und localhost.
+
+## Anmeldung auf der Comp-Nachricht, Rollen per Reaktion & Gäste (19.12.2026)
+
+- **Anmeldung = Comp-Nachricht:** Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung verschmolzen. Die Comp-Nachricht trägt ein Discord-Dropdown (`Rolle / Waffe für ZvZ wählen` + `Abmelden`). Auswahl → ephemere Bestätigung, Eintrag in `rb:dsignup:<scope>`, Liste `📝 Discord-Anmeldungen (N): Name (Waffe)` in derselben Nachricht; `/roster` liefert die Discord-Anmelder als Spieler (`discord: true`, Wunsch = Waffe) → **Discord**-Badge im Roster. Erster Eintrag je Event zählt `signupCount` +1. Details: [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio, Anmeldung & Rollen]].
+- **Interaktionen:** `POST /discord/interactions` prüft `X-Signature-Ed25519` gegen Worker-Variable **`DISCORD_PUBLIC_KEY`** (Developer Portal → General Information → Public Key; Interactions Endpoint URL = `https://<worker>/discord/interactions`). Ohne Public Key antwortet der Endpoint 503.
+- **Rollen per Reaktion:** Neue Rollen ⚔️・DPS, 🛡️・Tank, ❤️・Heal, 🔮・Support, 🧩・Fill; Kanal `🎭・rollen` mit angepinnter Reaktions-Nachricht (Setup-Skript setzt die Reaktionen). Freigabe nur für Rekrut, Gefallener oder Gildenleitung; Abgleich über `/roles` (`sync`/`enable`/`disable`) bzw. Panel in `#admin-prio`, Cron nur bei aktivem Auto (mind. 2 Min Abstand, sonst 0 Aufrufe). Entfernt werden nur per Reaktion vergebene Rollen.
+- **Gäste:** Kategorien ZVZ/COMMUNITY/VOICE sind für `gast` auf `VIEW_CHANNEL` verboten; in VOICE nur Lobby + Community-Gaming freigegeben; Informationen bleiben sichtbar. Discord erlaubt kein rollenbasiertes Verstecken der Mitgliederliste (nur serverweit).
 
 ## Warum Polling und kein Push
 

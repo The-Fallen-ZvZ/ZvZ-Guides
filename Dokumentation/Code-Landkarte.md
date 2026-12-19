@@ -8,6 +8,8 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 
 | Element | Ort |
 | --- | --- |
+| Anmelde-Dropdown | `signupOptionsFromParties()` in `RB`; `syncComp` sendet `signupOptions` an `/comp`; Worker hängt Select-Menü `tf_signup` + `Discord-Anmeldungen` an (`buildCompPayload`); Interaktionen `POST /discord/interactions` (Ed25519, `DISCORD_PUBLIC_KEY`) → `rb:dsignup:<scope>`; `/roster` merged Discord-Anmelder als Spieler (`discord: true`, Badge in `renderPlayers`) |
+| Rollen per Reaktion | Worker `/roles`, `rb:roleroles:v1`, Cron `roleReactionCron`; Admin-Panel `renderRoles()`/`rolesSync()`/`rolesToggle()` in `PRIO` (`#pr-roles`) |
 | Icons | globale `WEAPON_ICON_IDS` + `weaponIconHTML(w, cls)` direkt nach `WEAPON_CATS` (Albion-Item-Icons via `render.albiononline.com`, Fallback-Kürzel); CSS `.alb-ico*` |
 | Roster-Design | CSS-Override-Block `Roster-Brain 2.0` vor `</style>` (Party-Fortschrittsbalken, Slot-Karten mit Icon + Rollenfarbe, `📌 manuell`, Avatare, Manuell-Leiste, Politur für Karten/Modals/Log) |
 | Manuell-Leiste | Markup in `RB.page()`: `.rb-manbar` (`#rb-man-p`, `#rb-man-s`, Buttons `Zuordnen`/`Bank`/`Auto`/`Aus Discord übernehmen`/`Alle lösen`), `#rb-manmsg`, `#rb-manlist` |
