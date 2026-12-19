@@ -1,18 +1,22 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8"><title>The-Fallen · ZvZ-Guide</title><link rel="icon" type="image/svg+xml" href="assets/the-fallen-banner.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="The-Fallen Dodge-Training: Weiche Meteor, Frostnova, Feuerwand und Giftpool aus – globale Wochen-Bestenliste mit 5 Mio. Silver für Platz 1.">
+<meta name="description" content="Der ZvZ-Guide von The-Fallen für Albion Online: Rollen, Comps, Meta-Vergleich mit Archetypen, Waffenhäufigkeit und Sets, Buffs, Regear, Castles, Territories und VODs.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The-Fallen">
-<meta property="og:title" content="The-Fallen · Dodge-Training">
-<meta property="og:description" content="Weiche den Spells aus, sammle Punkte und kämpfe um Platz 1 der globalen Wochen-Bestenliste – 5.000.000 Silver jede Woche!">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="The-Fallen · ZvZ-Guide">
+<meta property="og:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta property="og:url" content="https://the-fallen-zvz.github.io/ZvZ-Guides/">
-<meta property="og:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/dodge-preview.png">
+<meta property="og:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="theme-color" content="#0d0a15">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="app-version" content="2026-12-19-14">
+<meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
+<meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
+<meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
+<meta name="app-version" content="2026-12-19-15">
 <script>
 (function(){
     try{
@@ -111,7 +115,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;g
 header b{letter-spacing:-.02em;white-space:nowrap}header input{flex:1;max-width:420px;margin-left:auto;background:var(--cd);border:var(--bw) solid var(--ln);border-radius:var(--r-sm);padding:7px 12px;outline:0}
 header input:focus,button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent,var(--fg));outline-offset:2px}
 .b{background:var(--cd);border:var(--bw) solid var(--ln);border-radius:var(--r-sm);padding:8px 16px;min-height:40px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}.b:hover,.b.on{background:var(--accent,var(--fg));color:var(--bg)}
-#settings-btn, #feedback-btn{padding:8px;min-width:40px}
+#settings-btn, #feedback-btn, #share-btn{padding:8px;min-width:40px}
 .app{display:flex;max-width:1180px;margin:auto}
 nav{width:230px;flex:none;position:sticky;top:77px;align-self:flex-start;height:calc(100vh - 97px);overflow:auto;padding:16px 8px;margin:20px 10px;border:var(--bw) solid var(--ln);border-radius:var(--r-md);background:var(--bg);z-index:10}
 nav a{display:block;padding:8px 12px;border-radius:var(--r-sm);text-decoration:none;color:var(--mut)}nav a:hover{background:var(--hv);color:var(--fg)}nav a.on{color:var(--fg);background:var(--hv);font-weight:600}
@@ -958,6 +962,8 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
 .pr-roles-fold>summary:hover{color:var(--fg);background:var(--hv)}
 .pr-roles-fold[open]>summary{border-bottom:var(--bw) solid var(--ln);color:var(--fg)}
 .pr-roles-fold #pr-roles .rb-panel{border:0;border-radius:0;box-shadow:none;margin:0 !important;background:transparent}
+#tf-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(12px);z-index:999;padding:9px 16px;border-radius:999px;background:var(--accent,var(--fg));color:var(--bg);font-size:.85rem;font-weight:600;box-shadow:0 8px 26px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+#tf-toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 </style></head><body>
 <div id="splash"><div id="splash-box"><img class="splash-logo" src="assets/the-fallen-banner.svg" alt=""><h1>THE-FALLEN</h1><h2>ZVZ GUIDE</h2><div class="splash-xmas">Winterfest</div><button class="b" onclick="closeSplash()" style="font-size:1.2rem;padding:12px 30px;">Fortfahren</button></div></div>
 <canvas id="snowfall" aria-hidden="true"></canvas>
@@ -1154,6 +1160,7 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
     <img class="guild-logo" src="assets/the-fallen-banner.svg" alt="Wappen der Gilde The-Fallen" draggable="false">
     <b>The-Fallen</b>
     <input id="q" type="search" placeholder="Im Guide suchen" aria-label="Suche">
+    <button class="b" id="share-btn" aria-label="Link teilen" title="Link teilen (Vorschau passt zum aktuellen Bereich)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
     <button class="b" id="feedback-btn" aria-label="Feedback" title="Feedback"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></button>
     <button class="b" id="settings-btn" aria-label="Einstellungen" title="Einstellungen"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </header>
@@ -3374,6 +3381,37 @@ $('#fb-cat').addEventListener('change', function() {
     }
 });
 $('#settings-btn').onclick=()=>{ location.hash = '#settings'; };
+
+/* Teilen: Share-Seiten unter /share/<slug>/ mit eigener Link-Vorschau (OG-Tags) für Discord & Co. */
+const SHARE_SLUGS = { start:'start', basics:'zvz-basics', comps:'comps', vergleich:'meta-vergleich', rollen:'rollen', 'weapons-bms':'waffen-bms', videos:'erklaervideos', erweitert:'erweitert', buffs:'buffs', disarray:'disarray', glossar:'call-glossar', castles:'castles', terris:'territories', outposts:'outposts', 'open-world':'open-world', regeln:'regeln', lootsplit:'lootsplit', regear:'regear-lager', 'admin-regear':'regear-lager', vod:'vods', dodge:'dodge-training' };
+const SITE_BASE = 'https://the-fallen-zvz.github.io/ZvZ-Guides/';
+function shareUrlForCurrentPage(){
+    let id = location.hash.slice(1).split('?')[0] || 'start';
+    if (id === 'admin-regear') id = 'regear';
+    const slug = SHARE_SLUGS[id];
+    if (slug) return SITE_BASE + 'share/' + slug + '/';
+    return SITE_BASE + (id && id !== 'start' ? '#' + id : '');
+}
+function tfToast(msg){
+    let t = document.getElementById('tf-toast');
+    if (!t) { t = document.createElement('div'); t.id = 'tf-toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(tfToast._h); tfToast._h = setTimeout(() => t.classList.remove('on'), 2400);
+}
+$('#share-btn').onclick = async () => {
+    const url = shareUrlForCurrentPage();
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {}
+    if (!ok) {
+        try {
+            const ta = document.createElement('textarea'); ta.value = url; ta.setAttribute('readonly', '');
+            ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select();
+            ok = document.execCommand('copy'); ta.remove();
+        } catch (e) {}
+    }
+    if (ok) tfToast('Link kopiert – Vorschau passt zum Bereich');
+    else window.prompt('Link kopieren:', url);
+};
 
 /* ============================================================
    ROSTER-BRAIN (Moderatoren-Ansicht)

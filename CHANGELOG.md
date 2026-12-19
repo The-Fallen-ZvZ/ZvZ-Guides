@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-19 – Link-Vorschau: Guide statt Dodge-Training, Share-Seiten je Bereich, Teilen-Button (App `2026-12-19-15`)
+
+- **Ursache:** Die OG-/Twitter-Meta-Tags im `<head>` der `index.html` stammten noch vom Dodge-Training – jeder geteilte Guide-Link (auch `#vergleich`) zeigte daher die Dodge-Vorschau.
+- **`index.html` Kopf:** `description`, `og:title` („The-Fallen · ZvZ-Guide“), `og:description`, `og:image` (`assets/guide-preview.png`, 1200×630 – Screenshot der Startseite) sowie Twitter-Tags auf den Guide umgestellt; `og:locale` ergänzt.
+- **Share-Seiten (`Anwendung/share/<slug>/index.html`, 20 Stück):** statische Weiterleitungsseiten mit eigener Link-Vorschau (Titel, Beschreibung, 1200×630-Screenshot des jeweiligen Bereichs) für Start, ZvZ-Basics, Comps, **Meta-Vergleich** (`meta-vergleich`), Rollen, Waffen & BMs, Erklärvideos, Erweitert, Buffs, Disarray, Call-Glossar, Castles, Territories, Outposts, Open World, Regeln, Lootsplit, Regear-Lager, VODs und Dodge-Training; leiten per `<meta refresh>` + `location.replace` auf `/#<bereich>` um (Dodge → `#dodge`,Start → `/`). Vorschaubilder neu in `assets/share/*.png` (per Headless-Chrome bei 1200×630 aufgenommen, ohne Schnee/Weihnachtsdeko), Dodge nutzt weiter `assets/dodge-preview.png`.
+- **Teilen-Button im Header (`#share-btn`):** kopiert die passende Share-URL des aktuellen Bereichs (`SHARE_SLUGS` → `shareUrlForCurrentPage()`, z. B. `…/share/meta-vergleich/`); für Seiten ohne Share-Seite (Admin, Einstellungen) die direkte Hash-URL. Bestätigung als Toast `#tf-toast` („Link kopiert – Vorschau passt zum Bereich“), Fallback `execCommand`/Prompt. CSS `#tf-toast`, `#share-btn` in der Header-Button-Regel.
+- **Hinweis:** Discord liest kein `#hash` – deshalb der Umweg über die Share-Seiten. Bereits gecachte alte Embeds verschwinden erst, wenn die URL neu abgefragt wird (z. B. Link mit `?v=…` oder neue Share-URL).
+- **Sicherung:** `Backups/THE-FALLEN_2026-12-19_share-preview_index.html`.
+- **Version:** `app-version` + `version.json` = `2026-12-19-15` (Worker unverändert).
+
 ### 2026-12-19 – Meta-Vergleich: Daten-Refresh (10 Archetypen), Waffenhäufigkeit überall, Sets je Waffe (App `2026-12-19-14`)
 
 - **Daten-Refresh (`MV_DATA`):** neu von der öffentlichen zvzmeta-API geladen, Stand **19.12.2026 01:45 UTC** (`dataHash 2fe63270…`). Es gibt jetzt **10 Archetypen** (die beiden Dive-Brawl-Untervarianten `DIVE_BRAWL__AXE` und `DIVE_BRAWL__DAGGER` sind entfallen → aus `ARCH` entfernt); **je Archetyp alle 32 Waffen-Picks in jedem Zeitraum/Fenster** (`avg_x10`, `presence_pct`), 136 Waffennamen, Details (typische 20er-Party, Gilden, Comps, Kampflängen, Trend) frisch abgerufen; Rollenmix je Raidgröße 10–60 aus `/api/v1/europe/comps` (Änderungen bei 30 und 40 Spielern, z. B. 40: Melee 10 / Ranged 9).

@@ -30,6 +30,15 @@ Index der Anwendung `Anwendung/index.html`, damit Änderungen ohne komplettes Du
 | Worker | `/prio` GET/POST (`handlePrio`, `prioLoad`, `prioSyncSignups`, `prioStartNewRound`, `prioPublic`), KV `prio:state:v1`, kein Cron/Auto-Sync (Discord nur bei `sync=1`/`sync`/`newRound`), `/health` → `prio` |
 | Doku | [[02_Projekte/HTML-App/Dokumentation/Prio-Anmeldung|Prio-Anmeldung]] |
 
+## Link-Vorschau & Teilen (19.12.2026)
+
+| Element | Ort |
+| --- | --- |
+| OG-/Twitter-Meta | `<head>` der `index.html`: allgemeiner Guide-Titel/-Beschreibung, `og:image` = `assets/guide-preview.png` (1200×630, Screenshot Startseite) |
+| Share-Seiten | `Anwendung/share/<slug>/index.html` (20 Stück: `start`, `zvz-basics`, `comps`, `meta-vergleich`, `rollen`, `waffen-bms`, `erklaervideos`, `erweitert`, `buffs`, `disarray`, `call-glossar`, `castles`, `territories`, `outposts`, `open-world`, `regeln`, `lootsplit`, `regear-lager`, `vods`, `dodge-training`): eigene OG-/Twitter-Tags + Vorschaubild `assets/share/<id>.png`, leiten per `<meta http-equiv="refresh">` und `location.replace` auf `https://the-fallen-zvz.github.io/ZvZ-Guides/#<bereich>` um |
+| Teilen-Button | Header `#share-btn` (vor Feedback): `SHARE_SLUGS`, `SITE_BASE`, `shareUrlForCurrentPage()` bei `$('#settings-btn').onclick`; kopiert Share-URL des Bereichs (sonst Direkt-URL mit Hash), Toasts `#tf-toast` + `tfToast()`; CSS `#tf-toast` vor `</style>` |
+| Vorschaubilder | `assets/share/*.png` (19 Bereiche) + `assets/dodge-preview.png` (Dodge) + `assets/guide-preview.png` (Root/Start); 1200×630 |
+
 ## Meta-Vergleich (neu, 16.12.2026; Umbau 2.0)
 
 | Element | Ort |
