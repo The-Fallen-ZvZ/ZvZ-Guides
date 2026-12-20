@@ -206,6 +206,23 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `.splash-xmas`, `header b::after` | kleine Schneeflocken-Akzente auf Splash und Header |
 | `xmas` in `tf-settings` | Standard `true`; unabhängig von `snow` |
 
+## Silvester-Overlay (21.12.2026)
+
+| Element | Zweck |
+| --- | --- |
+| `SILVESTER_AKTIV` (Skript, ca. Zeile 1610) | Hauptschalter, Standard `false`; am 31.12. auf `true` setzen – aktiv nur am 31.12. und 01.01. (`inWindow`) |
+| `?silvester=1` / `?silvester=neu` | Vorschau ohne Schalter: Overlay mit Countdown bzw. Neujahrs-Moment (Finale) |
+| `#silvester` (Markup ca. Zeile 1203, CSS ca. Zeile 535) | Vollbild-Overlay `z-index:10000` über Splash (9999) und Modals; `overflow:auto` mit zentrierter `.sil-card` |
+| `.sil-stars`, `.sil-card`, `.sil-kicker`, `.sil-title`, `.sil-sub`, `.sil-count`, `.sil-unit`, `.sil-btn`, `.sil-x` | Sternenhimmel (CSS), Glas-Karte, Countdown-Kacheln, Gold-Button, Schließen-× |
+| `sil-new` / `.sil-new` | Zustand „Neujahr“: Countdown aus, Titel in Gold, Pop-Animation |
+| `Silvester` (IIFE) | Öffnen/Schließen, Tick (250 ms) bis Mitternacht, `setCountdown()`/`setNew()`, `tick()` löst am Zielzeitpunkt `FX.finale()` aus |
+| `boot()` | zeigt das Overlay bei Vorschau oder `SILVESTER_AKTIV && inWindow` (einmal pro Tab, `sessionStorage` `tf-silvester-seen`) |
+| `scheduleMidnightWatch()` | öffnet am 31.12. um Mitternacht automatisch das Neujahrs-Overlay |
+| `close()` | entfernt `on`, gibt Scroll frei, stoppt `FX`, setzt `tf-silvester-seen`, schließt den Splash mit (`closeSplash()`) |
+| `FX` (Canvas `#sil-fw`) | Feuerwerk: Raketen + Partikel (Ring/Burst/Willow), `destination-out`-Fade für Leuchtspuren, `lighter`-Blend; pausiert bei verstecktem Tab (`visibilitychange`), `settings.reduceMotion` schaltet es ab |
+| `body.sil-open` | sperrt den Seiten-Scroll, solange das Overlay offen ist |
+| `@media print` | blendet `#silvester` aus |
+
 ## Dodge-Training (12.12.2026)
 
 | Element | Zweck |

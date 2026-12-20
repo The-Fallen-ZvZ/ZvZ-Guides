@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-19-15">
+<meta name="app-version" content="2026-12-21-1">
 <script>
 (function(){
     try{
@@ -530,6 +530,51 @@ header b::after{content:"";display:inline-block;width:12px;height:12px;margin-le
 :root[data-xmas="off"] #xmas-ambient{display:none}
 :root[data-xmas="off"] header b::after{display:none}
 @media print{.xmas-lights,.xmas-hero,.splash-xmas,.xmas-tree,.xmas-gifts,.xmas-ground,#xmas-ambient{display:none!important}header b::after{display:none!important}}
+
+/* ============================================================
+   SILVESTER-OVERLAY (Standard aus, einschalten über SILVESTER_AKTIV)
+   ============================================================ */
+#silvester{position:fixed;inset:0;z-index:10000;display:none;overflow:auto;overscroll-behavior:contain;background:
+    radial-gradient(1100px 640px at 50% 112%, rgba(196,161,255,.20), transparent 62%),
+    radial-gradient(820px 540px at 8% 4%, rgba(232,195,122,.13), transparent 60%),
+    radial-gradient(820px 560px at 94% 2%, rgba(96,148,255,.14), transparent 60%),
+    linear-gradient(180deg,#05040c 0%,#0a0716 48%,#130d24 100%)}
+#silvester.on{display:block}
+#sil-fw{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.sil-stars{position:absolute;inset:0;pointer-events:none;opacity:.9;animation:silTwinkle 5.5s ease-in-out infinite alternate;background-repeat:repeat;background-image:
+    radial-gradient(1.4px 1.4px at 22px 34px,#fff,transparent),
+    radial-gradient(1px 1px at 118px 92px,#ffe9b0,transparent),
+    radial-gradient(1.2px 1.2px at 212px 41px,#cfe0ff,transparent),
+    radial-gradient(1px 1px at 61px 158px,#fff,transparent),
+    radial-gradient(1.6px 1.6px at 174px 132px,#ffe9b0,transparent),
+    radial-gradient(1px 1px at 256px 188px,#fff,transparent),
+    radial-gradient(1px 1px at 93px 222px,#cfe0ff,transparent),
+    radial-gradient(1.3px 1.3px at 236px 252px,#fff,transparent);
+    background-size:290px 290px}
+@keyframes silTwinkle{from{opacity:.5}to{opacity:1}}
+.sil-x{position:absolute;top:14px;right:14px;z-index:3;width:42px;height:42px;border-radius:50%;border:1px solid rgba(232,195,122,.35);background:rgba(10,8,20,.55);color:#f4e8c8;font-size:1.5rem;line-height:1;cursor:pointer;display:grid;place-items:center;transition:background .15s,border-color .15s,transform .15s}
+.sil-x:hover{background:rgba(232,195,122,.18);border-color:#e8c37a;transform:rotate(90deg)}
+.sil-box{position:relative;z-index:2;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 18px 70px;text-align:center}
+.sil-card{position:relative;width:100%;max-width:640px;min-width:0;padding:34px 30px 30px;border:1px solid rgba(232,195,122,.26);border-radius:var(--r-lg,16px);background:linear-gradient(180deg,rgba(17,13,34,.66),rgba(8,6,18,.54));backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);box-shadow:0 34px 90px -20px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,240,205,.08)}
+.sil-logo{display:block;width:74px;height:auto;margin:0 auto 14px;filter:drop-shadow(0 0 20px rgba(200,220,255,.28)) drop-shadow(0 10px 20px rgba(0,0,0,.5))}
+.sil-kicker{display:inline-block;margin-bottom:10px;color:#e8c37a;font-size:.7rem;font-weight:600;letter-spacing:.24em;text-transform:uppercase}
+.sil-title{margin:0 0 10px;font-size:clamp(1.8rem,5vw,2.85rem);line-height:1.07;letter-spacing:-.03em;text-wrap:balance;color:#fbf5e6;text-shadow:0 0 34px rgba(232,195,122,.28)}
+.sil-sub{margin:0 auto;max-width:480px;color:#c3b9dc;font-size:.95rem;line-height:1.55}
+.sil-count{display:flex;justify-content:center;gap:10px;margin:24px 0 4px}
+.sil-unit{flex:1 1 0;min-width:0;max-width:104px;padding:13px 6px 10px;border:1px solid rgba(232,195,122,.24);border-radius:12px;background:rgba(6,4,14,.52);box-shadow:inset 0 1px 0 rgba(255,240,205,.07)}
+.sil-unit b{display:block;font-size:clamp(1.55rem,5.6vw,2.3rem);line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#ffe9b0}
+.sil-unit small{display:block;margin-top:7px;color:#a79cca;font-size:.62rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+#silvester.sil-new .sil-count{display:none}
+#silvester.sil-new .sil-title{color:#ffe9b0;text-shadow:0 0 44px rgba(255,214,130,.45)}
+#silvester.sil-new .sil-card{animation:silPop .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes silPop{0%{transform:scale(.94);opacity:.4}60%{transform:scale(1.015)}100%{transform:scale(1);opacity:1}}
+.sil-actions{display:flex;justify-content:center;gap:10px;margin-top:24px}
+.sil-btn{padding:11px 26px;min-height:44px;border:0;border-radius:999px;background:linear-gradient(135deg,#ffe3a0,#e8b04a 55%,#c98a1f);color:#1a1206;font-size:.95rem;font-weight:700;letter-spacing:.01em;cursor:pointer;box-shadow:0 14px 34px -14px rgba(232,176,74,.8),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .15s,box-shadow .15s}
+.sil-btn:hover{transform:translateY(-2px);box-shadow:0 18px 40px -14px rgba(232,176,74,.95),inset 0 1px 0 rgba(255,255,255,.55)}
+.sil-btn:focus-visible,.sil-x:focus-visible{outline:2px solid #ffe9b0;outline-offset:3px}
+body.sil-open{overflow:hidden}
+@media(max-width:560px){.sil-card{padding:26px 16px 22px}.sil-logo{width:58px}.sil-count{gap:6px}.sil-unit{padding:10px 3px 8px}.sil-unit small{letter-spacing:.1em;font-size:.56rem}.sil-box{padding:56px 12px 64px}}
+@media print{#silvester{display:none!important}}
 
 /* ============================================================
    DODGE-TRAINING
@@ -1155,6 +1200,30 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
   <div class="dg-modal" id="dodge-modal-box" role="dialog" aria-modal="true" aria-label="Dodge-Training"></div>
 </div>
 
+<!-- SILVESTER-OVERLAY (Vorschau: ?silvester=1 bzw. ?silvester=neu · aktivieren: SILVESTER_AKTIV = true im Skript) -->
+<div id="silvester" aria-hidden="true">
+  <canvas id="sil-fw" aria-hidden="true"></canvas>
+  <div class="sil-stars" aria-hidden="true"></div>
+  <button type="button" class="sil-x" id="sil-close" aria-label="Overlay schließen" title="Schließen (Esc)">×</button>
+  <div class="sil-box">
+    <div class="sil-card" role="dialog" aria-modal="true" aria-labelledby="sil-title" aria-describedby="sil-sub">
+      <img class="sil-logo" src="assets/the-fallen-banner.svg" alt="" draggable="false">
+      <span class="sil-kicker" id="sil-kicker">The-Fallen · Silvester</span>
+      <h2 class="sil-title" id="sil-title">Guten Rutsch ins neue Jahr!</h2>
+      <p class="sil-sub" id="sil-sub">Bis Mitternacht ist es nicht mehr weit – wir zählen mit dir runter.</p>
+      <div class="sil-count" id="sil-count">
+        <div class="sil-unit"><b id="sil-d">00</b><small>Tage</small></div>
+        <div class="sil-unit"><b id="sil-h">00</b><small>Stunden</small></div>
+        <div class="sil-unit"><b id="sil-m">00</b><small>Minuten</small></div>
+        <div class="sil-unit"><b id="sil-s">00</b><small>Sekunden</small></div>
+      </div>
+      <div class="sil-actions">
+        <button type="button" class="sil-btn" id="sil-enter">Weiter zum Guide</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <header>
     <button class="b" id="mb" aria-label="Menü" aria-controls="nv" aria-expanded="false">Menü</button>
     <img class="guild-logo" src="assets/the-fallen-banner.svg" alt="Wappen der Gilde The-Fallen" draggable="false">
@@ -1526,6 +1595,291 @@ function initXmasLights(){
 }
 
 initXmasLights();
+
+/* ============================================================
+   SILVESTER-OVERLAY
+   Standardmäßig aus. Am 31.12. aktivieren: SILVESTER_AKTIV = true
+   → Das Overlay erscheint am 31.12. und 01.01. für alle Besucher
+     (einmal pro Browser-Tab): Countdown bis Mitternacht + Feuerwerk,
+     ab 00:00 der Neujahrsgruß mit Finale.
+   Vorschau jederzeit über die URL:
+     …/?silvester=1     Overlay mit Countdown zeigen
+     …/?silvester=neu   Neujahrs-Moment (ab Mitternacht) zeigen
+   Schließen: Button, × oder Esc; „Animationen reduzieren“ stoppt das Feuerwerk.
+   ============================================================ */
+const SILVESTER_AKTIV = false;
+const Silvester = (() => {
+    const root = document.getElementById('silvester');
+    if(!root) return { open(){}, close(){} };
+    const SEEN_KEY = 'tf-silvester-seen';
+    const $id = id => document.getElementById(id);
+    const els = {
+        kicker: $id('sil-kicker'), title: $id('sil-title'), sub: $id('sil-sub'),
+        d: $id('sil-d'), h: $id('sil-h'), m: $id('sil-m'), s: $id('sil-s'),
+        close: $id('sil-close'), enter: $id('sil-enter')
+    };
+    const q = (new URLSearchParams(location.search).get('silvester') || '').toLowerCase();
+    const preview = !!q && q !== '0' && q !== 'off';
+    const forceNew = q === 'neu' || q === 'new';
+    let isNew = false, timer = 0, targetMs = 0, midnightTimer = 0;
+
+    const pad = n => String(n).padStart(2, '0');
+    const reduced = () => !!settings.reduceMotion;
+    const newYearTarget = now => new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0, 0);
+    const isNewYearDay = now => now.getMonth() === 0 && now.getDate() === 1;
+    const inWindow = now => { const m = now.getMonth(), d = now.getDate(); return (m === 11 && d === 31) || (m === 0 && d === 1); };
+    const shouldCelebrate = now => forceNew || (!preview && isNewYearDay(now));
+
+    function tickCount(now){
+        const total = Math.max(0, Math.floor((newYearTarget(now) - now) / 1000));
+        els.d.textContent = pad(Math.floor(total / 86400));
+        els.h.textContent = pad(Math.floor(total / 3600) % 24);
+        els.m.textContent = pad(Math.floor(total / 60) % 60);
+        els.s.textContent = pad(total % 60);
+    }
+
+    function setCountdown(now){
+        isNew = false;
+        root.classList.remove('sil-new');
+        els.kicker.textContent = 'The-Fallen · Silvester ' + (newYearTarget(now).getFullYear() - 1);
+        els.title.textContent = 'Guten Rutsch ins neue Jahr!';
+        els.sub.textContent = 'Bis Mitternacht ist es nicht mehr weit – wir zählen mit dir runter.';
+        tickCount(now);
+    }
+
+    function setNew(now, announce){
+        isNew = true;
+        const yr = isNewYearDay(now) && !forceNew ? now.getFullYear() : newYearTarget(now).getFullYear();
+        root.classList.add('sil-new');
+        els.kicker.textContent = 'The-Fallen · Neues Jahr ' + yr;
+        els.title.textContent = 'Frohes neues Jahr ' + yr + '!';
+        els.sub.textContent = 'The-Fallen wünscht dir einen starken Start – auf viele gute Fights im neuen Jahr.';
+        if(announce) FX.finale();
+    }
+
+    function tick(){
+        if(!root.classList.contains('on') || isNew) return;
+        const now = new Date();
+        if(targetMs && now.getTime() >= targetMs){ setNew(now, true); return; }
+        tickCount(now);
+    }
+
+    function open(){
+        if(root.classList.contains('on')) return;
+        stopMidnightWatch();
+        const now = new Date();
+        root.classList.add('on');
+        root.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('sil-open');
+        if(shouldCelebrate(now)){
+            targetMs = 0;
+            setNew(now, false);
+            FX.start(true);
+            FX.finale();
+        } else {
+            targetMs = newYearTarget(now).getTime();
+            setCountdown(now);
+            FX.start(false);
+        }
+        clearInterval(timer);
+        timer = setInterval(tick, 250);
+        setTimeout(() => { try{ (els.enter || els.close).focus({ preventScroll:true }); }catch(e){} }, 60);
+    }
+
+    function close(){
+        if(!root.classList.contains('on')) return;
+        root.classList.remove('on', 'sil-new');
+        root.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('sil-open');
+        clearInterval(timer); timer = 0; targetMs = 0; isNew = false;
+        FX.stop();
+        try{ sessionStorage.setItem(SEEN_KEY, '1'); }catch(e){}
+        try{ closeSplash(); }catch(e){}   // Splash dahinter ebenfalls schließen → direkt im Guide
+    }
+
+    /* ---- Feuerwerk auf Canvas (läuft nur, solange das Overlay offen ist) ---- */
+    const FX = (() => {
+        const canvas = $id('sil-fw');
+        const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+        if(!ctx) return { start(){}, stop(){}, finale(){} };
+        const COLORS = ['#ffd36b', '#ff7ab8', '#c4a1ff', '#7fe8ff', '#8dffb0', '#ffffff', '#ff9a5a'];
+        const TYPES = ['ring', 'burst', 'willow'];
+        let W = 0, H = 0, raf = 0, running = false, visible = false, lastTs = 0;
+        let rockets = [], sparks = [], nextLaunch = 0, burstUntil = 0, celebrating = false;
+        let resizeTimer = 0;
+
+        function sizeCanvas(){
+            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            W = Math.max(1, root.clientWidth || window.innerWidth);
+            H = Math.max(1, root.clientHeight || window.innerHeight);
+            canvas.width = Math.round(W * dpr);
+            canvas.height = Math.round(H * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        function rand(a, b){ return a + Math.random() * (b - a); }
+        function pick(arr){ return arr[(Math.random() * arr.length) | 0]; }
+
+        function launch(){
+            if(rockets.length > 14) return;
+            const g = rand(360, 460);
+            const topY = H * rand(0.14, 0.4);
+            const vy = -Math.sqrt(2 * g * Math.max(40, H + 10 - topY));
+            rockets.push({ x: W * rand(0.1, 0.9), y: H + 6, vx: rand(-26, 26), vy, g, color: pick(COLORS), type: pick(TYPES) });
+        }
+
+        function explode(r){
+            const willow = r.type === 'willow';
+            const n = willow ? 48 : 64;
+            const power = rand(120, 230) * (Math.min(W, H) < 520 ? 0.72 : 1);
+            if(sparks.length > 1200) return;
+            for(let i = 0; i < n; i++){
+                const ang = (i / n) * Math.PI * 2 + rand(-0.05, 0.05);
+                const speed = r.type === 'ring' ? power * rand(0.92, 1.04) : power * Math.sqrt(Math.random()) * rand(0.75, 1.1);
+                sparks.push({
+                    x: r.x, y: r.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+                    life: 0, max: willow ? rand(1.5, 2.3) : rand(0.85, 1.45),
+                    size: willow ? rand(1.3, 2.2) : rand(1.1, 2.4),
+                    color: Math.random() < 0.16 ? '#ffffff' : r.color,
+                    grav: willow ? 90 : 52, drag: willow ? 1.3 : 1.9
+                });
+            }
+            sparks.push({ x: r.x, y: r.y, vx: 0, vy: 0, life: 0, max: 0.16, size: 16, color: r.color, grav: 0, drag: 0, flash: true });
+        }
+
+        function step(dt, now){
+            if(now >= nextLaunch && sparks.length < 1100){
+                launch();
+                const busy = now < burstUntil;
+                nextLaunch = now + (busy ? rand(110, 260) : celebrating ? rand(380, 900) : rand(1300, 2600));
+            }
+            // Vorheriges Bild langsam ausblenden (Canvas bleibt transparent → Hintergrund scheint durch)
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0,0,0,' + (1 - Math.pow(0.86, dt * 60)).toFixed(3) + ')';
+            ctx.fillRect(0, 0, W, H);
+            ctx.globalCompositeOperation = 'lighter';
+
+            for(let i = rockets.length - 1; i >= 0; i--){
+                const r = rockets[i];
+                r.vy += r.g * dt; r.x += r.vx * dt; r.y += r.vy * dt;
+                if(r.vy >= -30 || r.y <= H * 0.08){ explode(r); rockets.splice(i, 1); continue; }
+                ctx.fillStyle = r.color;
+                ctx.globalAlpha = 0.9;
+                ctx.beginPath(); ctx.arc(r.x, r.y, 1.9, 0, 6.2832); ctx.fill();
+                ctx.globalAlpha = 0.35;
+                ctx.beginPath(); ctx.arc(r.x - r.vx * 0.03, r.y - r.vy * 0.03, 1.2, 0, 6.2832); ctx.fill();
+            }
+            for(let i = sparks.length - 1; i >= 0; i--){
+                const s = sparks[i];
+                s.life += dt;
+                if(s.life >= s.max){ sparks.splice(i, 1); continue; }
+                if(!s.flash){
+                    s.vy += s.grav * dt;
+                    const k = Math.max(0, 1 - s.drag * dt);
+                    s.vx *= k; s.vy *= k;
+                    s.x += s.vx * dt; s.y += s.vy * dt;
+                }
+                const t = 1 - s.life / s.max;
+                const flick = s.flash ? 1 : (t > 0.25 ? 1 : 0.55 + 0.45 * Math.sin(s.life * 70 + s.x));
+                ctx.globalAlpha = Math.max(0, Math.min(1, t * t * (s.flash ? 0.8 : 1) * flick));
+                ctx.fillStyle = s.color;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size * (s.flash ? 0.4 + t : 0.55 + t * 0.45), 0, 6.2832);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        function frame(ts){
+            if(!running) return;
+            raf = requestAnimationFrame(frame);
+            if(!visible) return;
+            if(!lastTs) lastTs = ts;
+            const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+            lastTs = ts;
+            step(dt, ts);
+        }
+
+        function ensureLoop(){
+            if(running) return;
+            running = true; visible = !document.hidden; lastTs = 0;
+            sizeCanvas();
+            raf = requestAnimationFrame(frame);
+        }
+
+        function start(newMode){
+            if(reduced()) return;
+            sizeCanvas();
+            ensureLoop();
+            celebrating = !!newMode;
+            burstUntil = celebrating ? performance.now() + 3200 : 0;
+            nextLaunch = 0;
+        }
+
+        function finale(){
+            if(reduced()) return;
+            ensureLoop();
+            burstUntil = performance.now() + 4200;
+            nextLaunch = performance.now() + 160;
+            launch(); launch(); launch();
+        }
+
+        function stop(){
+            running = false; visible = false; celebrating = false;
+            if(raf) cancelAnimationFrame(raf);
+            raf = 0; lastTs = 0;
+            rockets = []; sparks = []; burstUntil = 0;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        addEventListener('resize', () => {
+            if(!running) return;
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(sizeCanvas, 150);
+        });
+        document.addEventListener('visibilitychange', () => {
+            if(!running) return;
+            visible = !document.hidden; lastTs = 0;
+        });
+        return { start, stop, finale };
+    })();
+
+    /* ---- Ablauf: wann erscheint das Overlay? ---- */
+    function stopMidnightWatch(){ if(midnightTimer){ clearTimeout(midnightTimer); midnightTimer = 0; } }
+    function scheduleMidnightWatch(){
+        // Am 31.12. geöffnet? Dann um Mitternacht automatisch das Neujahrs-Overlay zeigen.
+        if(preview || !SILVESTER_AKTIV) return;
+        const now = new Date();
+        if(now.getMonth() !== 11 || now.getDate() !== 31) return;
+        const wait = newYearTarget(now).getTime() - now.getTime();
+        if(wait <= 0 || wait > 12 * 3600 * 1000) return;
+        stopMidnightWatch();
+        midnightTimer = setTimeout(() => {
+            midnightTimer = 0;
+            if(!root.classList.contains('on')) open();   // offen → tick() wechselt selbst auf Neujahr
+        }, wait + 80);
+    }
+
+    function boot(){
+        const now = new Date();
+        const want = preview || (SILVESTER_AKTIV && inWindow(now));
+        if(want){
+            let seen = false;
+            try{ seen = sessionStorage.getItem(SEEN_KEY) === '1'; }catch(e){}
+            if(preview || !seen) setTimeout(open, 300);
+        }
+        scheduleMidnightWatch();
+    }
+
+    els.close.addEventListener('click', close);
+    els.enter.addEventListener('click', close);
+    document.addEventListener('keydown', e => {
+        if(e.key === 'Escape' && root.classList.contains('on')){ e.stopPropagation(); close(); }
+    }, true);
+    boot();
+    return { open, close };
+})();
 
 try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if(settings.theme === 'system') applySettings(); }); }catch(e){}
 

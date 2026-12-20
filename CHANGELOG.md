@@ -12,6 +12,16 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-21 – Silvester-Overlay vorbereitet (App `2026-12-21-1`)
+
+- **Neu: `#silvester`** – Vollbild-Overlay (`z-index:10000`, über Splash und Modals) mit Nachthimmel, Sternen, Countdown bis Mitternacht (Tage/Stunden/Minuten/Sekunden) und Canvas-Feuerwerk (Raketen mit Leuchtspur, Explosionen als Ring, Burst oder Willow in Gold, Lila, Rosa, Cyan, Grün). Um 00:00 schaltet es von selbst auf den Neujahrsgruß „Frohes neues Jahr …!“ mit Finale um. Schließen über Button „Weiter zum Guide“, × oder `Esc`; der Splash dahinter wird mitgeschlossen, damit man direkt im Guide landet. Einmal pro Browser-Tab (`sessionStorage` `tf-silvester-seen`) – nach dem Schließen erscheint es im selben Tab nicht wieder.
+- **Aktivierung am 31.12.:** in `Anwendung/index.html` im Skriptblock `SILVESTER-OVERLAY` die Zeile `const SILVESTER_AKTIV = false;` auf `true` setzen und veröffentlichen. Aktiv ist das Overlay nur im Zeitfenster **31.12. und 01.01.** (danach automatisch aus, auch wenn der Schalter auf `true` bleibt). Wer die Seite am 31.12. geöffnet hat, bekommt um Mitternacht automatisch das Neujahrs-Overlay (Einmal-Timer `scheduleMidnightWatch`).
+- **Vorschau ohne Aktivierung:** `…/?silvester=1` zeigt das Overlay mit Countdown (jederzeit, umgeht den Schalter), `…/?silvester=neu` zeigt den Neujahrs-Moment samt Finale. Beide Parameter funktionieren auch lokal (`file://`) und werden vom Versions-Reload (`?v=`) nicht entfernt.
+- **Verhalten:** Scroll der Seite wird gesperrt (`body.sil-open`); das Overlay schließt per Klick, Button oder `Esc`, Fokus liegt beim Öffnen auf „Weiter zum Guide“; Einstellung „Animationen reduzieren“ (`data-motion="off"`) deaktiviert das Canvas-Feuerwerk und Animationen, der Countdown und die Sternen-Deko bleiben. Druckansicht blendet das Overlay aus.
+- **Stellen in `index.html`:** CSS ab ca. Zeile 535 (`SILVESTER-OVERLAY`), Markup ab ca. Zeile 1203 (nach dem Dodge-Modal), Skript ab ca. Zeile 1600 (nach `initXmasLights()`; Modul `Silvester` mit Canvas-Motor `FX`).
+- **Sicherung:** `Backups/THE-FALLEN_2026-12-21_silvester_index.html`.
+- **Version:** `app-version` + `version.json` = `2026-12-21-1` (Worker unverändert).
+
 ### 2026-12-19 – Link-Vorschau: Guide statt Dodge-Training, Share-Seiten je Bereich, Teilen-Button (App `2026-12-19-15`)
 
 - **Ursache:** Die OG-/Twitter-Meta-Tags im `<head>` der `index.html` stammten noch vom Dodge-Training – jeder geteilte Guide-Link (auch `#vergleich`) zeigte daher die Dodge-Vorschau.
