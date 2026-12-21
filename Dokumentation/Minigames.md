@@ -12,15 +12,17 @@
 
 ## Pixel Runner (Jump & Run)
 
-- **Ziel:** Mit dem Pixel-Art-Charakter von links nach rechts durch den Kurs laufen und die Zielflagge erreichen – so schnell wie möglich.
-- **Kurs:** 9 Bodenabschnitte, Gräben, Treppenplattformen über einem langen Stachelfeld, schwebende Plattformen, 7 Sägeblätter, 7 Stachelfelder, 5 Checkpoints (Start, ~3020, ~5500, ~6500, ~8650), Ziel bei ~9230.
+- **Ziel:** Mit dem Pixel-Art-Charakter (Weihnachtsmütze & grüner Schal) von links nach rechts durch den verschneiten Winter-Kurs laufen und die Zielflagge erreichen – so schnell wie möglich.
+- **Kurs (Stand 21.12.2026):** ~15.700 px lang, 14 Bodenabschnitte, Gräben, Treppenplattformen über einem langen Stachelfeld, schwebende Eisplattformen, **3 vertikale + 12 horizontale Schneeflocken-Sägeblätter**, **4 bröckelnde Eisplattformen** (brechen nach 0,55 s Stehen, wackeln vorher, Rückkehr nach Tod/Checkpoint), 12 Eiszapfen-Stachelfelder, **10 Checkpoints** (Start, 3020, 5500, 6500, 8650, 10070, 11250, 12500, 13720, 14820), Ziel bei 15450.
+- **Optik:** Winternacht mit Sternen, Mond, Polarlicht, Schneebergen, verschneiten Tannen mit Lichtern, Schneefall (2 Ebenen), Schneewehen/Geschenke/Laternen, Eisplattformen mit Eiszapfen, Zuckerstangen-Checkpoints und -Ziel, Weihnachtskugeln als Münzen.
 - **Steuerung:** `A`/`D` oder `←`/`→` laufen, `W`/`↑`/`Leertaste` springen (halten = höher), `R` Neustart, `Esc` Pause; auf Touch-Geräten erscheinen die Buttons `◀ ▶ ⤒`.
-- **Leben:** 3 Herzen. Stacheln, Sägeblätter oder Fall ins Aus kosten ein Leben und setzen am letzten Checkpoint zurück; bei 0 Herzen ist der Lauf vorbei (Game Over).
-- **Münzen & Combo:** 50 Münzen entlang des Kurses; jede Münze gibt `50 × Combo` Punkte. Münzen innerhalb von 2,6 s nacheinander erhöhen die Combo bis ×9 (HUD leuchtet ab ×2); Tod setzt die Combo zurück (`comboMax` bleibt für Statistik).
+- **Leben:** 3 Herzen. Eiszapfen, Sägeblätter, Fall ins Aus oder bröckelndes Eis kosten ein Leben und setzen am letzten Checkpoint zurück; bei 0 Herzen ist der Lauf vorbei (Game Over).
+- **Münzen & Combo:** 104 Weihnachtskugeln entlang des Kurses; jede gibt `50 × Combo` Punkte. Kugeln innerhalb von 2,6 s nacheinander erhöhen die Combo bis ×9 (HUD leuchtet ab ×2); Tod setzt die Combo zurück (`comboMax` bleibt für Statistik).
 - **Bestzeit-Geist:** Der beste Lauf wird alle 0,05 s als Positionsprobe gespeichert (`tf-runner-ghost`) und im nächsten Lauf als halbtransparenter Pixel-Geist angezeigt – man läuft gegen sich selbst.
-- **Medaillen:** S (≤ 65 s, Blitzläufer), A (≤ 85 s, Profi-Läufer), B (≤ 110 s, Solider Lauf), C (Angekommen); „Perfekt 🏅“ bei 0 Fehlern und ≥ 80 % der Münzen. Ziel-Overlay zeigt Medaille, Rang, Bestzeit-Delta („Neue Bestzeit! −X,X s“ / „Erste Bestzeit!“ / „Noch X,X s bis zur Bestzeit“).
+- **Medaillen:** S (≤ 90 s, Blitzläufer), A (≤ 115 s, Profi-Läufer), B (≤ 145 s, Solider Lauf), C (Angekommen); „Perfekt 🏅“ bei 0 Fehlern und ≥ 75 % der Münzen. Ziel-Overlay zeigt Medaille, Rang, Bestzeit-Delta („Neue Bestzeit! −X,X s“ / „Erste Bestzeit!“ / „Noch X,X s bis zur Bestzeit“).
 - **Statistik (`tf-runner-stats`):** Läufe, Ziele, Bestzeit, beste Combo, Münzen gesamt als Chips unter dem Spiel.
 - **Wertung:** Schnellste Zeit gewinnt (global). Punkte fürs Speichern: `100000 − Zeit×100 − Fehler×250 + Münzbonus` (mind. 1, max. 199.999).
+- **Performance:** Boden-/Eis-Patterns statt hunderter Rechtecke pro Frame, gecachter Himmel-Gradient, DPR max. 1.5, Partikel-Limit 160, HUD nur bei Änderung, kein `backdrop-filter` im Spielmodus.
 - **Bestenlisten:**
   - lokal: `tf-runner-scores` (Top 20 nach Zeit, mit Fehlern; zurücksetzbar), Name in `tf-runner-name`, Bestzeit im HUD;
   - global: Worker `GET /runner` (Wochenwertung Montag 00:00 bis Montag 00:00 Europe/Berlin, Top 50 nach Zeit, Vorwoche, Countdown, Platz 1 5.000.000 Silver); Speichern über `POST /runner` mit Name, Zeit, Punkten und KI-/Bot-Schutz (Run-Token `rn1.`, Guard-Telemetrie v2).

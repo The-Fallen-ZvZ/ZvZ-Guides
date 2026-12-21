@@ -12,6 +12,25 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-21 – Pixel Runner: Weihnachts-/Winter-Optik, Performance-Fixes & längerer, schwererer Kurs (App `2026-12-21-8`, Worker unverändert `2026-12-21-2`)
+
+- **Weihnachts-/Winter-Optik (Canvas + Charakter + Umwelt):**
+  - **Hintergrund:** Winternacht-Verlauf (Indigo → Blau → heller Horizont), funkelnde Sterne, großer Mond mit Hof, Polarlicht-Bänder, dezente Wolken, ferne Schneeberge mit Schneekappen, verschneite Hügel und **16 schneebedeckte Tannen mit bunten Lichtern** (Parallax), Schneefall in zwei Tiefenebenen (hinten klein, vorne größer).
+  - **Charakter:** Pixel-Art-Läufer mit **Weihnachtsmütze** (rot/weiß, Bommel) und **grünem Schal** (`GUY_PAL` um R/W/G erweitert, alle 4 Frames angepasst).
+  - **Umwelt:** Boden als verschneite Winterlandschaft (weiße Schneedecke, blaue Schattenkante, gefrorener Boden mit Muster-Pattern), **Eisplattformen** mit Eiszapfen, **Zuckerstangen-Checkpoints**, Zielflagge an Zuckerstange mit Stern, **Eiszapfen-Stacheln**, **Schneeflocken-Sägeblätter** (rotierendes Schneeflocken-Rad mit Glow), **Weihnachtskugeln** als Münzen, Deko auf den Bodenabschnitten (kleine Tannen, Geschenke, Schneewehen, Laternen mit warmem Licht).
+- **Performance-Fixes (Lag):**
+  - Boden-/Eis-Texturen werden als **wiederholbare Canvas-Patterns** einmalig erzeugt statt pro Frame hunderte Rechtecke (Dirt-Speckles) zu zeichnen; Deko/Tannen/Flakes als kompakte Schleifen.
+  - **DPR auf 1.5 begrenzt** (weniger Pixel bei HiDPI), Himmel-Gradient einmal in `onResize` gecacht, kein unnötiges `clearRect` (Himmel deckt alles), Partikel auf 160 begrenzt.
+  - **HUD-DOM-Caching** in `updateHud()` (nur geänderte Werte/Herzen schreiben), `image-rendering:pixelated`, im Spiel `backdrop-filter` des Modals aus und Weihnachts-/Snow-Overlays der Seite während des Runs ausgeblendet (`body.dodge-active`).
+- **Schwierigkeit & Länge (nicht mehr zu leicht/zu kurz):**
+  - **Kurs auf ~15.700 px verlängert** (vorher 9.480): 14 Bodenabschnitte, neun neue Gefahren-Abschnitte ab ~9.500 mit **3 vertikalen Schneeflocken-Sägeblättern** (auf- und abschwingend), **4 bröckelnden Eisplattformen** (`kind:'crumble'`: brechen nach 0,55 s Stehen, wackeln vorher, geben nach; Rückkehr per Atemzug), weiteren horizontalen Sägeblättern, engeren Doppelsteg-Passagen und langem Stachelfeld mit Treppenplattformen; **10 Checkpoints** (neu bei 10070, 11250, 12500, 13720, 14820), Ziel bei **15450**.
+  - **104 Münzen** (vorher 50) inkl. riskanter Münzen über/hinter Sägeblättern und auf bröckelnden Plattformen; Combo-/Geist-/Statistik-System bleibt.
+  - **Medaillen-Schwellen angepasst:** S ≤ 90 s, A ≤ 115 s, B ≤ 145 s, C darüber; „Perfekt 🏅“ bei 0 Fehlern und ≥ 75 % der Münzen. Kurzstrecken-/Testkopien entsprechend angepasst.
+  - Kursgrafik: Fortschrittsbalken zeigt alle 10 Checkpoints; Starttext nennt Winter-Kurs, Eiszapfen, Schneeflocken-Sägeblätter, bröckelndes Eis und Weihnachtskugeln.
+- **Version:** `app-version` + `version.json` = `2026-12-21-8`; Worker bleibt `2026-12-21-2` (erneut in die Zwischenablage kopiert).
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-21_vor-winter_index.html` (+ `…_version.json`), `Backups/worker_2026-12-21_vor-winter.js`; danach `Backups/THE-FALLEN_2026-12-21_winter_index.html` (+ `…_version.json`), `Backups/worker_2026-12-21_winter.js`.
+- **Tests:** Inline-JS-Syntax OK; Headless-Chrome (Admin-Testmodus): Winter-Szene gerendert (Sterne, Mond, Polarlicht, Schneeberge, Tannen mit Lichtern, Schneefall, Zuckerstangen, Eiszapfen, Schneeflocken-Sägeblatt, Weihnachtskugeln, Santa-Hut am Charakter), HUD `0/104`, Bewegung/Sprung sammelt Kugeln (`3/104`, Combo `×3`), neuer Abschnitt mit vertikalem Sägeblatt und bröckelnder Eisplattform sichtbar/fehlerfrei; öffentlich weiterhin gesperrt (Dodge aktiv, Pixel Runner geplant ab 22.12.2026 12:00).
+
 ### 2026-12-21 – Pixel Runner: Freigabe-Sperre bis 22.12. 12:00, Admin-Test & Sucht-Loop (Münzen/Combo, Bestzeit-Geist, Medaillen, Statistik) (App `2026-12-21-7`, Worker `2026-12-21-2`)
 
 - **Freigabe-Sperre (nichts öffentlich spielbar bis 22.12.2026 12:00 Europe/Berlin):** Standardplan in App (`MG_DEFAULT_STATE.startAt = Date.parse('2026-12-22T12:00:00+01:00')`) und Worker (`mgDefaultState()` derselbe Startzeitpunkt) – bis dahin ist `current = dodge` (Dodge-Training bleibt für alle Besucher das aktive Minigame, Fab-Icon/Titel = Dodge-Training). **Direktlink `#runner` ist für normale Besucher gesperrt** (`canPlayRunner()`, `isAdminUser()`, `mgFmtDateTime()`): Toast „Pixel Runner startet am 22.12.2026, 12:00 Uhr – bis dahin läuft Dodge-Training.“, Hash wird auf `#start` zurückgesetzt, Modal bleibt zu. **Admins** (`isAdmin`/Session) dürfen Pixel Runner jederzeit über die Admin-Seite („Jetzt spielen“) oder `#runner` testen. Ab 12:00 schaltet die App automatisch um (Timer in `applyMinigameState()` aktualisiert Fab/Status; `openRunner` gibt dann frei). Admin-Seite: Standard-Startzeitfeld = **nächste 12:00** (`nextNoon()`, Button „Nächste 12:00“; bei jetzt 21.12. 23:xx → 22.12.2026 12:00), Untertitel nennt die Freigabe.
