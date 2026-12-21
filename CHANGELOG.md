@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-22 – Pixel Runner: Grinch mit konstanter Geschwindigkeit, schnelleres Spieltempo & angepasste Luft-Parcours (App `2026-12-22-5`, Worker unverändert `2026-12-21-2`)
+
+- **Grinch wirklich stetig & konstant:** `GRINCH_SPEED = 175` px/s, `grinchX += GRINCH_SPEED*dt` – **keine** Abstands-Beschleunigung, **kein** Luft-Abbremsen (×0.38 entfernt) und **kein** Endlos-Speedup mehr; er bewegt sich auch während der Sprünge, in hohen Luft-Parcours und beim Rückwärtslaufen unaufhörlich vorwärts (nicht wegdrückbar). Rückwärts-Limit bleibt 2,0 s, Kontakt kostet ein Herz; Abstand beim Start/Respawn auf **`GRINCH_GAP = 500`** erhöht, damit der konstante Druck bei Sprüngen fair bleibt; Kamera-Offset auf `.48` verschoben, Warnschwellen auf <320 px („holt auf“) / <180 px („direkt hinter dir“).
+- **Spieltempo leicht erhöht:** Spieler-Tempo **235 → 265 px/s** (+13 %) bei gleicher Sprungphysik (Sprung 560, Gravitation 1500/2300) → schnelleres Vorankommen, größere Sprungweiten (Gräben/Mauern/Zickzack bleiben machbar), zugleich knackigeres Timing an Sägeblättern.
+- **Luft-Parcours an konstanten Verfolgerdruck angepasst:** `addGdChunk` mit max. **9 Plattformen** (statt 14), weiterem horizontalem Versatz (`step 26, amp 50`: Linkssprünge 74 px, Rechtssprünge 126 px), Breite 52→40 px, Landeboden näher (`lastX+150`) → deutlich mehr Netto-Fortschritt pro Turm (≈448 px), sodass der konstante Grinch die Passage nicht unlösbar macht; Grinch (175) bleibt langsamer als der Spieler (265), Gap wächst auf geraden Strecken (+90 px/s) und schrumpft in Sprung-/Turmpassagen – Druck ohne Unmöglichkeit.
+- **Version:** `app-version` + `version.json` = `2026-12-22-5`; Worker unverändert `2026-12-21-2` (Zwischenablage aktualisiert).
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-22_vor-tempo_index.html` (+ `…_version.json`), danach `Backups/THE-FALLEN_2026-12-22_tempo_index.html` (+ `…_version.json`).
+- **Tests:** Inline-JS OK; Headless-Chrome (Admin): Kurs- und Endlosmodus starten, laufen/springen/Coins einsammeln funktioniert mit 265 px/s, Grinch folgt konstant (keine Luft-Verlangsamung mehr), HUD/Statistik/Stufe/Overlays weiter fehlerfrei.
+
 ### 2026-12-22 – Pixel Runner: Endlosmodus als eskalierendes Passage-System, viel härter & drastisch seltenere Leben (App `2026-12-22-4`, Worker unverändert `2026-12-21-2`)
 
 - **Endlosmodus komplett umgebaut (kein sich wiederholender Kurs mehr):**
