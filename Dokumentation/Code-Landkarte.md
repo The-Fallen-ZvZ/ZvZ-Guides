@@ -210,14 +210,15 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 
 | Element | Zweck |
 | --- | --- |
-| `SILVESTER_AKTIV` (Skript, ca. Zeile 1610) | Hauptschalter, Standard `false`; am 31.12. auf `true` setzen – aktiv nur am 31.12. und 01.01. (`inWindow`) |
+| `SILVESTER_AKTIV` (Skript, ca. Zeile 1610) | Schalter für alle Besucher, Standard `false`; am 31.12. auf `true` setzen – aktiv nur am 31.12. und 01.01. (`inWindow`), einmal pro Tab (`tf-silvester-seen`) |
+| `settings.silvester` / Schalter „Silvester-Overlay“ | Einstellungen → Darstellung, Standard `false` in `DEFAULT_SETTINGS`; an = Overlay sofort öffnen (`Silvester.open()`), aus = schließen; erscheint bei jedem Seitenaufruf (pro Gerät, ohne Datumsfenster) |
 | `?silvester=1` / `?silvester=neu` | Vorschau ohne Schalter: Overlay mit Countdown bzw. Neujahrs-Moment (Finale) |
 | `#silvester` (Markup ca. Zeile 1203, CSS ca. Zeile 535) | Vollbild-Overlay `z-index:10000` über Splash (9999) und Modals; `overflow:auto` mit zentrierter `.sil-card` |
 | `.sil-stars`, `.sil-card`, `.sil-kicker`, `.sil-title`, `.sil-sub`, `.sil-count`, `.sil-unit`, `.sil-btn`, `.sil-x` | Sternenhimmel (CSS), Glas-Karte, Countdown-Kacheln, Gold-Button, Schließen-× |
 | `sil-new` / `.sil-new` | Zustand „Neujahr“: Countdown aus, Titel in Gold, Pop-Animation |
 | `Silvester` (IIFE) | Öffnen/Schließen, Tick (250 ms) bis Mitternacht, `setCountdown()`/`setNew()`, `tick()` löst am Zielzeitpunkt `FX.finale()` aus |
-| `boot()` | zeigt das Overlay bei Vorschau oder `SILVESTER_AKTIV && inWindow` (einmal pro Tab, `sessionStorage` `tf-silvester-seen`) |
-| `scheduleMidnightWatch()` | öffnet am 31.12. um Mitternacht automatisch das Neujahrs-Overlay |
+| `boot()` | zeigt das Overlay bei Vorschau, `settings.silvester === true` (immer) oder `SILVESTER_AKTIV && inWindow` (einmal pro Tab, `sessionStorage` `tf-silvester-seen`) |
+| `scheduleMidnightWatch()` | öffnet am 31.12. um Mitternacht automatisch das Neujahrs-Overlay (bei `SILVESTER_AKTIV` oder aktivem Einstellungs-Schalter) |
 | `close()` | entfernt `on`, gibt Scroll frei, stoppt `FX`, setzt `tf-silvester-seen`, schließt den Splash mit (`closeSplash()`) |
 | `FX` (Canvas `#sil-fw`) | Feuerwerk: Raketen + Partikel (Ring/Burst/Willow), `destination-out`-Fade für Leuchtspuren, `lighter`-Blend; pausiert bei verstecktem Tab (`visibilitychange`), `settings.reduceMotion` schaltet es ab |
 | `body.sil-open` | sperrt den Seiten-Scroll, solange das Overlay offen ist |

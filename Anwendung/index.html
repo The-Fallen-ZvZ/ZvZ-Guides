@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-21-1">
+<meta name="app-version" content="2026-12-21-2">
 <script>
 (function(){
     try{
@@ -1200,7 +1200,7 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
   <div class="dg-modal" id="dodge-modal-box" role="dialog" aria-modal="true" aria-label="Dodge-Training"></div>
 </div>
 
-<!-- SILVESTER-OVERLAY (Vorschau: ?silvester=1 bzw. ?silvester=neu · aktivieren: SILVESTER_AKTIV = true im Skript) -->
+<!-- SILVESTER-OVERLAY (einschalten: Einstellungen → Darstellung → „Silvester-Overlay“ oder SILVESTER_AKTIV = true im Skript; Vorschau: ?silvester=1 bzw. ?silvester=neu) -->
 <div id="silvester" aria-hidden="true">
   <canvas id="sil-fw" aria-hidden="true"></canvas>
   <div class="sil-stars" aria-hidden="true"></div>
@@ -1259,7 +1259,7 @@ const ROSTER_MANUAL_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.d
    ============================================================ */
 const SETTINGS_KEY = 'tf-settings';
 const SNOW_DEFAULT_KEY = 'tf-snow-default-v2';
-const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false,snow:true,snowIntensity:'light',xmas:true};
+const DEFAULT_SETTINGS = {theme:'dark',borderColor:null,borderWidth:1,radius:12,accent:null,fontSize:'normal',compact:false,reduceMotion:false,snow:true,snowIntensity:'light',xmas:true,silvester:false};
 let settings = {...DEFAULT_SETTINGS};
 
 function loadSettings(){
@@ -1598,10 +1598,13 @@ initXmasLights();
 
 /* ============================================================
    SILVESTER-OVERLAY
-   Standardmäßig aus. Am 31.12. aktivieren: SILVESTER_AKTIV = true
-   → Das Overlay erscheint am 31.12. und 01.01. für alle Besucher
-     (einmal pro Browser-Tab): Countdown bis Mitternacht + Feuerwerk,
-     ab 00:00 der Neujahrsgruß mit Finale.
+   Zwei Wege zum Einschalten:
+   – Einstellungen → Darstellung → „Silvester-Overlay“ (settings.silvester):
+     gilt pro Gerät, jederzeit schaltbar; Einschalten öffnet das Overlay sofort,
+     solange es an ist erscheint es bei jedem Seitenaufruf.
+   – SILVESTER_AKTIV = true (am 31.12. aktivieren): Overlay erscheint am
+     31.12. und 01.01. für alle Besucher (einmal pro Browser-Tab).
+   Inhalt: Countdown bis Mitternacht + Feuerwerk, ab 00:00 der Neujahrsgruß mit Finale.
    Vorschau jederzeit über die URL:
      …/?silvester=1     Overlay mit Countdown zeigen
      …/?silvester=neu   Neujahrs-Moment (ab Mitternacht) zeigen
@@ -1849,7 +1852,7 @@ const Silvester = (() => {
     function stopMidnightWatch(){ if(midnightTimer){ clearTimeout(midnightTimer); midnightTimer = 0; } }
     function scheduleMidnightWatch(){
         // Am 31.12. geöffnet? Dann um Mitternacht automatisch das Neujahrs-Overlay zeigen.
-        if(preview || !SILVESTER_AKTIV) return;
+        if(preview || (!SILVESTER_AKTIV && settings.silvester !== true)) return;
         const now = new Date();
         if(now.getMonth() !== 11 || now.getDate() !== 31) return;
         const wait = newYearTarget(now).getTime() - now.getTime();
@@ -1863,12 +1866,11 @@ const Silvester = (() => {
 
     function boot(){
         const now = new Date();
-        const want = preview || (SILVESTER_AKTIV && inWindow(now));
-        if(want){
-            let seen = false;
-            try{ seen = sessionStorage.getItem(SEEN_KEY) === '1'; }catch(e){}
-            if(preview || !seen) setTimeout(open, 300);
-        }
+        const wantAll = SILVESTER_AKTIV && inWindow(now);     // für alle Besucher am 31.12./01.01.
+        const wantSetting = settings.silvester === true;       // in den Einstellungen eingeschaltet
+        let seen = false;
+        try{ seen = sessionStorage.getItem(SEEN_KEY) === '1'; }catch(e){}
+        if(preview || wantSetting || (wantAll && !seen)) setTimeout(open, 300);
         scheduleMidnightWatch();
     }
 
@@ -2076,6 +2078,8 @@ function renderSettings(){
             `<label class="switch"><input type="checkbox" data-setting="reduceMotion" ${settings.reduceMotion?'checked':''}><span></span></label>`)}
         ${settingRowHTML('Weihnachtsdeko','Lichterkette am Header, Festtags-Banner auf der Startseite und warme Gold-Akzente. Unabhängig vom Schnee schaltbar.',
             `<label class="switch"><input type="checkbox" data-setting="xmas" ${settings.xmas!==false?'checked':''}><span></span></label>`)}
+        ${settingRowHTML('Silvester-Overlay','Vollbild-Overlay mit Countdown bis Mitternacht, Feuerwerk und Neujahrsgruß. Standardmäßig aus – hier einschalten, um es schon vor dem 31.12. zu sehen (gilt nur für dieses Gerät). Einschalten öffnet es sofort.',
+            `<label class="switch"><input type="checkbox" data-setting="silvester" ${settings.silvester?'checked':''}><span></span></label>`)}
         ${settingRowHTML('Winterschnee','Lässt Schneeflocken über die ganze Seite fallen. Mit „Animationen reduzieren" wird der Effekt deaktiviert.',
             `<label class="switch"><input type="checkbox" data-setting="snow" ${settings.snow!==false?'checked':''}><span></span></label>`)}
         ${settingRowHTML('Schneestärke','Dichte des Schneefalls – von dezent bis dicht.',
@@ -2124,6 +2128,11 @@ function initSettings(){
     if(snowInput) snowInput.addEventListener('change', e=>{ settings.snow = e.target.checked; saveSettings(); applySettings(); });
     const xmasInput = document.querySelector('[data-setting="xmas"]');
     if(xmasInput) xmasInput.addEventListener('change', e=>{ settings.xmas = e.target.checked; saveSettings(); applySettings(); });
+    const silvesterInput = document.querySelector('[data-setting="silvester"]');
+    if(silvesterInput) silvesterInput.addEventListener('change', e=>{
+        settings.silvester = e.target.checked; saveSettings();
+        if(settings.silvester) Silvester.open(); else Silvester.close();
+    });
     const snowSeg = document.querySelector('[data-setting="snowIntensity"]');
     if(snowSeg) snowSeg.querySelectorAll('button').forEach(btn=>btn.addEventListener('click', ()=>{
         settings.snowIntensity = btn.dataset.v; saveSettings(); applySettings();

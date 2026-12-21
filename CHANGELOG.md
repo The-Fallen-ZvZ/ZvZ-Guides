@@ -12,6 +12,14 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-21 – Silvester-Overlay: Schalter in den Einstellungen (App `2026-12-21-2`)
+
+- **Einstellungen → Darstellung → „Silvester-Overlay“:** neuer Schalter (`data-setting="silvester"`, gespeichert als `settings.silvester` in `tf-settings`, Standard `false`). Einschalten öffnet das Overlay sofort, Ausschalten schließt es; solange der Schalter an ist, erscheint das Overlay bei jedem Seitenaufruf (pro Gerät). Damit lässt es sich schon vor dem 31.12. aktivieren, ohne Code zu ändern. „Alle Einstellungen zurücksetzen“ setzt es wieder auf aus.
+- **Skript:** `DEFAULT_SETTINGS` um `silvester:false` ergänzt; `boot()` zeigt das Overlay jetzt auch bei `settings.silvester === true` (unabhängig vom Datumsfenster und vom `tf-silvester-seen`-Merker); `scheduleMidnightWatch()` (automatisches Neujahrs-Overlay um 00:00) läuft auch bei aktivem Einstellungs-Schalter; Listener in `initSettings()` ruft `Silvester.open()` / `Silvester.close()`.
+- **`SILVESTER_AKTIV = true` bleibt** als Zweitweg für alle Besucher (nur 31.12./01.01., einmal pro Browser-Tab) und `?silvester=1` / `?silvester=neu` als Vorschau.
+- **Sicherung:** `Backups/THE-FALLEN_2026-12-21_silvester-settings_index.html`.
+- **Version:** `app-version` + `version.json` = `2026-12-21-2` (Worker unverändert).
+
 ### 2026-12-21 – Silvester-Overlay vorbereitet (App `2026-12-21-1`)
 
 - **Neu: `#silvester`** – Vollbild-Overlay (`z-index:10000`, über Splash und Modals) mit Nachthimmel, Sternen, Countdown bis Mitternacht (Tage/Stunden/Minuten/Sekunden) und Canvas-Feuerwerk (Raketen mit Leuchtspur, Explosionen als Ring, Burst oder Willow in Gold, Lila, Rosa, Cyan, Grün). Um 00:00 schaltet es von selbst auf den Neujahrsgruß „Frohes neues Jahr …!“ mit Finale um. Schließen über Button „Weiter zum Guide“, × oder `Esc`; der Splash dahinter wird mitgeschlossen, damit man direkt im Guide landet. Einmal pro Browser-Tab (`sessionStorage` `tf-silvester-seen`) – nach dem Schließen erscheint es im selben Tab nicht wieder.

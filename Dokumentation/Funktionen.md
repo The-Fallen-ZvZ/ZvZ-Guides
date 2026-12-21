@@ -27,7 +27,7 @@
 - **Suche** – durchsucht die Inhalte der Seite
 - **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee, Schneestärke und Weihnachtsdeko)
 - **Weihnachtsdeko** – dichte Lichterkette, Winterfest-Banner mit Countdown, Weihnachtsbaum mit Albion-Stern und Funkeln, Geschenke und Schneeboden; separat abschaltbar
-- **Silvester-Overlay** – Vollbild-Overlay mit Countdown bis Mitternacht, Canvas-Feuerwerk und Neujahrsgruß ab 00:00; standardmäßig aus, wird über `SILVESTER_AKTIV = true` (Zeile im Skriptblock `SILVESTER-OVERLAY`) für den 31.12./01.01. aktiviert, Vorschau über `?silvester=1` bzw. `?silvester=neu`
+- **Silvester-Overlay** – Vollbild-Overlay mit Countdown bis Mitternacht, Canvas-Feuerwerk und Neujahrsgruß ab 00:00; standardmäßig aus. Einschalten in **Einstellungen → Darstellung → „Silvester-Overlay“** (pro Gerät, öffnet sofort, erscheint bei jedem Seitenaufruf) oder für alle Besucher über `SILVESTER_AKTIV = true` im Skriptblock `SILVESTER-OVERLAY` (nur 31.12./01.01.); Vorschau über `?silvester=1` bzw. `?silvester=neu`
 - **Dodge-Training** – Canvas-Minigame mit Meteor, Frostnova, Feuerwand, Giftpool und Powerups, über das Icon im Hauptbereich als Modal erreichbar; **globale Wochen-Bestenliste** über den Worker (`/dodge`) mit 7-Tage-Countdown (Montag 00:00 bis Montag 00:00 Europe/Berlin) und 5.000.000 Silver für Platz 1, lokale Bestenliste als Zweitliste/Absicherung
 - **Gildenwappen** – Silber-Schild von AlbionZvZ im Header, auf dem Splash, im Winterfest-Banner und auf beiden Geschenkboxen; zusätzlich als Favicon
 - **Feedback** – Feedback-Button mit Modal (Kategorie, Unterkategorie, Nachricht)
