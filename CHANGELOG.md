@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-22 - Pixel Runner: Grinch springt hoch, wenn der Spieler über ihm ist (App `2026-12-22-8`, Worker unverändert `2026-12-22-1`)
+
+- **Exploit „über den Grinch springen“ geschlossen:** Der Grinch hat jetzt eine eigene Sprunghöhe (`grinchY`, `grinchVy`, `grinchAir`, `grinchJumpCd`; Konstanten `GRINCH_G = 1900`, `GRINCH_JUMP_CD = 0.35`). Sein Vorwärtstempo bleibt konstant **175 px/s**; er springt zusätzlich nach oben, sobald der Spieler **in der Luft über ihm ist** (horizontaler Fensterbereich `p.x ± (w/2)` ≈ `grinchX-70 … +80`, `!p.onGround`, `p.y < GROUND_Y-18`). Sprungkraft `min(980, sqrt(2·GRINCH_G·rise)·1.12)` mit `rise = max(56, GROUND_Y-(p.y-4)+26)` – er erreicht die Höhe des Spielers; nach der Landung 0,35 s Sprungpause.
+- **Luft-Kollision:** Die Grinch-Trefferprüfung nutzt jetzt seine aktuelle Höhe (`p.y > grinchY-96 && p.y-p.h < grinchY`), statt nur den Boden – wer über ihn springt (auch rückwärts über ihn, um ihn vor sich herlaufen zu lassen), wird vom hochspringenden Grinch abgefangen und verliert ein Herz.
+- **Darstellung/HUD:** `drawGrinch()` zeichnet den Grinch auf `grinchY` mit angezogenen Beinen in der Luft und Bodenschatten; HUD-Warnung ergänzt: „👹 Grinch springt hoch!“ und „👹 Grinch vor dir – nicht über ihn springen!“ (wenn der Grinch rechts vom Spieler ist). Resets in `resetRun()`/`hitPlayer()` (normal + Kreativ-Fall) setzen `grinchY=GROUND_Y`, `grinchVy=0`, `grinchAir=false`, `grinchJumpCd=0`.
+- **Version:** `app-version` + `version.json` = `2026-12-22-8`; Worker unverändert `2026-12-22-1`.
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-22_vor-grinchjump_index.html` (+ `_version.json`), `Backups/THE-FALLEN_2026-12-22_grinchjump_index.html` (+ `_version.json`).
+- **Tests:** Inline-JS OK; Headless-Chrome (Admin, Kurs): Stehenbleiben + Hüpfen → Grinch-Warnung „Grinch springt hoch!“ erscheint, Treffer nach ~3 s; gezielter Rückwärtssprung über den Grinch, sobald er „direkt hinter dir“ meldet → Treffer, „Grinch vor dir“ tritt nicht auf (Exploit blockiert); Endlos-Test mit Game Over/Breakdown/Speichern weiter fehlerfrei.
+
 ### 2026-12-22 - Pixel Runner: Kreativ-Modus für Admins (App `2026-12-22-7`, Worker unverändert `2026-12-22-1`)
 
 - **Kreativ-Modus (nur Admin):** In `#admin-minigames` gibt es auf der Pixel-Runner-Karte die Checkbox **„🧪 Kreativ-Modus (Admin-Test)“** (`MG.setCreative()` / `MG.creativeOn()`, localStorage `tf-runner-creative`). Zusätzlich erscheint im Start-Overlay für Admins der Umschalter **„🧪 Kreativ-Modus: AN/AUS“** (`#rn-creative-toggle`). Der Schalter wirkt nur für eingeloggte Admins (`creativeAllowed()` prüft `isAdminUser()`); für normale Besucher wird das Flag ignoriert.

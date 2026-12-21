@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-22-7">
+<meta name="app-version" content="2026-12-22-8">
 <script>
 (function(){
     try{
@@ -9471,6 +9471,7 @@ function runnerGameMarkup(){
 const RunnerGame = (() => {
     const LS_SCORES='tf-runner-scores', LS_NAME='tf-runner-name', LS_GHOST='tf-runner-ghost', LS_STATS='tf-runner-stats', LS_GGHOST='tf-runner-global-ghost';
     const VH=540, GROUND_Y=460, SPEED=265, JUMP_V=560, G_HOLD=1500, G_FALL=2300, MAX_FALL=950, MAX_HP=5, GRINCH_SPEED=175, GRINCH_GAP=500;
+    const GRINCH_G=1900, GRINCH_JUMP_CD=0.35;   // Grinch springt dem Spieler entgegen, wenn dieser über ihm ist
     const GUY_PAL={H:'#5b3a1e',S:'#f2c18b',E:'#1b1b1b',T:'#e8563f',P:'#3559c7',B:'#2a1c12',R:'#e03131',W:'#f8fafc',G:'#2f9e44'};
     const GUY_FRAMES={
         idle:[
@@ -9500,7 +9501,7 @@ const RunnerGame = (() => {
     let player=null, camX=0, keys={}, jumpHeld=false, jumpBuf=0, coyote=0, shake=0, flash=0;
     let level=null, cpIdx=0, particles=[];
     let coinsGot=0, combo=0, comboTimer=0, comboMax=0, coinPoints=0, popups=[], ghost=null, runSamples=[], sampleNext=0, dustTimer=0;
-    let grinchX=0, backTime=0;
+    let grinchX=0, backTime=0, grinchY=460, grinchVy=0, grinchAir=false, grinchJumpCd=0;
     let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null,endlessBest:null};
     let lastFinish=null, lastEndlessBreakdown=null;
     let gameMode='course', endlessNewBest=false, endlessMaxDist=0, bannerText='', bannerLife=0, _lastTier=0;
@@ -9716,6 +9717,8 @@ const RunnerGame = (() => {
         if(player){
             const gap=player.x-grinchX;
             if(backTime>0.05) gw='👹 Rückwärts nur kurz: '+Math.min(2,backTime).toFixed(1)+' / 2,0 s';
+            else if(gap<-20) gw='👹 Grinch vor dir – nicht über ihn springen!';
+            else if(grinchAir) gw='👹 Grinch springt hoch!';
             else if(gap<180) gw='👹 Grinch direkt hinter dir!';
             else if(gap<320) gw='👹 Grinch holt auf!';
         }
@@ -10312,6 +10315,7 @@ const RunnerGame = (() => {
         const cp=level.checkpoints[0];
         player={x:cp.x, y:cp.y, w:20, h:32, vx:0, vy:0, onGround:true, face:1, anim:0, invuln:0};
         grinchX=player.x-GRINCH_GAP; backTime=0;
+        grinchY=GROUND_Y; grinchVy=0; grinchAir=false; grinchJumpCd=0;
         camX=0;
         _hud={time:'',fails:'',coins:'',combo:'',best:'',bestLbl:'',hp:-1,grinch:'',tier:''};
         bannerText=''; bannerLife=0; _lastTier=0;
@@ -10349,7 +10353,7 @@ const RunnerGame = (() => {
             if(cause==='fall'){
                 const cpv=level.checkpoints[cpIdx];
                 player.x=cpv.x; player.y=cpv.y; player.vx=0; player.vy=0; player.onGround=true; player.invuln=0.6;
-                grinchX=cpv.x-GRINCH_GAP; backTime=0; jumpHeld=false; jumpBuf=0; coyote=0; keys={};
+                grinchX=cpv.x-GRINCH_GAP; backTime=0; grinchY=GROUND_Y; grinchVy=0; grinchAir=false; grinchJumpCd=0; jumpHeld=false; jumpBuf=0; coyote=0; keys={};
                 camX=clamp(player.x - viewW*.48, 0, Math.max(0, level.endX - viewW));
                 return;
             }
@@ -10362,6 +10366,7 @@ const RunnerGame = (() => {
         const cp=level.checkpoints[cpIdx];
         player.x=cp.x; player.y=cp.y; player.vx=0; player.vy=0; player.onGround=true; player.invuln=1.3;
         grinchX=cp.x-GRINCH_GAP; backTime=0;
+        grinchY=GROUND_Y; grinchVy=0; grinchAir=false; grinchJumpCd=0;
         if(level && level.plats) for(const pl of level.plats){ if(pl.kind==='crumble'){ pl.gone=false; pl.timer=0.55; } }
         jumpHeld=false; jumpBuf=0; coyote=0; keys={};
         camX=clamp(player.x - viewW*.48, 0, Math.max(0, level.endX - viewW));
@@ -10481,7 +10486,22 @@ const RunnerGame = (() => {
         }
         const gap=p.x-grinchX;
         grinchX += GRINCH_SPEED*dt;
-        if(p.invuln<=0 && p.x+p.w/2 > grinchX-34 && p.x-p.w/2 < grinchX+44 && p.y > GROUND_Y-96 && p.y-p.h < GROUND_Y){ hitPlayer('grinch'); if(!running) return; }
+        /* Grinch springt hoch, wenn der Spieler in der Luft über ihm ist (Überspringen wird bestraft) */
+        if(grinchJumpCd>0) grinchJumpCd=Math.max(0, grinchJumpCd-dt);
+        if(!grinchAir){
+            grinchY=GROUND_Y; grinchVy=0;
+            const overX=(p.x+p.w/2 > grinchX-70) && (p.x-p.w/2 < grinchX+80);
+            if(grinchJumpCd<=0 && overX && !p.onGround && p.y < GROUND_Y-18){
+                const rise=Math.max(56, GROUND_Y - (p.y-4) + 26);
+                grinchVy=-Math.min(980, Math.sqrt(2*GRINCH_G*rise)*1.12);
+                grinchAir=true;
+            }
+        } else {
+            grinchVy += GRINCH_G*dt;
+            grinchY += grinchVy*dt;
+            if(grinchY>=GROUND_Y){ grinchY=GROUND_Y; grinchVy=0; grinchAir=false; grinchJumpCd=GRINCH_JUMP_CD; }
+        }
+        if(p.invuln<=0 && p.x+p.w/2 > grinchX-34 && p.x-p.w/2 < grinchX+44 && p.y > grinchY-96 && p.y-p.h < grinchY){ hitPlayer('grinch'); if(!running) return; }
         for(let i=0;i<level.checkpoints.length;i++){
             const cp=level.checkpoints[i];
             if(i>cpIdx && p.x>=cp.x){ cpIdx=i; flash=Math.max(flash,.45); }
@@ -10639,9 +10659,10 @@ const RunnerGame = (() => {
         const bob=Math.sin(t*10)*2;
         const shakeX=close?Math.sin(t*48)*1.2:0;
         x+=shakeX;
-        c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x,baseY-2,34,8,0,0,Math.PI*2); c.fill();
-        // Beine mit Laufanimation
-        const legA=Math.sin(t*10)*5;
+        c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x,GROUND_Y-2,34+(baseY<GROUND_Y?10:0),8,0,0,Math.PI*2); c.fill();
+        // Beine mit Laufanimation (in der Luft angezogen)
+        const air=baseY<GROUND_Y-2;
+        const legA=air?3:Math.sin(t*10)*5;
         c.fillStyle='#1f5e28'; c.fillRect(x-18,baseY-24+legA,14,24); c.fillRect(x+4,baseY-24-legA,14,24);
         c.fillStyle='#163b1d'; c.fillRect(x-23,baseY-6+legA,20,6); c.fillRect(x+3,baseY-6-legA,20,6);
         // Großer grüner Körper (gestapelte Fell-Rechtecke)
@@ -10816,7 +10837,7 @@ const RunnerGame = (() => {
             c.beginPath(); c.arc(0,0,4,0,Math.PI*2); c.fillStyle='#ff5a5a'; c.fill();
             c.restore();
         }
-        if(grinchX+70>left && grinchX-70<right) drawGrinch(c, grinchX, GROUND_Y, t, (player?player.x-grinchX:999)<190);
+        if(grinchX+70>left && grinchX-70<right) drawGrinch(c, grinchX, grinchY, t, (player?player.x-grinchX:999)<190);
         const ghObj = level.endless ? globalGhost : ghost;
         if(ghObj && ghObj.samples && ghObj.samples.length>1 && !finished){
             const g=ghostAt(ghObj, elapsed);
