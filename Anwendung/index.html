@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-22-2">
+<meta name="app-version" content="2026-12-22-3">
 <script>
 (function(){
     try{
@@ -9466,7 +9466,7 @@ function runnerGameMarkup(){
 
 const RunnerGame = (() => {
     const LS_SCORES='tf-runner-scores', LS_NAME='tf-runner-name', LS_GHOST='tf-runner-ghost', LS_STATS='tf-runner-stats';
-    const VH=540, GROUND_Y=460, SPEED=235, JUMP_V=560, G_HOLD=1500, G_FALL=2300, MAX_FALL=950;
+    const VH=540, GROUND_Y=460, SPEED=235, JUMP_V=560, G_HOLD=1500, G_FALL=2300, MAX_FALL=950, MAX_HP=5;
     const GUY_PAL={H:'#5b3a1e',S:'#f2c18b',E:'#1b1b1b',T:'#e8563f',P:'#3559c7',B:'#2a1c12',R:'#e03131',W:'#f8fafc',G:'#2f9e44'};
     const GUY_FRAMES={
         idle:[
@@ -9497,8 +9497,9 @@ const RunnerGame = (() => {
     let level=null, cpIdx=0, particles=[];
     let coinsGot=0, combo=0, comboTimer=0, comboMax=0, coinPoints=0, popups=[], ghost=null, runSamples=[], sampleNext=0, dustTimer=0;
     let grinchX=0, backTime=0;
-    let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null};
+    let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null,endlessBest:null};
     let lastFinish=null;
+    let gameMode='course', endlessNewBest=false, endlessMaxDist=0;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
     let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:''};
@@ -9538,14 +9539,14 @@ const RunnerGame = (() => {
     function loadStats(){
         try{
             const s=JSON.parse(localStorage.getItem(LS_STATS)||'null');
-            if(s && typeof s==='object') return { runs:Number(s.runs)||0, finishes:Number(s.finishes)||0, totalCoins:Number(s.totalCoins)||0, bestCombo:Number(s.bestCombo)||0, bestTime:(isFinite(s.bestTime)&&Number(s.bestTime)>0)?Number(s.bestTime):null };
+            if(s && typeof s==='object') return { runs:Number(s.runs)||0, finishes:Number(s.finishes)||0, totalCoins:Number(s.totalCoins)||0, bestCombo:Number(s.bestCombo)||0, bestTime:(isFinite(s.bestTime)&&Number(s.bestTime)>0)?Number(s.bestTime):null, endlessBest:(isFinite(s.endlessBest)&&Number(s.endlessBest)>0)?Number(s.endlessBest):null };
         }catch(e){}
-        return { runs:0, finishes:0, totalCoins:0, bestCombo:0, bestTime:null };
+        return { runs:0, finishes:0, totalCoins:0, bestCombo:0, bestTime:null, endlessBest:null };
     }
     function saveStats(){ try{ localStorage.setItem(LS_STATS, JSON.stringify(stats)); }catch(e){} }
     function renderStats(){
         const el=document.getElementById('rn-stats'); if(!el) return;
-        el.innerHTML=`<span>Läufe <b>${stats.runs}</b></span><span>Ziele <b>${stats.finishes}</b></span><span>Bestzeit <b>${stats.bestTime?fmtT(stats.bestTime):'–'}</b></span><span>Beste Combo <b>×${Math.max(1,stats.bestCombo||1)}</b></span><span>Münzen gesamt <b>${stats.totalCoins}</b></span>`;
+        el.innerHTML=`<span>Läufe <b>${stats.runs}</b></span><span>Ziele <b>${stats.finishes}</b></span><span>Bestzeit <b>${stats.bestTime?fmtT(stats.bestTime):'–'}</b></span><span>Endlos <b>${stats.endlessBest?fmtT(stats.endlessBest):'–'}</b></span><span>Beste Combo <b>×${Math.max(1,stats.bestCombo||1)}</b></span><span>Münzen gesamt <b>${stats.totalCoins}</b></span>`;
     }
     function loadGhost(){
         try{ const g=JSON.parse(localStorage.getItem(LS_GHOST)||'null'); if(g && Array.isArray(g.samples) && g.samples.length>2 && isFinite(g.time)) return g; }catch(e){}
@@ -9650,13 +9651,14 @@ const RunnerGame = (() => {
         if(_hud.time!==ts){ _hud.time=ts; t.textContent=ts; }
         const fs=String(deaths|0);
         if(_hud.fails!==fs){ _hud.fails=fs; const f=document.getElementById('rn-fails'); if(f) f.textContent=fs; }
-        const bs=best?fmtT(best):'–';
+        const bs=gameMode==='endless'?(stats.endlessBest?fmtT(stats.endlessBest):'–'):(best?fmtT(best):'–');
         if(_hud.best!==bs){ _hud.best=bs; const be=document.getElementById('rn-best'); if(be) be.textContent=bs; }
-        const cs=(coinsGot|0)+'/'+(level&&level.coins?level.coins.length:0);
+        const totalTxt=(level&&level.endless)?'∞':(level&&level.coins?level.coins.length:0);
+        const cs=(coinsGot|0)+'/'+totalTxt;
         if(_hud.coins!==cs){ _hud.coins=cs; const co=document.getElementById('rn-coins'); if(co) co.textContent=cs; }
         const cbs=combo>1?('×'+combo):'–';
         if(_hud.combo!==cbs){ _hud.combo=cbs; const cb=document.getElementById('rn-combo'); if(cb){ cb.textContent=cbs; cb.classList.toggle('on', combo>1); } }
-        if(_hud.hp!==hp){ _hud.hp=hp; const li=document.getElementById('rn-lives'); if(li) li.innerHTML=[0,1,2].map(i=>`<span class="dg-heart${i<hp?' on':''}">♥</span>`).join(''); }
+        if(_hud.hp!==hp){ _hud.hp=hp; const li=document.getElementById('rn-lives'); if(li) li.innerHTML=Array.from({length:MAX_HP},(_,i)=>`<span class="dg-heart${i<hp?' on':''}">♥</span>`).join(''); }
         let gw='';
         if(player){
             const gap=player.x-grinchX;
@@ -9852,6 +9854,9 @@ const RunnerGame = (() => {
             [18910,375],[18770,325],[18920,275],[19025,255],[19120,430],[19250,390],[19300,430]
         ];
         const coins=coinCoords.map(([x,y],i)=>({x,y,phase:i*0.73,taken:false}));
+        const lifeCand=[[700,414],[4405,374],[5700,414],[6300,368],[11900,262],[13580,330],[15690,375],[16580,416],[17620,416],[18460,416],[19120,416]];
+        for(let i=lifeCand.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const tmp=lifeCand[i]; lifeCand[i]=lifeCand[j]; lifeCand[j]=tmp; }
+        const lifeups=lifeCand.slice(0,3).map(([x,y],i)=>({x,y,phase:i*2.1,taken:false}));
         const decor=[];
         for(const pl of plats){
             if(pl.kind!=='ground') continue;
@@ -9863,7 +9868,134 @@ const RunnerGame = (() => {
                 else decor.push({x,y:pl.y,type:'lamp'});
             }
         }
-        return { plats, spikes, saws, checkpoints, coins, decor, finish:{x:19380,y:GROUND_Y}, endX:19620 };
+        return { plats, spikes, saws, checkpoints, coins, lifeups, decor, finish:{x:19380,y:GROUND_Y}, endX:19620 };
+    }
+    /* ---------- Endlosmodus: prozedurale Chunks, u. a. Geometry-Dash-Luftparcours ---------- */
+    function pushGroundSeg(level,x1,x2){
+        level.plats.push({x:x1,y:GROUND_Y,w:x2-x1,h:150,kind:'ground'});
+        for(let x=x1+90; x<x2-60; x+=235){
+            const r=Math.floor(Math.random()*4);
+            level.decor.push({x,y:GROUND_Y,type:r===0?'tree':r===1?'gift':r===2?'snow':'lamp'});
+        }
+    }
+    function addPlatSeg(level,x,y,w,kind){ level.plats.push({x,y,w,h:16,kind:kind||'plat',timer:0.55,gone:false}); }
+    function addSpikeSeg(level,cx,w){ level.spikes.push({x:cx-w/2,w,y:GROUND_Y}); }
+    function addSawSeg(level,cfg){ level.saws.push(cfg); }
+    function addCoinSeg(level,x,y){ level.coins.push({x,y,phase:(level.coins.length*0.73)%6.28,taken:false}); }
+    function addLifeSeg(level,x,y){ level.lifeups.push({x,y,phase:Math.random()*6.28,taken:false}); }
+    function buildEndlessLevel(){
+        const lvl={plats:[],spikes:[],saws:[],checkpoints:[{x:60,y:GROUND_Y}],coins:[],lifeups:[],decor:[],finish:null,endX:1000000000,endless:true,nextX:1200,chunk:0,_pruneTick:0};
+        pushGroundSeg(lvl,0,1200);
+        [360,480,600,820,1000].forEach(x=>addCoinSeg(lvl,x,430));
+        extendEndlessTo(lvl, 4600);
+        return lvl;
+    }
+    function extendEndlessTo(level, targetX){
+        let guard=0;
+        while(level.nextX < targetX && guard++ < 30) addEndlessChunk(level);
+    }
+    function addEndlessChunk(level){
+        const idx=level.chunk++;
+        const d=1+Math.floor(idx/2);
+        const cursor=level.nextX;
+        const gd = idx>1 && (idx%4===3 || Math.random()<0.22);
+        if(gd) return addGdChunk(level,cursor,d);
+        if(idx%3===2 && d>=2) return addCrumbleChunk(level,cursor,d);
+        return addGroundChunk(level,cursor,d);
+    }
+    function addGroundChunk(level,x0,d){
+        const gap=rand(108,136);
+        const len=Math.max(560, rand(680,900)-Math.min(120,d*8));
+        const gx=x0+gap, ge=gx+len;
+        pushGroundSeg(level,gx,ge);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        const hazards=1+Math.min(3,Math.floor(d/2))+(Math.random()<0.45?1:0);
+        const left=gx+175, right=ge-235;
+        const span=Math.max(80,right-left);
+        for(let i=0;i<hazards;i++){
+            const hx=clamp(left+span*((i+0.5)/hazards)+rand(-35,35), left, right);
+            const t=Math.random();
+            if(t<0.45){
+                const sw=56+Math.floor(Math.random()*22);
+                addSpikeSeg(level,hx,sw);
+                addCoinSeg(level,hx-18,398); addCoinSeg(level,hx,368); addCoinSeg(level,hx+18,398);
+            } else if(t<0.82){
+                const range=130+Math.min(90,d*10);
+                addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18+(d>4?1:0),sp:rand(1.05,1.5)*(1+Math.min(.7,(d-1)*0.08)),ph:rand(0,6.28)});
+                addCoinSeg(level,hx-14,392); addCoinSeg(level,hx,360); addCoinSeg(level,hx+14,392);
+            } else {
+                addSawSeg(level,{axis:'y',x:hx,y1:rand(265,305),y2:425,r:18,sp:rand(1.5,1.95)*(1+Math.min(.6,(d-1)*0.07)),ph:rand(0,6.28)});
+                addCoinSeg(level,hx-16,385); addCoinSeg(level,hx,355); addCoinSeg(level,hx+16,385);
+            }
+        }
+        for(let cx=gx+70; cx<ge-65; cx+=150) if(Math.random()<0.62) addCoinSeg(level,cx,422);
+        if(Math.random()<0.55) addLifeSeg(level,rand(gx+80,ge-80),412);
+        level.nextX=ge;
+        return ge;
+    }
+    function addCrumbleChunk(level,x0,d){
+        const gx=x0+rand(108,132);
+        const len=rand(380,520);
+        pushGroundSeg(level,gx,gx+len);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        const hx=gx+len*0.62, sw=56+Math.floor(Math.random()*16);
+        addSpikeSeg(level,hx,sw);
+        addCoinSeg(level,hx-18,398); addCoinSeg(level,hx,368); addCoinSeg(level,hx+18,398);
+        if(Math.random()<0.5) addLifeSeg(level,rand(gx+80,gx+len-80),412);
+        const crx=gx+len+rand(88,112);
+        addPlatSeg(level,crx,405,78,'crumble');
+        addCoinSeg(level,crx+39,372);
+        if(Math.random()<0.35) addLifeSeg(level,crx+39,365);
+        const gx2=crx+78+rand(88,108);
+        const len2=rand(420,560);
+        pushGroundSeg(level,gx2,gx2+len2);
+        level.checkpoints.push({x:gx2+26,y:GROUND_Y});
+        if(Math.random()<0.55){
+            addSawSeg(level,{x1:gx2+140,x2:gx2+len2-140,y:436,r:18,sp:rand(1.25,1.65)*(1+Math.min(.6,(d-1)*0.07)),ph:rand(0,6.28)});
+        }
+        for(let cx=gx2+70; cx<gx2+len2-60; cx+=150) if(Math.random()<0.6) addCoinSeg(level,cx,422);
+        if(Math.random()<0.4) addLifeSeg(level,rand(gx2+80,gx2+len2-80),412);
+        level.nextX=gx2+len2;
+        return level.nextX;
+    }
+    function addGdChunk(level,x0,d){
+        const n=Math.min(10, 6+Math.min(4,Math.ceil(d/2)));
+        const dy=n>=10?35:(n>=8?40:45);
+        const w=Math.max(42, 54-Math.max(0,d-2)*2);
+        const step=16, amp=45;
+        const centers=[]; let c=x0+85; centers.push(c);
+        for(let i=1;i<n;i++){ if(i%2===1) c-=(2*amp-step); else c+=(step+2*amp); centers.push(c); }
+        let lastX=c;
+        for(let i=0;i<n;i++){
+            const y=405-i*dy;
+            addPlatSeg(level,centers[i]-w/2,y,w,'plat');
+            addCoinSeg(level,centers[i],y-36);
+            if(Math.random()<0.35) addCoinSeg(level,centers[i]+(i%2?12:-12),y-36);
+            if(i===Math.floor(n/2) && Math.random()<0.45) addLifeSeg(level,centers[i],y-38);
+            lastX=centers[i];
+        }
+        const gx=lastX+180;
+        const gLen=rand(460,620);
+        pushGroundSeg(level,gx,gx+gLen);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        if(d>=3 && Math.random()<0.6){
+            addSawSeg(level,{x1:gx+190,x2:gx+gLen-130,y:436,r:18,sp:rand(1.4,1.85)*(1+Math.min(.5,(d-1)*0.06)),ph:rand(0,6.28)});
+        }
+        if(Math.random()<0.45) addLifeSeg(level,gx+gLen-70,414);
+        for(let cx=gx+65; cx<gx+gLen-65; cx+=155) if(Math.random()<0.65) addCoinSeg(level,cx,422);
+        level.nextX=gx+gLen;
+        return level.nextX;
+    }
+    function pruneEndless(level){
+        const cpX=level.checkpoints[cpIdx]?level.checkpoints[cpIdx].x:0;
+        const cut=Math.min(camX-1200, cpX-700);
+        if(cut<100) return;
+        level.plats=level.plats.filter(pl=>pl.x+pl.w>cut);
+        level.spikes=level.spikes.filter(s=>s.x+s.w>cut);
+        level.saws=level.saws.filter(s=>{ const x=s.axis==='y'?s.x:Math.max(s.x1,s.x2); return x+60>cut; });
+        level.coins=level.coins.filter(c=>!c.taken && c.x>cut);
+        level.lifeups=level.lifeups.filter(l=>!l.taken && l.x>cut);
+        level.decor=level.decor.filter(d=>d.x>cut);
     }
     const sawPos=(s,t)=>{
         const u=0.5+0.5*Math.sin(t*s.sp+s.ph);
@@ -9872,10 +10004,13 @@ const RunnerGame = (() => {
     };
 
     function resetRun(){
+        level=(gameMode==='endless') ? buildEndlessLevel() : buildLevel();
         elapsed=0; deaths=0; hp=3; finished=false; savedLocal=false; savedGlobal=false; aiReason='';
+        endlessNewBest=false; endlessMaxDist=0;
         jumpHeld=false; jumpBuf=0; coyote=0; shake=0; flash=0; particles=[]; keys={};
         coinsGot=0; combo=0; comboTimer=0; comboMax=0; coinPoints=0; popups=[]; runSamples=[]; sampleNext=0; dustTimer=0; lastFinish=null;
         if(level && level.coins) for(const c of level.coins) c.taken=false;
+        if(level && level.lifeups) for(const lf of level.lifeups) lf.taken=false;
         if(level && level.plats) for(const pl of level.plats){ if(pl.kind==='crumble'){ pl.gone=false; pl.timer=0.55; } }
         _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1};
         ghost=loadGhost();
@@ -10017,7 +10152,16 @@ const RunnerGame = (() => {
                 burst(coin.x, coin.y, '#ffd166', 7);
             }
         }
-        if(elapsed>=sampleNext && runSamples.length<4000){ runSamples.push([Math.round(elapsed*100)/100, Math.round(p.x), Math.round(p.y), p.face]); sampleNext=elapsed+0.05; }
+        for(const lf of (level.lifeups||[])){
+            if(lf.taken) continue;
+            const lx=clamp(lf.x, p.x-p.w/2, p.x+p.w/2), ly=clamp(lf.y, p.y-p.h, p.y);
+            if(Math.hypot(lf.x-lx, lf.y-ly) < 20){
+                lf.taken=true;
+                if(hp<MAX_HP){ hp++; popups.push({x:lf.x,y:lf.y,text:'+1 Leben',life:1.1,max:1.1,c:'#5fd38a'}); burst(lf.x,lf.y,'#5fd38a',14); updateHud(); }
+                else { coinPoints+=200; popups.push({x:lf.x,y:lf.y,text:'+200',life:.9,max:.9,c:'#5fd38a'}); burst(lf.x,lf.y,'#5fd38a',8); }
+            }
+        }
+        if(!level.endless && elapsed>=sampleNext && runSamples.length<4000){ runSamples.push([Math.round(elapsed*100)/100, Math.round(p.x), Math.round(p.y), p.face]); sampleNext=elapsed+0.05; }
         /* Grinch-Verfolger: jagt von links, Rückwärtslaufen maximal 2 Sekunden */
         if(dir<0){
             backTime+=dt;
@@ -10026,14 +10170,20 @@ const RunnerGame = (() => {
             backTime=Math.max(0, backTime-dt*4);
         }
         const gap=p.x-grinchX;
-        const gs = gap>300 ? Math.min(250, 150+(gap-300)*0.85) : 150;
+        let gs = gap>300 ? Math.min(250, 150+(gap-300)*0.85) : 150;
+        if(p.y < GROUND_Y-80) gs *= 0.38;
+        if(level.endless) gs *= 1 + Math.min(0.35, p.x/42000);
         grinchX += gs*dt;
         if(p.invuln<=0 && p.x+p.w/2 > grinchX-34 && p.x-p.w/2 < grinchX+44 && p.y > GROUND_Y-96 && p.y-p.h < GROUND_Y){ hitPlayer('grinch'); if(!running) return; }
         for(let i=0;i<level.checkpoints.length;i++){
             const cp=level.checkpoints[i];
             if(i>cpIdx && p.x>=cp.x){ cpIdx=i; flash=Math.max(flash,.45); }
         }
-        if(!finished && p.x>=level.finish.x){ finishRun(); return; }
+        if(level.endless){
+            extendEndlessTo(level, p.x+3200);
+            if(Math.floor(elapsed*2)!==level._pruneTick){ level._pruneTick=Math.floor(elapsed*2); pruneEndless(level); }
+        }
+        if(level.finish && !finished && p.x>=level.finish.x){ finishRun(); return; }
         const target=clamp(p.x - viewW*.44, 0, Math.max(0, level.endX - viewW));
         camX += (target-camX)*Math.min(1, dt*7);
         if(camX<0) camX=0;
@@ -10309,6 +10459,15 @@ const RunnerGame = (() => {
             c.fillStyle='#fff3c4'; c.fillRect(coin.x-3,coin.y+bob-4,3,3);
             c.fillStyle='#e03131'; c.fillRect(coin.x-2,coin.y+bob-11,4,3);
         }
+        for(const lf of (level.lifeups||[])){
+            if(lf.taken || lf.x<left-22 || lf.x>right+22) continue;
+            const bob=Math.sin(t*4+lf.phase)*4, x=lf.x, y=lf.y+bob;
+            c.fillStyle='rgba(95,211,138,.24)'; c.beginPath(); c.arc(x,y,18,0,Math.PI*2); c.fill();
+            c.fillStyle='#ff6b7a'; c.beginPath(); c.arc(x-5,y-3,6,0,Math.PI*2); c.arc(x+5,y-3,6,0,Math.PI*2); c.fill();
+            c.beginPath(); c.moveTo(x-10,y-1); c.lineTo(x+10,y-1); c.lineTo(x,y+11); c.closePath(); c.fill();
+            c.fillStyle='#ffffff'; c.fillRect(x-1.5,y-5,3,9); c.fillRect(x-4.5,y-2.5,9,3);
+            c.fillStyle='#eaf4ff'; c.fillRect(x-8,y-9,3,3);
+        }
         for(const s of level.spikes){
             if(s.x+s.w<left || s.x>right) continue;
             for(let x=s.x; x<s.x+s.w; x+=15){
@@ -10327,8 +10486,8 @@ const RunnerGame = (() => {
             if(reached){ c.fillStyle='#123a22'; c.fillRect(cp.x+8,cp.y-51,4,3); c.fillRect(cp.x+12,cp.y-54,4,9); }
             c.fillStyle='#ffffff'; c.fillRect(cp.x-2, cp.y-60, 4, 3);
         }
-        const fx=level.finish.x, fy=GROUND_Y-84;
-        if(fx+40>left && fx-24<right){
+        const fx=level.finish?level.finish.x:-99999, fy=GROUND_Y-84;
+        if(level.finish && fx+40>left && fx-24<right){
             for(let k=0;k<10;k++){ c.fillStyle=k%2===0?'#e03131':'#ffffff'; c.fillRect(fx-3, fy+k*8.4, 6, 8.4); }
             for(let r=0;r<4;r++) for(let col=0;col<5;col++){ c.fillStyle=(r+col)%2===0?'#f8fafc':'#1c1c1c'; c.fillRect(fx+3+col*10, fy+r*10, 10, 10); }
             c.fillStyle='#ffd166'; c.fillRect(fx-6, fy-12, 12, 4); c.fillRect(fx-2, fy-18, 4, 12);
@@ -10351,7 +10510,7 @@ const RunnerGame = (() => {
             c.restore();
         }
         if(grinchX+70>left && grinchX-70<right) drawGrinch(c, grinchX, GROUND_Y, t, (player?player.x-grinchX:999)<190);
-        if(ghost && !finished && elapsed <= (ghost.time||0)+0.15){
+        if(ghost && !level.endless && !finished && elapsed <= (ghost.time||0)+0.15){
             const g=ghostAt(elapsed);
             if(g){
                 c.save(); c.globalAlpha=.3; c.translate(Math.round(g[1]),Math.round(g[2])); c.scale(g[3]||1,1);
@@ -10400,10 +10559,16 @@ const RunnerGame = (() => {
             const p=player; const vw=viewW;
             const bx=20, bw=Math.max(100,vw-40), by=VH-16;
             c.fillStyle='rgba(8,16,34,.6)'; c.fillRect(bx,by,bw,7);
-            const prog=Math.max(0,Math.min(1,p.x/level.finish.x));
-            c.fillStyle='#ffd166'; c.fillRect(bx,by,bw*prog,7);
-            for(const cp of level.checkpoints){ const cx=bx+bw*Math.min(1,cp.x/level.finish.x); c.fillStyle='#5fd38a'; c.fillRect(cx-1,by-3,2,13); }
-            c.fillStyle='#ffffff'; c.fillRect(bx+bw*prog-2,by-4,4,15);
+            if(level.finish){
+                const prog=Math.max(0,Math.min(1,p.x/level.finish.x));
+                c.fillStyle='#ffd166'; c.fillRect(bx,by,bw*prog,7);
+                for(const cp of level.checkpoints){ const cx=bx+bw*Math.min(1,cp.x/level.finish.x); c.fillStyle='#5fd38a'; c.fillRect(cx-1,by-3,2,13); }
+                c.fillStyle='#ffffff'; c.fillRect(bx+bw*prog-2,by-4,4,15);
+            } else {
+                const seg=1200, prog=Math.max(0,Math.min(1,(p.x%seg)/seg));
+                c.fillStyle='#5fd38a'; c.fillRect(bx,by,bw*prog,7);
+                c.fillStyle='#ffd166'; c.fillRect(bx+bw*prog-2,by-4,4,15);
+            }
         }
         if(flash>0){ c.fillStyle=`rgba(255,90,74,${(flash*.22).toFixed(3)})`; c.fillRect(0,0,viewW,VH); }
     }
@@ -10500,6 +10665,10 @@ const RunnerGame = (() => {
         if(!aiReason){
             stats.totalCoins=(stats.totalCoins||0)+coinsGot;
             stats.bestCombo=Math.max(stats.bestCombo||0, comboMax);
+            if(gameMode==='endless'){
+                endlessMaxDist=Math.round(player.x/40);
+                if(!stats.endlessBest || elapsed>stats.endlessBest){ stats.endlessBest=Math.round(elapsed*10)/10; endlessNewBest=true; }
+            }
             saveStats(); renderStats();
         }
         updateHud(); draw();
@@ -10518,8 +10687,12 @@ const RunnerGame = (() => {
           <p>Lauf von links nach rechts, springe über Gräben und Eiszapfen, weiche den Schneeflocken-Sägeblättern und bröckelndem Eis aus und erreiche die Zielflagge – so schnell wie möglich. <b>Achtung:</b> Ein Grinch jagt dich von links – rückwärts laufen ist nur <b>max. 2 Sekunden</b> möglich, dann erwischt er dich!</p>
           <div class="dg-spells"><span class="dg-spell"><i style="background:#ffd166"></i>Münzen &amp; Combo</span><span class="dg-spell"><i style="background:#5fd38a"></i>Bestzeit-Geist</span><span class="dg-spell"><i style="background:#c4a1ff"></i>Medaillen S–C</span><span class="dg-spell"><i style="background:#2f7d32"></i>Grinch-Verfolger</span><span class="dg-spell"><i style="background:#ff6b5a"></i>3 Leben</span></div>
           <div class="dg-keys"><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> laufen</span><span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Leertaste</kbd> springen</span><span><kbd>Esc</kbd> Pause</span></div>
-          <button class="b" id="rn-start">Kurs starten</button>
-          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Leben · 10 Checkpoints · 104 Kugeln &amp; Combo · Bestzeit-Geist · Medaillen S–C · Grinch-Verfolger (max. 2 s rückwärts) · Globale Wochen-Bestenliste (schnellste Zeit) · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            <button class="b" id="rn-start">🏁 Kurs starten</button>
+            <button class="b" id="rn-endless">♾️ Endlosmodus</button>
+          </div>
+          <p class="mut" style="font-size:.78rem;margin:10px 0 0">Endlosmodus: Kein Ziel – der Kurs wächst endlos, wird immer schneller &amp; dichter und enthält Luft-Parcours wie in Geometry Dash. <b>Leben-Powerups</b> erscheinen zufällig (+1 Herz, bis 5).</p>
+          <p class="mut" style="font-size:.78rem;margin:8px 0 0">3 Leben · Checkpoints · 134 Kugeln &amp; Combo · Bestzeit-Geist · Medaillen S–C · Grinch-Verfolger (max. 2 s rückwärts) · Globale Wochen-Bestenliste (schnellste Zeit) · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
         overlay.classList.add('on');
         if(pauseBtn) pauseBtn.disabled=true;
@@ -10527,12 +10700,22 @@ const RunnerGame = (() => {
     function showGameOver(){
         if(!overlay) return;
         guardSession=newGuardSession(); guardBlockedShown=false;
+        const endless=gameMode==='endless';
+        const dist=Math.round((player?player.x:0)/40);
+        const info=endless
+            ? `· ${deaths} Fehler · ${coinsGot} Kugeln · ${dist} m`
+            : `· ${deaths} Fehler · ${coinsGot}/${level.coins.length} Münzen · Checkpoint ${cpIdx+1}/${level.checkpoints.length}`;
+        const newBest=endless && endlessNewBest ? '<div class="rn-pb">🏆 Neue Endlos-Bestzeit!</div>' : '';
         overlay.innerHTML=`<div class="dg-over dg-over-go">
-          <span class="dg-eyebrow">Lauf beendet</span>
+          <span class="dg-eyebrow">${endless?'Endlosmodus beendet':'Lauf beendet'}</span>
           <h3 class="dg-go-title">Game Over</h3>
-          <div class="dg-go-score"><b>${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · ${coinsGot}/${level.coins.length} Münzen · Checkpoint ${cpIdx+1}/${level.checkpoints.length}</em></div>
-          <p>Alle Leben verloren – dein Bestzeit-Geist wartet schon. Tipp: Mit <b>R</b> startest du sofort neu.</p>
-          <button class="b" id="rn-restart">Nochmal (R)</button>
+          <div class="dg-go-score"><b>${elapsed.toFixed(1)}</b><span>s</span><em>${info}</em></div>
+          ${newBest}
+          <p>${endless?'Der Endlos-Kurs wird immer härter – wie weit kommst du beim nächsten Mal?':'Alle Leben verloren – dein Bestzeit-Geist wartet schon.'} Tipp: Mit <b>R</b> startest du sofort neu.</p>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button class="b" id="rn-restart">Nochmal (R)</button>
+            ${endless?'<button class="b" id="rn-switch-course">🏁 Kursmodus</button>':'<button class="b" id="rn-switch-endless">♾️ Endlosmodus</button>'}
+          </div>
         </div>`;
         overlay.classList.add('on');
     }
@@ -10555,7 +10738,10 @@ const RunnerGame = (() => {
           ${delta}
           ${aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
             : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">Speichern</button></div><p class="dg-msg mut" id="rn-msg">Trag deine Bestzeit in die globale Wochen-Bestenliste ein.</p>`}
-          <button class="b" id="rn-restart">Nochmal (R)</button>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button class="b" id="rn-restart">Nochmal (R)</button>
+            <button class="b" id="rn-switch-endless">♾️ Endlosmodus</button>
+          </div>
         </div>`;
         overlay.classList.add('on');
         const inp=overlay.querySelector('#rn-name');
@@ -10647,8 +10833,11 @@ const RunnerGame = (() => {
             showBlocked('synthetischer Klick (nicht vom Menschen)');
             return;
         }
-        if(b.id==='rn-start'||b.id==='rn-restart'){
-            if(b.id==='rn-restart' && guardBlockedShown){ guardSession=newGuardSession(); guardBlockedShown=false; }
+        if(b.id==='rn-start'){ gameMode='course'; startRun(); }
+        else if(b.id==='rn-endless'||b.id==='rn-switch-endless'){ gameMode='endless'; startRun(); }
+        else if(b.id==='rn-switch-course'){ gameMode='course'; startRun(); }
+        else if(b.id==='rn-restart'){
+            if(guardBlockedShown){ guardSession=newGuardSession(); guardBlockedShown=false; }
             startRun();
         } else if(b.id==='rn-resume') resume();
         else if(b.id==='rn-save') saveRun();
@@ -10701,6 +10890,7 @@ const RunnerGame = (() => {
     }
     function init(){
         stop();
+        gameMode='course';
         canvas=document.getElementById('rn-canvas');
         if(!canvas) return;
         ctx=canvas.getContext('2d');
