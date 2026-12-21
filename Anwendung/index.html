@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-22-1">
+<meta name="app-version" content="2026-12-22-2">
 <script>
 (function(){
     try{
@@ -10065,6 +10065,34 @@ const RunnerGame = (() => {
             x.fillStyle='rgba(255,255,255,.55)'; x.fillRect(2,2,12,2); x.fillRect(20,4,8,2);
         });
     }
+    function drawSantaSleigh(c, t, vw){
+        const span=vw+520;
+        const sx=((t*78)%span)-260;
+        const sy=64+Math.sin(t*1.8)*7;
+        const x=Math.round(sx), y=Math.round(sy);
+        c.fillStyle='rgba(255,225,150,.35)';
+        for(let i=0;i<5;i++) c.fillRect(x-12-i*11, y+18+((i*7)%9), 2,2);
+        c.fillStyle='#d4af37'; c.fillRect(x-6,y+26,44,3); c.fillRect(x-6,y+20,3,8); c.fillRect(x+33,y+18,3,10);
+        c.fillStyle='#c92a2a'; c.fillRect(x,y+12,36,12); c.fillRect(x+4,y+8,26,5);
+        c.fillStyle='#e03131'; c.fillRect(x+2,y+14,32,3);
+        c.fillStyle='#2f9e44'; c.fillRect(x+2,y+6,8,7); c.fillStyle='#ffd166'; c.fillRect(x+5,y+6,2,7); c.fillRect(x+2,y+8,8,2);
+        c.fillStyle='#1971c2'; c.fillRect(x+12,y+4,7,8); c.fillStyle='#f8fafc'; c.fillRect(x+15,y+4,2,8);
+        c.fillStyle='#e03131'; c.fillRect(x+22,y+2,10,12);
+        c.fillStyle='#f8fafc'; c.fillRect(x+22,y+12,10,3);
+        c.fillStyle='#f2c18b'; c.fillRect(x+24,y-4,7,7);
+        c.fillStyle='#f8fafc'; c.fillRect(x+23,y+2,9,3);
+        c.fillStyle='#e03131'; c.fillRect(x+23,y-9,9,5); c.fillRect(x+29,y-7,5,4);
+        c.fillStyle='#f8fafc'; c.fillRect(x+22,y-5,11,3); c.fillRect(x+34,y-7,3,3);
+        c.strokeStyle='#8a6a45'; c.lineWidth=1; c.beginPath(); c.moveTo(x+36,y+18); c.lineTo(x+58,y+18); c.stroke();
+        for(let k=0;k<2;k++){
+            const rx=x+60+k*30, ry=y+12+Math.sin(t*6+k)*2;
+            c.fillStyle='#7a4a24'; c.fillRect(rx,ry,18,10); c.fillRect(rx+12,ry-8,7,9);
+            c.fillStyle='#5e3618'; c.fillRect(rx+2,ry+10,3,10+(k===0?Math.sin(t*10)*4:0)); c.fillRect(rx+12,ry+10,3,10-(k===0?Math.sin(t*10)*4:0));
+            c.fillStyle='#3b2a1a'; c.fillRect(rx+15,ry-16,2,8); c.fillRect(rx+11,ry-14,2,7); c.fillRect(rx+19,ry-14,2,7);
+            if(k===0){ c.fillStyle='#ff4d4d'; c.fillRect(rx+19,ry-5,3,3); }
+            c.fillStyle='#f2c18b'; c.fillRect(rx+18,ry-5,2,1);
+        }
+    }
     function drawSky(c, cx, t){
         const vw=viewW;
         if(!skyGrad){
@@ -10111,6 +10139,7 @@ const RunnerGame = (() => {
             c.fillStyle='#e6f0ff';
             c.beginPath(); c.moveTo(bx+60,382); c.lineTo(bx+88,416); c.lineTo(bx+62,426); c.lineTo(bx+42,410); c.closePath(); c.fill();
         }
+        drawSantaSleigh(c, t, vw);
         for(let i=0;i<16;i++){
             const x=(i*230+50)-cx*.5;
             if(x<-70 || x>vw+70) continue;
