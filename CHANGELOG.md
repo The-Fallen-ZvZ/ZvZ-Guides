@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-21 – Silvester-Overlay: Raketen auf der Seite, weicher Übergang (App `2026-12-21-3`)
+
+- **Raketen auch auf der normalen Seite:** Nach Schließen des Overlays (Button, ×, `Esc`) wird das Feuerwerk nicht mehr gestoppt. Das Canvas `#sil-fw` wandert per `FX.toPage()` in den `body` und läuft als fixer Vollbild-Layer (`#sil-fw.page-fw`, `z-index:40`, `pointer-events:none`, wie der Schnee) dezent weiter (Startintervall ca. 1,7–3,2 s statt 1,3–2,6 s, Limit 14 Raketen). Wird das Overlay erneut geöffnet (Einstellung / Mitternacht), holt `FX.toOverlay()` das Canvas zurück ins Overlay, ohne das laufende Feuerwerk zu löschen (`sizeCanvas` setzt die Größe nur noch bei echter Änderung → kein Sprung/Flackern beim Umhängen).
+- **Ausschalten über die Einstellungen:** ruft jetzt `Silvester.shutdown()` → Overlay zu, Scroll frei, `FX.stop()` beendet auch das Seiten-Feuerwerk, `scheduleMidnightWatch()` wird abbestellt. `close()` (Besucher schließt) bleibt dagegen mit Seiten-Feuerwerk und bestellt `scheduleMidnightWatch()` neu (31.12.: 00:00 öffnet wieder automatisch).
+- **Weicher Übergang:** `#silvester.on` blendet per `silFadeIn` (0,6 s) ein, `.sil-box` steigt mit `silBoxIn` leicht auf; Schließen blendet per `.sil-out` / `silFadeOut` (0,42 s) aus, danach werden `on`/`sil-out` entfernt und der Scroll freigegeben (430 ms). Bisher sprang das Overlay beim Öffnen (300 ms nach Start) und Schließen ohne Überblendung.
+- **Sonstiges:** `FX.frame()` bricht ab, wenn „Animationen reduzieren“ (`data-motion="off"`) aktiviert wird; `body.dodge-active` und `@media print` blenden `#sil-fw.page-fw` aus; `FX.stop()` stellt die Canvas-Transform sicher wieder her (`save`/`restore`).
+- **Version:** `app-version` + `version.json` = `2026-12-21-3` (Worker unverändert).
+- **Sicherung:** `Backups/THE-FALLEN_2026-12-21_silvester-page-fw_index.html` (und `…_version.json`).
+
 ### 2026-12-21 – Silvester-Overlay: Schalter in den Einstellungen (App `2026-12-21-2`)
 
 - **Einstellungen → Darstellung → „Silvester-Overlay“:** neuer Schalter (`data-setting="silvester"`, gespeichert als `settings.silvester` in `tf-settings`, Standard `false`). Einschalten öffnet das Overlay sofort, Ausschalten schließt es; solange der Schalter an ist, erscheint das Overlay bei jedem Seitenaufruf (pro Gerät). Damit lässt es sich schon vor dem 31.12. aktivieren, ohne Code zu ändern. „Alle Einstellungen zurücksetzen“ setzt es wieder auf aus.

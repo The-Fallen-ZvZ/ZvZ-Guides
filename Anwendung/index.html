@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-21-2">
+<meta name="app-version" content="2026-12-21-3">
 <script>
 (function(){
     try{
@@ -539,8 +539,14 @@ header b::after{content:"";display:inline-block;width:12px;height:12px;margin-le
     radial-gradient(820px 540px at 8% 4%, rgba(232,195,122,.13), transparent 60%),
     radial-gradient(820px 560px at 94% 2%, rgba(96,148,255,.14), transparent 60%),
     linear-gradient(180deg,#05040c 0%,#0a0716 48%,#130d24 100%)}
-#silvester.on{display:block}
+#silvester.on{display:block;animation:silFadeIn .6s ease both}
+#silvester.sil-out{animation:silFadeOut .42s ease both;pointer-events:none}
+@keyframes silFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes silFadeOut{from{opacity:1}to{opacity:0}}
 #sil-fw{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+/* Raketen auf der normalen Seite (nach Schließen des Overlays): Vollbild-Canvas über dem Inhalt, wie der Schnee */
+#sil-fw.page-fw{position:fixed;inset:0;z-index:40;pointer-events:none}
+body.dodge-active #sil-fw.page-fw{display:none}
 .sil-stars{position:absolute;inset:0;pointer-events:none;opacity:.9;animation:silTwinkle 5.5s ease-in-out infinite alternate;background-repeat:repeat;background-image:
     radial-gradient(1.4px 1.4px at 22px 34px,#fff,transparent),
     radial-gradient(1px 1px at 118px 92px,#ffe9b0,transparent),
@@ -572,9 +578,11 @@ header b::after{content:"";display:inline-block;width:12px;height:12px;margin-le
 .sil-btn{padding:11px 26px;min-height:44px;border:0;border-radius:999px;background:linear-gradient(135deg,#ffe3a0,#e8b04a 55%,#c98a1f);color:#1a1206;font-size:.95rem;font-weight:700;letter-spacing:.01em;cursor:pointer;box-shadow:0 14px 34px -14px rgba(232,176,74,.8),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .15s,box-shadow .15s}
 .sil-btn:hover{transform:translateY(-2px);box-shadow:0 18px 40px -14px rgba(232,176,74,.95),inset 0 1px 0 rgba(255,255,255,.55)}
 .sil-btn:focus-visible,.sil-x:focus-visible{outline:2px solid #ffe9b0;outline-offset:3px}
+#silvester.on .sil-box{animation:silBoxIn .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes silBoxIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
 body.sil-open{overflow:hidden}
 @media(max-width:560px){.sil-card{padding:26px 16px 22px}.sil-logo{width:58px}.sil-count{gap:6px}.sil-unit{padding:10px 3px 8px}.sil-unit small{letter-spacing:.1em;font-size:.56rem}.sil-box{padding:56px 12px 64px}}
-@media print{#silvester{display:none!important}}
+@media print{#silvester{display:none!important}#sil-fw{display:none!important}}
 
 /* ============================================================
    DODGE-TRAINING
@@ -1613,7 +1621,7 @@ initXmasLights();
 const SILVESTER_AKTIV = false;
 const Silvester = (() => {
     const root = document.getElementById('silvester');
-    if(!root) return { open(){}, close(){} };
+    if(!root) return { open(){}, close(){}, shutdown(){} };
     const SEEN_KEY = 'tf-silvester-seen';
     const $id = id => document.getElementById(id);
     const els = {
@@ -1624,7 +1632,7 @@ const Silvester = (() => {
     const q = (new URLSearchParams(location.search).get('silvester') || '').toLowerCase();
     const preview = !!q && q !== '0' && q !== 'off';
     const forceNew = q === 'neu' || q === 'new';
-    let isNew = false, timer = 0, targetMs = 0, midnightTimer = 0;
+    let isNew = false, timer = 0, targetMs = 0, midnightTimer = 0, closeTimer = 0;
 
     const pad = n => String(n).padStart(2, '0');
     const reduced = () => !!settings.reduceMotion;
@@ -1668,12 +1676,15 @@ const Silvester = (() => {
     }
 
     function open(){
-        if(root.classList.contains('on')) return;
+        if(root.classList.contains('on') && !root.classList.contains('sil-out')) return;
+        if(closeTimer){ clearTimeout(closeTimer); closeTimer = 0; }
         stopMidnightWatch();
         const now = new Date();
-        root.classList.add('on');
+        root.classList.remove('sil-out');
         root.setAttribute('aria-hidden', 'false');
         document.body.classList.add('sil-open');
+        root.classList.add('on');
+        FX.toOverlay();                    // Canvas zurück ins Overlay (Raketen laufen nahtlos weiter)
         if(shouldCelebrate(now)){
             targetMs = 0;
             setNew(now, false);
@@ -1689,34 +1700,60 @@ const Silvester = (() => {
         setTimeout(() => { try{ (els.enter || els.close).focus({ preventScroll:true }); }catch(e){} }, 60);
     }
 
+    /* Schließen durch den Besucher (Button, ×, Esc): Overlay blendet weich aus,
+       die Raketen laufen dezent auf der normalen Seite weiter. */
     function close(){
-        if(!root.classList.contains('on')) return;
-        root.classList.remove('on', 'sil-new');
+        if(!root.classList.contains('on') || root.classList.contains('sil-out')) return;
+        root.classList.add('sil-out');
+        root.setAttribute('aria-hidden', 'true');
+        clearInterval(timer); timer = 0; targetMs = 0; isNew = false;
+        try{ sessionStorage.setItem(SEEN_KEY, '1'); }catch(e){}
+        try{ closeSplash(); }catch(e){}   // Splash dahinter ebenfalls schließen → direkt im Guide
+        FX.toPage();                      // Raketen bleiben auf der Seite sichtbar (Canvas wandert in den Body)
+        scheduleMidnightWatch();          // 31.12.: um Mitternacht öffnet das Overlay wieder von selbst
+        if(closeTimer) clearTimeout(closeTimer);
+        closeTimer = setTimeout(() => {
+            closeTimer = 0;
+            root.classList.remove('on', 'sil-new', 'sil-out');
+            document.body.classList.remove('sil-open');
+        }, 430);
+    }
+
+    /* Ausschalten über die Einstellungen: Overlay zu und Feuerwerk komplett aus. */
+    function shutdown(){
+        if(closeTimer){ clearTimeout(closeTimer); closeTimer = 0; }
+        root.classList.remove('on', 'sil-new', 'sil-out');
         root.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('sil-open');
         clearInterval(timer); timer = 0; targetMs = 0; isNew = false;
+        stopMidnightWatch();
         FX.stop();
-        try{ sessionStorage.setItem(SEEN_KEY, '1'); }catch(e){}
-        try{ closeSplash(); }catch(e){}   // Splash dahinter ebenfalls schließen → direkt im Guide
     }
 
-    /* ---- Feuerwerk auf Canvas (läuft nur, solange das Overlay offen ist) ---- */
+    /* ---- Feuerwerk auf Canvas: im Overlay (volle Stärke) und danach dezent auf der normalen Seite ---- */
     const FX = (() => {
         const canvas = $id('sil-fw');
         const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
-        if(!ctx) return { start(){}, stop(){}, finale(){} };
+        if(!ctx) return { start(){}, stop(){}, finale(){}, toPage(){}, toOverlay(){} };
         const COLORS = ['#ffd36b', '#ff7ab8', '#c4a1ff', '#7fe8ff', '#8dffb0', '#ffffff', '#ff9a5a'];
         const TYPES = ['ring', 'burst', 'willow'];
         let W = 0, H = 0, raf = 0, running = false, visible = false, lastTs = 0;
-        let rockets = [], sparks = [], nextLaunch = 0, burstUntil = 0, celebrating = false;
+        let rockets = [], sparks = [], nextLaunch = 0, burstUntil = 0, celebrating = false, pageMode = false;
         let resizeTimer = 0;
 
         function sizeCanvas(){
             const dpr = Math.min(2, window.devicePixelRatio || 1);
-            W = Math.max(1, root.clientWidth || window.innerWidth);
-            H = Math.max(1, root.clientHeight || window.innerHeight);
-            canvas.width = Math.round(W * dpr);
-            canvas.height = Math.round(H * dpr);
+            // Fenstergröße statt root.clientWidth: im Overlay ist der Seiten-Scrollbalken ausgeblendet
+            // (body.sil-open), auf der Seite wieder da → sonst ändert sich die Canvas-Größe beim Umhängen um ~15 px
+            // und das laufende Feuerwerk würde gelöscht.
+            W = Math.max(1, window.innerWidth);
+            H = Math.max(1, window.innerHeight);
+            const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+            // Gleiche Größe (z. B. beim Umhängen Overlay ↔ Seite): Canvas nicht neu setzen,
+            // sonst wird das laufende Feuerwerk gelöscht und es gibt einen sichtbaren Sprung.
+            if(canvas.width === cw && canvas.height === ch) return;
+            canvas.width = cw;
+            canvas.height = ch;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         function rand(a, b){ return a + Math.random() * (b - a); }
@@ -1753,7 +1790,7 @@ const Silvester = (() => {
             if(now >= nextLaunch && sparks.length < 1100){
                 launch();
                 const busy = now < burstUntil;
-                nextLaunch = now + (busy ? rand(110, 260) : celebrating ? rand(380, 900) : rand(1300, 2600));
+                nextLaunch = now + (busy ? rand(110, 260) : celebrating ? rand(380, 900) : pageMode ? rand(1700, 3200) : rand(1300, 2600));
             }
             // Vorheriges Bild langsam ausblenden (Canvas bleibt transparent → Hintergrund scheint durch)
             ctx.globalCompositeOperation = 'destination-out';
@@ -1795,6 +1832,7 @@ const Silvester = (() => {
 
         function frame(ts){
             if(!running) return;
+            if(reduced()){ stop(); return; }   // „Animationen reduzieren“ jederzeit → Feuerwerk aus
             raf = requestAnimationFrame(frame);
             if(!visible) return;
             if(!lastTs) lastTs = ts;
@@ -1828,12 +1866,35 @@ const Silvester = (() => {
         }
 
         function stop(){
-            running = false; visible = false; celebrating = false;
+            running = false; visible = false; celebrating = false; pageMode = false;
             if(raf) cancelAnimationFrame(raf);
             raf = 0; lastTs = 0;
             rockets = []; sparks = []; burstUntil = 0;
+            canvas.classList.remove('page-fw');
+            if(canvas.parentNode !== root) root.insertBefore(canvas, root.firstChild);
+            ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.restore();
+        }
+
+        /* Canvas in den Body hängen → Raketen erscheinen auf der normalen Seite (z-index 40, wie Schnee). */
+        function toPage(){
+            pageMode = true;
+            canvas.classList.add('page-fw');
+            if(canvas.parentNode !== document.body) document.body.appendChild(canvas);
+            celebrating = false; burstUntil = 0;
+            if(reduced()){ stop(); return; }
+            ensureLoop();
+            sizeCanvas();
+            nextLaunch = performance.now() + 180;
+        }
+        /* Canvas zurück ins Overlay hängen (für erneutes Öffnen); laufende Raketen bleiben erhalten. */
+        function toOverlay(){
+            pageMode = false;
+            canvas.classList.remove('page-fw');
+            if(canvas.parentNode !== root) root.insertBefore(canvas, root.firstChild);
+            sizeCanvas();
         }
 
         addEventListener('resize', () => {
@@ -1845,7 +1906,7 @@ const Silvester = (() => {
             if(!running) return;
             visible = !document.hidden; lastTs = 0;
         });
-        return { start, stop, finale };
+        return { start, stop, finale, toPage, toOverlay };
     })();
 
     /* ---- Ablauf: wann erscheint das Overlay? ---- */
@@ -1880,7 +1941,7 @@ const Silvester = (() => {
         if(e.key === 'Escape' && root.classList.contains('on')){ e.stopPropagation(); close(); }
     }, true);
     boot();
-    return { open, close };
+    return { open, close, shutdown };
 })();
 
 try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if(settings.theme === 'system') applySettings(); }); }catch(e){}
@@ -2131,7 +2192,7 @@ function initSettings(){
     const silvesterInput = document.querySelector('[data-setting="silvester"]');
     if(silvesterInput) silvesterInput.addEventListener('change', e=>{
         settings.silvester = e.target.checked; saveSettings();
-        if(settings.silvester) Silvester.open(); else Silvester.close();
+        if(settings.silvester) Silvester.open(); else Silvester.shutdown();
     });
     const snowSeg = document.querySelector('[data-setting="snowIntensity"]');
     if(snowSeg) snowSeg.querySelectorAll('button').forEach(btn=>btn.addEventListener('click', ()=>{
