@@ -42,6 +42,12 @@
              GET  /runner?week=YYYY-MM-DD      (Archiv einer Woche)
              POST /runner                      { action:"start" } -> signiertes Run-Token
              POST /runner                      { name, score, time, token, guard }
+        - Pixel Runner – Endlos-Bestenliste (Mehr-Mechaniken-Punkte, Preise 3/2/1 Mio. Silver):
+             GET  /endless                    (Top 50 nach Punkten, Vorwoche, Preise, Zeiten)
+             GET  /endless?week=YYYY-MM-DD    (Archiv einer Woche)
+             GET  /endless?ghost=1            (Positionsproben des Wochen-Platz-1 als Geist)
+             POST /endless                    { action:"start" } -> Run-Token (en1., KI-/Bot-Schutz)
+             POST /endless                    { name, score, time, distance, coins, combo, passages, deaths, token, guard, ghost? }
         - Minigame-Verwaltung (aktuelles Minispiel, KV minigame:state:v1):
              GET  /minigame                    (öffentlich: aktuelles/geplantes Minispiel)
              GET  /minigame?key=<mod-key>      (Verwaltung: Zustand, Spiele, Verlauf)
@@ -533,7 +539,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-21-2';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-22-1';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -3147,6 +3153,199 @@ async function handleRunner(request, env, url) {
 }
 
 /* ============================================================
+   PIXEL RUNNER – ENDLOS-BESTENLISTE (Mehr-Mechaniken-Punkte)
+   ----------------------------------------------------------------------------
+   GET  /endless                    -> aktuelle Woche (Top 50 nach Punkten, Vorwoche, Preise)
+   GET  /endless?week=YYYY-MM-DD    -> Archiv einer Woche
+   GET  /endless?ghost=1            -> Geist (Positionsproben) des Wochen-Platz-1
+   POST /endless                    { action:"start" } -> Run-Token (KI-/Bot-Schutz)
+   POST /endless                    { name, score, time, distance, coins, combo, passages, deaths, token, guard, ghost? }
+   Punkte = Distanz(m)*10 + Kugeln*75 + Combo*200 + Passagen*300 - Fehler*150.
+   Preise pro Woche: Platz 1 3.000.000, Platz 2 2.000.000, Platz 3 1.000.000 Silver (gesamt 6.000.000).
+   ============================================================ */
+const EN_PRIZES = [
+  { rank: 1, amount: '3.000.000 Silver' },
+  { rank: 2, amount: '2.000.000 Silver' },
+  { rank: 3, amount: '1.000.000 Silver' }
+];
+const EN_RATE_MAX = 30;
+const EN_TOKEN_MAX = 60;
+const EN_KEY_TTL = DG_KEY_TTL;
+
+async function enLoadWeek(env, weekId) {
+  if (!env.FEEDBACK_TF) return [];
+  const list = await env.FEEDBACK_TF.list({ prefix: 'endless:w:' + weekId + ':', limit: 1000 });
+  const keys = list.keys || [];
+  if (!keys.length) return [];
+  const vals = await Promise.all(keys.map(k => env.FEEDBACK_TF.get(k.name).catch(() => null)));
+  const out = [];
+  vals.forEach(raw => {
+    if (!raw) return;
+    try {
+      const e = JSON.parse(raw);
+      if (e && typeof e.name === 'string' && isFinite(e.score)) {
+        out.push({ name: e.name, score: Math.floor(e.score), time: Number(e.time) || 0, distance: Number(e.distance) || 0,
+          coins: Number(e.coins) || 0, combo: Number(e.combo) || 0, passages: Number(e.passages) || 0,
+          deaths: Number(e.deaths) || 0, at: Number(e.at) || 0, ghost: Array.isArray(e.ghost) ? e.ghost : null });
+      }
+    } catch (err) { /* kaputter Eintrag */ }
+  });
+  out.sort((a, b) => (b.score - a.score) || (b.distance - a.distance) || (b.time - a.time) || (a.at - b.at));
+  return out;
+}
+
+function enTop(list, n) {
+  return list.slice(0, n).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, time: e.time, distance: e.distance, coins: e.coins, combo: e.combo, passages: e.passages }));
+}
+
+async function enBoardData(env, now) {
+  const wb = dgWeekBounds(now);
+  const list = await enLoadWeek(env, wb.weekId);
+  const prevWb = dgWeekBounds(wb.start - 1000);
+  const prevList = await enLoadWeek(env, prevWb.weekId);
+  const board = {
+    game: 'endless', weekId: wb.weekId, start: wb.start, end: wb.end, serverNow: now,
+    prize: EN_PRIZES[0].amount, prizes: EN_PRIZES, total: list.length, top: enTop(list, DG_TOP_N),
+    previous: prevList.length ? { weekId: prevWb.weekId, top: enTop(prevList, 3) } : null
+  };
+  return { board, list };
+}
+
+async function enIssueRunToken(env, ip, now) {
+  const secret = dgGuardSecret(env);
+  if (!secret) return null;
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const nonce = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  const payload = { v: 1, iat: now, exp: now + DG_TOKEN_TTL, n: nonce, ip: await dgIpHash(ip) };
+  const body = dgB64u(JSON.stringify(payload));
+  const sig = await dgHmac(secret + ':endless-guard:v1', body);
+  return { token: 'en1.' + body + '.' + sig, payload };
+}
+
+async function enVerifyRunToken(env, token, ip, now) {
+  const secret = dgGuardSecret(env);
+  if (!secret) return { error: 'guard_unconfigured' };
+  if (typeof token !== 'string' || token.length < 20 || token.length > 1200) return { error: 'guard_token_invalid' };
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'en1') return { error: 'guard_token_invalid' };
+  const expect = await dgHmac(secret + ':endless-guard:v1', parts[1]);
+  if (expect !== parts[2]) return { error: 'guard_token_invalid' };
+  let payload = null;
+  try { payload = JSON.parse(dgB64uDecode(parts[1])); } catch (e) { return { error: 'guard_token_invalid' }; }
+  if (!payload || payload.v !== 1 || !payload.n || !isFinite(payload.iat) || !isFinite(payload.exp)) return { error: 'guard_token_invalid' };
+  if (now > payload.exp) return { error: 'guard_token_expired' };
+  if (payload.iat > now + 60000) return { error: 'guard_token_invalid' };
+  if (payload.ip !== await dgIpHash(ip)) return { error: 'guard_token_ip' };
+  return { ok: true, payload };
+}
+
+async function handleEndless(request, env, url) {
+  if (!env.FEEDBACK_TF) return dgJson({ error: 'kv_missing' }, 500);
+  const now = Date.now();
+  const ip = dgClientIp(request);
+
+  if (request.method === 'GET') {
+    if ((url.searchParams.get('ghost') || '') === '1') {
+      const { board, list } = await enBoardData(env, now);
+      const top = list[0];
+      if (!top || !top.ghost || !top.ghost.length) return dgJson({ ok: true, weekId: board.weekId, ghost: null });
+      return dgJson({ ok: true, weekId: board.weekId, ghost: { name: top.name, score: top.score, time: top.time, distance: top.distance, samples: top.ghost } });
+    }
+    const week = (url.searchParams.get('week') || '').trim();
+    if (week) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return dgJson({ error: 'bad_week' }, 400);
+      const list = await enLoadWeek(env, week);
+      return dgJson({ game: 'endless', weekId: week, prizes: EN_PRIZES, total: list.length, top: enTop(list, DG_TOP_N) });
+    }
+    const { board } = await enBoardData(env, now);
+    return dgJson(board);
+  }
+
+  if (request.method !== 'POST') return dgJson({ error: 'method_not_allowed' }, 405);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return dgJson({ error: 'bad_body' }, 400);
+
+  if (body.action === 'start') {
+    const tKey = 'endless:rlt:' + Math.floor(now / 3600000) + ':' + ip;
+    const tUsed = Number(await env.FEEDBACK_TF.get(tKey)) || 0;
+    if (tUsed >= EN_TOKEN_MAX) return dgJson({ error: 'rate_limited' }, 429);
+    await env.FEEDBACK_TF.put(tKey, String(tUsed + 1), { expirationTtl: 7200 });
+    const tok = await enIssueRunToken(env, ip, now);
+    if (!tok) return dgJson({ error: 'guard_unconfigured' }, 500);
+    return dgJson({ ok: true, token: tok.token, guardVersion: 2 });
+  }
+
+  const name = dgCleanName(body.name);
+  if (!name) return dgJson({ error: 'name_missing' }, 400);
+  const score = Math.floor(Number(body.score));
+  const time = Math.round((Number(body.time) || 0) * 10) / 10;
+  const distance = Math.max(0, Math.floor(Number(body.distance) || 0));
+  const coins = Math.max(0, Math.floor(Number(body.coins) || 0));
+  const combo = Math.max(0, Math.floor(Number(body.combo) || 0));
+  const passages = Math.max(0, Math.floor(Number(body.passages) || 0));
+  const deaths = Math.max(0, Math.floor(Number(body.deaths) || 0));
+  if (!isFinite(score) || score <= 0 || score > 5000000) return dgJson({ error: 'bad_score' }, 400);
+  if (!isFinite(time) || time <= 0 || time > 86400) return dgJson({ error: 'bad_time' }, 400);
+  if (distance > 1000000 || coins > 100000 || combo > 50 || passages > 100000 || deaths > 10000) return dgJson({ error: 'bad_stats' }, 400);
+  if (distance > time * 8 + 60) return dgJson({ error: 'implausible_distance' }, 400);
+  const maxScore = distance * 10 + coins * 75 + combo * 200 + passages * 300 + 3000;
+  if (score > maxScore) return dgJson({ error: 'implausible_score' }, 400);
+
+  if (!body.token) return dgJson({ error: 'guard_token_missing', hint: 'KI-/Bot-Schutz: Bitte Seite neu laden, einen neuen Lauf starten und erneut speichern.' }, 403);
+  const tokCheck = await enVerifyRunToken(env, body.token, ip, now);
+  if (!tokCheck.ok) {
+    if (tokCheck.error === 'guard_unconfigured') return dgJson({ error: 'guard_unconfigured' }, 500);
+    const hint = tokCheck.error === 'guard_token_expired'
+      ? 'KI-/Bot-Schutz: Startsignal abgelaufen. Bitte einen neuen Lauf starten.'
+      : 'KI-/Bot-Schutz: Ungültiges Startsignal. Bitte Seite neu laden und einen neuen Lauf starten.';
+    return dgJson({ error: tokCheck.error, hint }, 403);
+  }
+  const wallSec = (now - tokCheck.payload.iat) / 1000;
+  if (time > wallSec + 1.5) return dgJson({ error: 'time_exceeds_token', hint: 'KI-/Bot-Schutz: Laufzeit passt nicht zum Startsignal. Bitte neuen Lauf starten.' }, 403);
+  const guardErr = dgValidateGuard(body.guard, time);
+  if (guardErr) return dgJson({ error: guardErr, hint: 'Lauf konnte nicht gespeichert werden (' + guardErr + '). Bitte lade die Seite neu und versuche es erneut.' }, 403);
+
+  const rlKey = 'endless:rl:' + Math.floor(now / 3600000) + ':' + ip;
+  const used = Number(await env.FEEDBACK_TF.get(rlKey)) || 0;
+  if (used >= EN_RATE_MAX) return dgJson({ error: 'rate_limited' }, 429);
+  await env.FEEDBACK_TF.put(rlKey, String(used + 1), { expirationTtl: 7200 });
+  const tokKey = 'endless:tok:' + String(tokCheck.payload.n).slice(0, 64);
+  if (await env.FEEDBACK_TF.get(tokKey)) return dgJson({ error: 'guard_token_used', hint: 'KI-/Bot-Schutz: Startsignal bereits verbraucht. Bitte neuen Lauf starten.' }, 403);
+  await env.FEEDBACK_TF.put(tokKey, '1', { expirationTtl: DG_TOKEN_KEY_TTL });
+
+  let ghost = null;
+  if (Array.isArray(body.ghost) && body.ghost.length >= 2) {
+    ghost = body.ghost.slice(0, 4000).map(s => {
+      if (!Array.isArray(s) || s.length < 4) return null;
+      const t = Number(s[0]), x = Number(s[1]), y = Number(s[2]), f = Number(s[3]);
+      if (!isFinite(t) || !isFinite(x) || !isFinite(y)) return null;
+      return [Math.round(t * 100) / 100, Math.round(x), Math.round(y), f < 0 ? -1 : 1];
+    }).filter(Boolean);
+    if (ghost.length < 2) ghost = null;
+  }
+
+  const wb = dgWeekBounds(now);
+  const nameHash = (await rgSha256(name.toLowerCase())).slice(0, 20);
+  const key = 'endless:w:' + wb.weekId + ':' + nameHash;
+  let prev = null;
+  try { prev = JSON.parse((await env.FEEDBACK_TF.get(key)) || 'null'); } catch (e) { prev = null; }
+  let saved = false;
+  const prevScore = prev ? Number(prev.score) || 0 : -1;
+  const prevDist = prev ? Number(prev.distance) || 0 : -1;
+  if (!prev || score > prevScore || (score === prevScore && distance > prevDist)) {
+    const entry = { name, score, time, distance, coins, combo, passages, deaths, at: now, ghost: ghost || (prev && Array.isArray(prev.ghost) ? prev.ghost : null) };
+    await env.FEEDBACK_TF.put(key, JSON.stringify(entry), { expirationTtl: EN_KEY_TTL });
+    saved = true;
+  }
+
+  const { board, list } = await enBoardData(env, now);
+  const idx = list.findIndex(x => x.name.toLowerCase() === name.toLowerCase());
+  const rank = idx >= 0 ? idx + 1 : null;
+  return dgJson({ ok: true, saved, name, rank, score: saved ? score : prevScore, board });
+}
+
+/* ============================================================
    MINIGAME-VERWALTUNG (aktuelles Minispiel)
    ----------------------------------------------------------------------------
    GET  /minigame                     -> öffentlich: aktuelles Minispiel (aktuell/geplant)
@@ -4345,6 +4544,14 @@ export default {
     if (url.pathname === '/runner') {
       try { return await handleRunner(request, env, url); }
       catch (e) { return dgJson({ error: 'runner_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    // ==========================================
+    // 0. PIXEL RUNNER – ENDLOS-BESTENLISTE (Mehr-Mechaniken-Punkte)
+    // ==========================================
+    if (url.pathname === '/endless') {
+      try { return await handleEndless(request, env, url); }
+      catch (e) { return dgJson({ error: 'endless_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     // ==========================================

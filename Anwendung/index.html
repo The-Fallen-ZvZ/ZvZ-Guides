@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-22-5">
+<meta name="app-version" content="2026-12-22-6">
 <script>
 (function(){
     try{
@@ -1357,6 +1357,7 @@ const RB_GUILD_ID = 'p9uAFij9ReO0BhIhHlVa8g';   // The-Fallen (EU)
 const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/regear';
 const DODGE_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/dodge';
 const RUNNER_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/runner';   // Pixel Runner (Jump & Run) Wochen-Bestenliste
+const ENDLESS_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/endless';   // Pixel Runner Endlos-Bestenliste (Punkte, Preise 3/2/1 Mio., Geist)
 const MINIGAME_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/minigame';   // aktuelles Minispiel (öffentlich) / Verwaltung (Mod-Key)
 const PRIO_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/prio';   // Prio 0-10, Waffen, Discord-Anmeldung (Mod-Key)
 const ROSTER_MANUAL_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/manual';   // manuelle Zuteilung pro Event (Mod-Key)
@@ -9427,8 +9428,8 @@ function runnerGameMarkup(){
     <div class="dg-stat"><small>Fehler</small><b id="rn-fails">0</b></div>
     <div class="dg-stat"><small>Münzen</small><b id="rn-coins">0/0</b></div>
     <div class="dg-stat"><small>Combo</small><b id="rn-combo">–</b></div>
-    <div class="dg-stat" id="rn-tier-wrap" style="display:none"><small>Stufe</small><b id="rn-tier">1</b></div>
-    <div class="dg-stat"><small>Bestzeit</small><b id="rn-best">–</b></div>
+    <div class="dg-stat" id="rn-tier-wrap" style="display:none"><small>Passage</small><b id="rn-tier">1</b></div>
+    <div class="dg-stat"><small id="rn-best-lbl">Bestzeit</small><b id="rn-best">–</b></div>
     <div class="dg-lives" id="rn-lives" aria-label="Leben"></div>
     <button class="b" id="rn-pause" disabled>Pause</button>
   </div>
@@ -9447,14 +9448,15 @@ function runnerGameMarkup(){
 <div class="dg-scores">
   <div class="rn-run-stats" id="rn-stats"></div>
   <div class="dg-global-head">
-    <h3>Globale Bestenliste</h3>
-    <span class="dg-prize" id="rn-prize">🏆 Platz 1: <b>5.000.000 Silver</b> pro Woche</span>
+    <h3>Globale Endlos-Bestenliste</h3>
+    <span class="dg-prize" id="rn-prize">🏆 P1 <b>3.000.000</b> · P2 <b>2.000.000</b> · P3 <b>1.000.000</b> Silver</span>
   </div>
   <div class="dg-countdown"><small>Woche endet in</small><b id="rn-count">–</b></div>
   <div id="rn-scores-body"><p class="mut" style="font-size:.85rem">Bestenliste wird geladen …</p></div>
-  <p class="mut dg-note" id="rn-global-note">Wochenwertung Montag 00:00 bis Montag 00:00 (Europe/Berlin). Schnellste Zeit gewinnt. Auszahlung an Platz 1 erfolgt durch die Gildenleitung.</p>
+  <p class="mut dg-note" id="rn-ghost-note"></p>
+  <p class="mut dg-note" id="rn-global-note">Wochenwertung Montag 00:00 bis Montag 00:00 (Europe/Berlin). Punkte = Distanz(m)×10 + Kugeln×75 + Combo×200 + Passagen×300 − Fehler×150. So kann man über Distanz, Sammeln, Combos oder Passagen auf Platz 1 kommen. Preise: Platz 1 3 Mio., Platz 2 2 Mio., Platz 3 1 Mio. Silver (6 Mio. gesamt), Auszahlung durch die Gildenleitung. Gewertet wird der Endlosmodus – der Kursmodus ist zum Lernen/Trainieren da.</p>
   <details class="dg-local">
-    <summary>Lokale Bestenliste (nur dieser Browser)</summary>
+    <summary>Lokale Bestenliste Kursmodus (nur dieser Browser)</summary>
     <div id="rn-local-body"></div>
     <button class="b dg-clear" id="rn-clear">Liste zurücksetzen</button>
   </details>
@@ -9466,7 +9468,7 @@ function runnerGameMarkup(){
 }
 
 const RunnerGame = (() => {
-    const LS_SCORES='tf-runner-scores', LS_NAME='tf-runner-name', LS_GHOST='tf-runner-ghost', LS_STATS='tf-runner-stats';
+    const LS_SCORES='tf-runner-scores', LS_NAME='tf-runner-name', LS_GHOST='tf-runner-ghost', LS_STATS='tf-runner-stats', LS_GGHOST='tf-runner-global-ghost';
     const VH=540, GROUND_Y=460, SPEED=265, JUMP_V=560, G_HOLD=1500, G_FALL=2300, MAX_FALL=950, MAX_HP=5, GRINCH_SPEED=175, GRINCH_GAP=500;
     const GUY_PAL={H:'#5b3a1e',S:'#f2c18b',E:'#1b1b1b',T:'#e8563f',P:'#3559c7',B:'#2a1c12',R:'#e03131',W:'#f8fafc',G:'#2f9e44'};
     const GUY_FRAMES={
@@ -9499,11 +9501,12 @@ const RunnerGame = (() => {
     let coinsGot=0, combo=0, comboTimer=0, comboMax=0, coinPoints=0, popups=[], ghost=null, runSamples=[], sampleNext=0, dustTimer=0;
     let grinchX=0, backTime=0;
     let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null,endlessBest:null};
-    let lastFinish=null;
+    let lastFinish=null, lastEndlessBreakdown=null;
     let gameMode='course', endlessNewBest=false, endlessMaxDist=0, bannerText='', bannerLife=0, _lastTier=0;
+    let globalGhost=null;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
-    let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:'',tier:''};
+    let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',bestLbl:'',hp:-1,grinch:'',tier:''};
     let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
     let guardState=null, guardSession=null, guardToken=null, guardTokenPromise=null, guardBlockedShown=false;
 
@@ -9530,6 +9533,7 @@ const RunnerGame = (() => {
         return top;
     }
     function fmtT(t){ return Number(t||0).toFixed(1)+' s'; }
+    const fmtPts=n=>Math.round(Number(n)||0).toLocaleString('de-DE');
     function localTableHtml(){
         const list=loadScores().slice(0,8);
         if(!list.length) return '<p class="mut" style="font-size:.85rem">Noch keine Läufe. Starte oben deinen ersten Pixel-Runner-Lauf.</p>';
@@ -9547,7 +9551,7 @@ const RunnerGame = (() => {
     function saveStats(){ try{ localStorage.setItem(LS_STATS, JSON.stringify(stats)); }catch(e){} }
     function renderStats(){
         const el=document.getElementById('rn-stats'); if(!el) return;
-        el.innerHTML=`<span>Läufe <b>${stats.runs}</b></span><span>Ziele <b>${stats.finishes}</b></span><span>Bestzeit <b>${stats.bestTime?fmtT(stats.bestTime):'–'}</b></span><span>Endlos <b>${stats.endlessBest?fmtT(stats.endlessBest):'–'}</b></span><span>Beste Combo <b>×${Math.max(1,stats.bestCombo||1)}</b></span><span>Münzen gesamt <b>${stats.totalCoins}</b></span>`;
+        el.innerHTML=`<span>Läufe <b>${stats.runs}</b></span><span>Ziele <b>${stats.finishes}</b></span><span>Bestzeit <b>${stats.bestTime?fmtT(stats.bestTime):'–'}</b></span><span>Endlos <b>${stats.endlessBest?fmtPts(stats.endlessBest)+' Pkt':'–'}</b></span><span>Beste Combo <b>×${Math.max(1,stats.bestCombo||1)}</b></span><span>Münzen gesamt <b>${stats.totalCoins}</b></span>`;
     }
     function loadGhost(){
         try{ const g=JSON.parse(localStorage.getItem(LS_GHOST)||'null'); if(g && Array.isArray(g.samples) && g.samples.length>2 && isFinite(g.time)) return g; }catch(e){}
@@ -9557,9 +9561,12 @@ const RunnerGame = (() => {
         if(!runSamples.length) return;
         try{ const g={ time:Math.round(elapsed*10)/10, samples:runSamples.slice(0,4000) }; localStorage.setItem(LS_GHOST, JSON.stringify(g)); ghost=g; }catch(e){}
     }
-    function ghostAt(t){
-        if(!ghost || !ghost.samples || !ghost.samples.length) return null;
-        const s=ghost.samples; let lo=0, hi=s.length-1;
+    function ghostAt(gh, t){
+        if(!gh || !gh.samples || !gh.samples.length) return null;
+        const s=gh.samples;
+        if(t<=s[0][0]) return s[0];
+        if(t>=s[s.length-1][0]) return s[s.length-1];
+        let lo=0, hi=s.length-1;
         while(lo<hi){ const mid=(lo+hi+1)>>1; if(s[mid][0]<=t) lo=mid; else hi=mid-1; }
         const a=s[lo], b=s[Math.min(s.length-1,lo+1)];
         if(!b || b[0]===a[0]) return a;
@@ -9567,7 +9574,7 @@ const RunnerGame = (() => {
         return [t, a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k, a[3]];
     }
     function medalFor(time, dn, coins){
-        const rank = time<=110?'S':time<=140?'A':time<=175?'B':'C';
+        const rank = time<=125?'S':time<=160?'A':time<=200?'B':'C';
         const total = level && level.coins ? level.coins.length : 1;
         const perfect = dn===0 && coins >= Math.max(1,Math.round(total*0.75));
         const info = { S:{color:'#ffd166',label:'Blitzläufer'}, A:{color:'#cbd5e1',label:'Profi-Läufer'}, B:{color:'#d38b5d',label:'Solider Lauf'}, C:{color:'#8ecbff',label:'Angekommen'} }[rank];
@@ -9586,26 +9593,62 @@ const RunnerGame = (() => {
             return day&&mon?(day+'.'+mon+'.'):'';
         }catch(e){ return ''; }
     }
+    function ghostDayKey(){
+        try{ return new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'}); }catch(e){ return new Date().toISOString().slice(0,10); }
+    }
+    function renderGhostNote(){
+        const el=document.getElementById('rn-ghost-note');
+        if(!el) return;
+        if(globalGhost && globalGhost.samples && globalGhost.samples.length){
+            el.textContent='👑 Globaler Platz-1-Geist: '+String(globalGhost.name||'Gast')+' · '+fmtPts(globalGhost.score||0)+' Punkte · '+fmtPts(globalGhost.distance||0)+' m – läuft im Endlosmodus als Geist mit (einmal täglich aktualisiert).';
+        }else{
+            el.textContent='👑 Globaler Platz-1-Geist: noch keiner in dieser Woche gespeichert.';
+        }
+    }
+    async function loadGlobalGhost(force){
+        const day=ghostDayKey();
+        try{
+            const cached=JSON.parse(localStorage.getItem(LS_GGHOST)||'null');
+            if(!force && cached && cached.day===day){ globalGhost=cached.ghost||null; renderGhostNote(); return; }
+        }catch(e){}
+        if(!ENDLESS_ENDPOINT) return;
+        try{
+            const res=await fetch(ENDLESS_ENDPOINT+'?ghost=1',{cache:'no-store'});
+            if(!res.ok) throw new Error('HTTP '+res.status);
+            const data=await res.json();
+            if(data && data.ok){
+                globalGhost=data.ghost && Array.isArray(data.ghost.samples) && data.ghost.samples.length>1 ? { name:data.ghost.name, score:Number(data.ghost.score)||0, distance:Number(data.ghost.distance)||0, time:Number(data.ghost.time)||0, samples:data.ghost.samples } : null;
+                try{ localStorage.setItem(LS_GGHOST, JSON.stringify({day, weekId:data.weekId||'', ghost:globalGhost})); }catch(e){}
+                renderGhostNote();
+            }
+        }catch(e){
+            try{ const cached=JSON.parse(localStorage.getItem(LS_GGHOST)||'null'); if(cached && cached.ghost){ globalGhost=cached.ghost; renderGhostNote(); } }catch(_e){}
+        }
+    }
     function renderGlobal(){
         const el=document.getElementById('rn-scores-body');
         if(!el) return;
         const note=document.getElementById('rn-global-note');
         const prizeEl=document.getElementById('rn-prize');
+        renderGhostNote();
         if(globalErr && !globalBoard){
-            el.innerHTML=`<div class="dg-error"><span>Globale Bestenliste gerade nicht erreichbar.</span><button class="b" type="button" onclick="RunnerGame.reload()">Erneut laden</button></div>`+localTableHtml();
+            el.innerHTML=`<div class="dg-error"><span>Globale Endlos-Bestenliste gerade nicht erreichbar.</span><button class="b" type="button" onclick="RunnerGame.reload()">Erneut laden</button></div>`;
             return;
         }
         const g=globalBoard;
         if(!g){ el.innerHTML='<p class="mut" style="font-size:.85rem">Bestenliste wird geladen …</p>'; return; }
-        if(prizeEl) prizeEl.innerHTML=`🏆 Platz 1: <b>${esc(g.prize||'5.000.000 Silver')}</b> pro Woche`;
-        if(note) note.textContent='Woche '+fmtDate(g.start)+' – '+fmtDate(g.end)+' (Europe/Berlin) · '+Number(g.total||0)+' Teilnehmer · schnellste Zeit gewinnt · Auszahlung an Platz 1 durch die Gildenleitung.';
+        if(prizeEl){
+            const pz=Array.isArray(g.prizes)&&g.prizes.length?g.prizes:[{rank:1,amount:'3.000.000 Silver'},{rank:2,amount:'2.000.000 Silver'},{rank:3,amount:'1.000.000 Silver'}];
+            prizeEl.innerHTML='🏆 '+pz.slice(0,3).map(x=>'P'+x.rank+' <b>'+esc(String(x.amount||'').replace(' Silver',''))+'</b>').join(' · ')+' Silver';
+        }
+        if(note) note.textContent='Woche '+fmtDate(g.start)+' – '+fmtDate(g.end)+' (Europe/Berlin) · '+Number(g.total||0)+' Teilnehmer · Punkte = Distanz(m)×10 + Kugeln×75 + Combo×200 + Passagen×300 − Fehler×150 · Preise: Pl.1 3 Mio., Pl.2 2 Mio., Pl.3 1 Mio. Silver (6 Mio. gesamt) · Auszahlung durch die Gildenleitung.';
         const top=g.top||[];
         let html;
         if(!top.length){
             html='<p class="mut" style="font-size:.85rem">Noch keine Einträge in dieser Woche – sei der Erste!</p>';
         }else{
-            html='<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Zeit</th><th>Punkte</th></tr></thead><tbody>'+
-                top.slice(0,20).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.name||'Gast')}</td><td class="n">${fmtT(x.time)}</td><td class="n">${Math.floor(x.score||0)}</td></tr>`).join('')+
+            html='<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Punkte</th><th>Distanz</th><th>Kugeln</th></tr></thead><tbody>'+
+                top.slice(0,20).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.name||'Gast')}</td><td class="n">${fmtPts(Math.floor(x.score||0))}</td><td class="n">${fmtPts(x.distance||0)} m</td><td class="n">${fmtPts(x.coins||0)}</td></tr>`).join('')+
                 '</tbody></table>';
             if((g.total||0)>(top.slice(0,20).length)){
                 html+=`<p class="mut dg-note">Top 20 von ${Number(g.total)} Einträgen.</p>`;
@@ -9613,15 +9656,15 @@ const RunnerGame = (() => {
         }
         if(g.previous && g.previous.top && g.previous.top.length){
             const w=g.previous.top[0];
-            html+=`<p class="dg-prev">Vorwoche (${esc(fmtDate(g.previous.weekId ? Date.parse(g.previous.weekId+'T12:00:00Z') : 0))}): 🏆 <b>${esc(w.name)}</b> – ${fmtT(w.time)}</p>`;
+            html+=`<p class="dg-prev">Vorwoche (${esc(fmtDate(g.previous.weekId ? Date.parse(g.previous.weekId+'T12:00:00Z') : 0))}): 🏆 <b>${esc(w.name)}</b> – ${fmtPts(Math.floor(w.score||0))} Punkte · ${fmtPts(w.distance||0)} m</p>`;
         }
         el.innerHTML=html;
     }
     async function loadGlobal(){
-        if(!RUNNER_ENDPOINT) return;
+        if(!ENDLESS_ENDPOINT) return;
         reloadAt=Date.now();
         try{
-            const res=await fetch(RUNNER_ENDPOINT,{cache:'no-store'});
+            const res=await fetch(ENDLESS_ENDPOINT,{cache:'no-store'});
             if(!res.ok) throw new Error('HTTP '+res.status);
             const data=await res.json();
             if(!data || !Array.isArray(data.top)) throw new Error('Ungültige Antwort');
@@ -9652,8 +9695,10 @@ const RunnerGame = (() => {
         if(_hud.time!==ts){ _hud.time=ts; t.textContent=ts; }
         const fs=String(deaths|0);
         if(_hud.fails!==fs){ _hud.fails=fs; const f=document.getElementById('rn-fails'); if(f) f.textContent=fs; }
-        const bs=gameMode==='endless'?(stats.endlessBest?fmtT(stats.endlessBest):'–'):(best?fmtT(best):'–');
+        const bs=gameMode==='endless'?(stats.endlessBest?fmtPts(stats.endlessBest):'–'):(best?fmtT(best):'–');
         if(_hud.best!==bs){ _hud.best=bs; const be=document.getElementById('rn-best'); if(be) be.textContent=bs; }
+        const bl=gameMode==='endless'?'Bestpunkte':'Bestzeit';
+        if(_hud.bestLbl!==bl){ _hud.bestLbl=bl; const bll=document.getElementById('rn-best-lbl'); if(bll) bll.textContent=bl; }
         const totalTxt=(level&&level.endless)?'∞':(level&&level.coins?level.coins.length:0);
         const cs=(coinsGot|0)+'/'+totalTxt;
         if(_hud.coins!==cs){ _hud.coins=cs; const co=document.getElementById('rn-coins'); if(co) co.textContent=cs; }
@@ -9673,7 +9718,7 @@ const RunnerGame = (() => {
             const show=(gameMode==='endless');
             if((tw.style.display!=='none')!==show) tw.style.display=show?'':'none';
             if(show){
-                const tr=String(tierForX(player?player.x:0));
+                const tr=String(passageForX(player?player.x:0));
                 if(_hud.tier!==tr){ _hud.tier=tr; const te=document.getElementById('rn-tier'); if(te) te.textContent=tr; }
             }
         }
@@ -9770,9 +9815,9 @@ const RunnerGame = (() => {
         };
     }
     async function requestGuardToken(){
-        if(!RUNNER_ENDPOINT) return null;
+        if(!ENDLESS_ENDPOINT) return null;
         try{
-            const res=await fetch(RUNNER_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start',guardVersion:2})});
+            const res=await fetch(ENDLESS_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start',guardVersion:2})});
             const data=await res.json().catch(()=>null);
             if(res.ok && data && data.ok && typeof data.token==='string') return data.token;
         }catch(e){}
@@ -9806,7 +9851,7 @@ const RunnerGame = (() => {
         ground(0,1150); ground(1270,2050); ground(2170,3150); ground(3270,4250); ground(4490,5200);
         ground(5360,6200); ground(6410,7250); ground(7460,8450); ground(8590,9850); ground(10020,10950);
         ground(11140,12150); ground(12440,13350); ground(13640,14550); ground(14740,15600);
-        ground(16480,18150); ground(18340,19600);
+        ground(16480,18150); ground(18340,19280); ground(20860,21560);
         plat(2480,410,80); plat(2620,365,80); plat(2760,320,80);
         plat(4330,410,110); plat(5250,405,70); plat(6260,400,80); plat(7310,405,80);
         crumble(9905,410,80);
@@ -9825,10 +9870,15 @@ const RunnerGame = (() => {
         /* Mauer-Puzzle 2 */
         plat(18860,410,100); plat(18730,360,80); plat(18880,310,80);
         wall(19000,300,50);
+        /* Eis-Block-Passage (nur Plattformen in der Luft) + Geometry-Dash-Luftparcours bis zum Ziel */
+        plat(19340,410,70); plat(19480,360,70); plat(19620,405,60); plat(19750,345,60);
+        plat(19880,395,55); plat(20000,330,55); plat(20120,385,50); plat(20230,320,50);
+        plat(20320,380,50); plat(20445,330,48); plat(20365,290,48); plat(20485,240,46);
+        plat(20600,285,48); plat(20720,350,55);
         spikes.push({x:1600,w:60,y:GROUND_Y}, {x:2600,w:280,y:GROUND_Y}, {x:4050,w:70,y:GROUND_Y}, {x:4720,w:80,y:GROUND_Y},
             {x:7650,w:90,y:GROUND_Y}, {x:8320,w:60,y:GROUND_Y}, {x:9120,w:60,y:GROUND_Y},
             {x:10280,w:60,y:GROUND_Y}, {x:11380,w:650,y:GROUND_Y}, {x:13140,w:60,y:GROUND_Y}, {x:14390,w:60,y:GROUND_Y}, {x:15300,w:60,y:GROUND_Y},
-            {x:16700,w:60,y:GROUND_Y}, {x:19220,w:60,y:GROUND_Y});
+            {x:16700,w:60,y:GROUND_Y}, {x:21330,w:56,y:GROUND_Y});
         saws.push({x1:3420,x2:3820,y:436,r:18,sp:1.1,ph:0}, {x1:4920,x2:5120,y:436,r:18,sp:1.4,ph:1.3}, {x1:5980,x2:6160,y:436,r:20,sp:1.2,ph:2.1},
             {x1:6620,x2:6820,y:436,r:18,sp:1.3,ph:0.5}, {x1:6950,x2:7160,y:436,r:18,sp:1.5,ph:2.7}, {x1:7900,x2:8180,y:436,r:19,sp:1.1,ph:1.8}, {x1:8800,x2:9000,y:436,r:18,sp:1.3,ph:0.3},
             {axis:'y',x:9550,y1:290,y2:425,r:18,sp:1.9,ph:0.4},
@@ -9842,11 +9892,13 @@ const RunnerGame = (() => {
             {axis:'y',x:5650,y1:290,y2:425,r:18,sp:1.8,ph:0.9},
             {axis:'y',x:7100,y1:280,y2:420,r:18,sp:1.9,ph:1.5},
             {x1:16880,x2:17140,y:436,r:18,sp:1.7,ph:0.3},
-            {x1:17800,x2:18020,y:436,r:18,sp:1.6,ph:0.4});
+            {x1:17800,x2:18020,y:436,r:18,sp:1.6,ph:0.4},
+            {x1:21020,x2:21260,y:436,r:18,sp:1.6,ph:0.8});
         for(const s of saws){ s.sp *= 1.12; }
         const checkpoints=[{x:60,y:GROUND_Y},{x:3020,y:GROUND_Y},{x:5500,y:GROUND_Y},{x:6500,y:GROUND_Y},{x:8650,y:GROUND_Y},
             {x:10070,y:GROUND_Y},{x:11250,y:GROUND_Y},{x:12500,y:GROUND_Y},{x:13720,y:GROUND_Y},{x:14820,y:GROUND_Y},
-            {x:15520,y:GROUND_Y},{x:16540,y:GROUND_Y},{x:17620,y:GROUND_Y},{x:18420,y:GROUND_Y}];
+            {x:15520,y:GROUND_Y},{x:16540,y:GROUND_Y},{x:17620,y:GROUND_Y},{x:18420,y:GROUND_Y},
+            {x:19150,y:GROUND_Y},{x:20920,y:GROUND_Y}];
         const coinCoords=[
             [360,430],[480,430],[600,430], [1180,405],[1210,385],[1240,405], [1610,395],[1630,370],[1650,395],
             [2520,380],[2660,335],[2800,290],[2940,405], [3520,395],[3620,360],[3720,395], [4065,395],[4085,370],[4105,395],
@@ -9865,7 +9917,10 @@ const RunnerGame = (() => {
             [17400,375],[17210,325],[17380,275],[17505,255],[17600,430],[17700,430],[18050,430],
             [18240,375],
             [18460,430],[18550,430],[18660,430],
-            [18910,375],[18770,325],[18920,275],[19025,255],[19120,430],[19250,390],[19300,430]
+            [18910,375],[18770,325],[18920,275],[19025,255],[19120,430],
+            [19375,374],[19515,324],[19650,369],[19780,309],[19907,359],[20027,294],[20145,349],[20255,284],
+            [20345,344],[20469,294],[20389,254],[20508,204],[20624,249],[20747,314],
+            [20980,430],[21140,365],[21280,430],[21400,396]
         ];
         const coins=coinCoords.map(([x,y],i)=>({x,y,phase:i*0.73,taken:false}));
         /* Leben-Powerups: stark reduziert – nur mit 35 % Chance genau eines pro Lauf, an riskanten Stellen */
@@ -9883,13 +9938,11 @@ const RunnerGame = (() => {
                 else decor.push({x,y:pl.y,type:'lamp'});
             }
         }
-        return { plats, spikes, saws, checkpoints, coins, lifeups, decor, finish:{x:19380,y:GROUND_Y}, endX:19620 };
+        return { plats, spikes, saws, checkpoints, coins, lifeups, decor, finish:{x:21440,y:GROUND_Y}, endX:21600 };
     }
-    /* ---------- Endlosmodus: eskalierendes Passage-System (Start auf Kurs-Endniveau, neue/längere/härtere Passagen) ---------- */
-    const ENDLESS_BASE_X=1200, ENDLESS_TIER_SPAN=1500;
-    const TIER_LABELS=['Eisige Prüfung','Schneesturm','Frostwalze','Grinch-Revier','Polarhölle','Rentier-Rodeo','Weihnachts-Gauntlet','Nordwind','Ewiger Frost','Schattenfinale'];
-    const tierForX=x=>1+Math.floor(Math.max(0,x-ENDLESS_BASE_X)/ENDLESS_TIER_SPAN);
-    const tierLabel=t=>TIER_LABELS[(Math.max(1,t)-1)%TIER_LABELS.length];
+    /* ---------- Endlosmodus: konstante Schwierigkeit auf Kurs-Endniveau (fester Tier 4), endlose Passagen (ground/crumble/gd/wall/corridor/long/ice) ---------- */
+    const ENDLESS_BASE_X=1200, ENDLESS_TIER_SPAN=1500, ENDLESS_FIXED_TIER=4;
+    const passageForX=x=>1+Math.floor(Math.max(0,x-ENDLESS_BASE_X)/ENDLESS_TIER_SPAN);
     function pushGroundSeg(level,x1,x2){
         level.plats.push({x:x1,y:GROUND_Y,w:x2-x1,h:150,kind:'ground'});
         for(let x=x1+90; x<x2-60; x+=235){
@@ -9915,9 +9968,9 @@ const RunnerGame = (() => {
     }
     function addEndlessChunk(level){
         const cursor=level.nextX;
-        const tier=tierForX(cursor);
+        const tier=ENDLESS_FIXED_TIER;   // konstante Schwierigkeit (Kurs-Endniveau)
         if(!level.bag || !level.bag.length){
-            const bag=['ground','crumble','gd','wall','corridor','long'];
+            const bag=['ground','crumble','gd','wall','corridor','long','ice'];
             for(let i=bag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=bag[i]; bag[i]=bag[j]; bag[j]=t; }
             if(bag[0]===level.lastType){ const k=bag.findIndex((t,i)=>i>0&&t!==level.lastType); if(k>0){ const t=bag[0]; bag[0]=bag[k]; bag[k]=t; } }
             level.bag=bag;
@@ -9927,6 +9980,7 @@ const RunnerGame = (() => {
         level.lastType=type;
         level._spots=[];
         if(type==='crumble') addCrumbleChunk(level,cursor,tier);
+        else if(type==='ice') addIceChunk(level,cursor,tier);
         else if(type==='gd') addGdChunk(level,cursor,tier);
         else if(type==='wall') addWallChunk(level,cursor,tier);
         else if(type==='corridor') addCorridorChunk(level,cursor,tier);
@@ -10008,6 +10062,44 @@ const RunnerGame = (() => {
         for(let cx=gx2+72; cx<gx2+len2-60; cx+=160) if(Math.random()<0.6) addCoinSeg(level,cx,422);
         level._spots.push([gx2+Math.min(len2-70,180),404]);
         level.nextX=gx2+len2; return level.nextX;
+    }
+    function addIceChunk(level,x0,tier){
+        /* Reine Eis-Block-Passage: nur Plattformen in der Luft, kein Boden */
+        const n=clamp(6+Math.floor(tier*0.5),6,9);
+        const w=clamp(68-Math.floor(tier*1.8),54,68);
+        let prevRight=x0, prevY=GROUND_Y, up=true;
+        for(let i=0;i<n;i++){
+            const gap=rand(52,68);
+            const px=prevRight+gap;
+            let py;
+            if(i===0) py=410;
+            else{
+                let delta=up?-rand(38,52):rand(34,50);
+                let cand=prevY+delta;
+                if(cand<300){ cand=prevY+rand(34,50); up=false; }
+                else if(cand>414){ cand=prevY-rand(38,52); up=true; }
+                else up=!up;
+                py=cand;
+            }
+            addPlatSeg(level,px,py,w,'plat');
+            addCoinSeg(level,px+w/2,py-36);
+            if(Math.random()<0.4) addCoinSeg(level,px+w/2,py-60);
+            level._spots.push([px+w/2,py-38]);
+            prevRight=px+w; prevY=py;
+        }
+        const gx=prevRight+rand(64,88);
+        const gLen=rand(380,500)+Math.min(140,tier*14);
+        pushGroundSeg(level,gx,gx+gLen);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        if(tier>=2 && Math.random()<0.7){
+            const range=Math.min(150,gLen*0.36);
+            const hx=gx+gLen*0.62;
+            addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18,sp:rand(1.25,1.6)*speedMul,ph:rand(0,6.28)});
+        }
+        for(let cx=gx+70; cx<gx+gLen-60; cx+=155) if(Math.random()<0.6) addCoinSeg(level,cx,422);
+        level._spots.push([gx+Math.min(gLen-70,180),404]);
+        level.nextX=gx+gLen; return level.nextX;
     }
     function addGdChunk(level,x0,tier){
         const n=clamp(7+Math.floor(tier*0.7),7,9);
@@ -10198,7 +10290,7 @@ const RunnerGame = (() => {
     function resetRun(){
         level=(gameMode==='endless') ? buildEndlessLevel() : buildLevel();
         elapsed=0; deaths=0; hp=3; finished=false; savedLocal=false; savedGlobal=false; aiReason='';
-        endlessNewBest=false; endlessMaxDist=0;
+        endlessNewBest=false; endlessMaxDist=0; lastEndlessBreakdown=null;
         jumpHeld=false; jumpBuf=0; coyote=0; shake=0; flash=0; particles=[]; keys={};
         coinsGot=0; combo=0; comboTimer=0; comboMax=0; coinPoints=0; popups=[]; runSamples=[]; sampleNext=0; dustTimer=0; lastFinish=null;
         if(level && level.coins) for(const c of level.coins) c.taken=false;
@@ -10213,7 +10305,7 @@ const RunnerGame = (() => {
         player={x:cp.x, y:cp.y, w:20, h:32, vx:0, vy:0, onGround:true, face:1, anim:0, invuln:0};
         grinchX=player.x-GRINCH_GAP; backTime=0;
         camX=0;
-        _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:'',tier:''};
+        _hud={time:'',fails:'',coins:'',combo:'',best:'',bestLbl:'',hp:-1,grinch:'',tier:''};
         bannerText=''; bannerLife=0; _lastTier=0;
         renderStats();
         updateHud();
@@ -10261,8 +10353,8 @@ const RunnerGame = (() => {
         guardTick();
         if(!running) return;
         if(level.endless){
-            const tr=tierForX(player.x);
-            if(tr>_lastTier){ _lastTier=tr; bannerText='STUFE '+tr+' · '+tierLabel(tr); bannerLife=2.6; }
+            const tr=passageForX(player.x);
+            if(tr>_lastTier){ _lastTier=tr; bannerText='PASSAGE '+tr; bannerLife=2.4; }
         }
         if(bannerLife>0) bannerLife=Math.max(0, bannerLife-dt);
         if(flash>0) flash=Math.max(0,flash-dt*2.4);
@@ -10359,7 +10451,7 @@ const RunnerGame = (() => {
                 else { coinPoints+=200; popups.push({x:lf.x,y:lf.y,text:'+200',life:.9,max:.9,c:'#5fd38a'}); burst(lf.x,lf.y,'#5fd38a',8); }
             }
         }
-        if(!level.endless && elapsed>=sampleNext && runSamples.length<4000){ runSamples.push([Math.round(elapsed*100)/100, Math.round(p.x), Math.round(p.y), p.face]); sampleNext=elapsed+0.05; }
+        if(elapsed>=sampleNext && runSamples.length<5000){ runSamples.push([Math.round(elapsed*100)/100, Math.round(p.x), Math.round(p.y), p.face]); sampleNext=elapsed+0.08; }
         /* Grinch-Verfolger: jagt von links, Rückwärtslaufen maximal 2 Sekunden */
         if(dir<0){
             backTime+=dt;
@@ -10705,11 +10797,18 @@ const RunnerGame = (() => {
             c.restore();
         }
         if(grinchX+70>left && grinchX-70<right) drawGrinch(c, grinchX, GROUND_Y, t, (player?player.x-grinchX:999)<190);
-        if(ghost && !level.endless && !finished && elapsed <= (ghost.time||0)+0.15){
-            const g=ghostAt(elapsed);
+        const ghObj = level.endless ? globalGhost : ghost;
+        if(ghObj && ghObj.samples && ghObj.samples.length>1 && !finished){
+            const g=ghostAt(ghObj, elapsed);
             if(g){
                 c.save(); c.globalAlpha=.3; c.translate(Math.round(g[1]),Math.round(g[2])); c.scale(g[3]||1,1);
                 drawGuy(c, Math.floor(t*9)%2===0?'run1':'run2'); c.restore(); c.globalAlpha=1;
+                if(level.endless){
+                    c.save(); c.font='bold 10px ui-monospace, Consolas, monospace'; c.textAlign='center';
+                    c.fillStyle='rgba(8,14,30,.75)'; c.fillText('👑 #1 '+(ghObj.name||''), Math.round(g[1])+1, Math.round(g[2])-41);
+                    c.fillStyle='#ffd166'; c.fillText('👑 #1 '+(ghObj.name||''), Math.round(g[1]), Math.round(g[2])-42);
+                    c.restore();
+                }
             }
         }
         for(const q of particles){ c.globalAlpha=Math.max(0,Math.min(1,q.life/q.max)); c.fillStyle=q.c; c.fillRect(q.x-2,q.y-2,4,4); }
@@ -10759,7 +10858,7 @@ const RunnerGame = (() => {
             c.strokeStyle='#ffd166'; c.lineWidth=2; c.strokeRect(viewW/2-tw/2-18, 40, tw+36, 38);
             c.fillStyle='#ffd166'; c.fillText(bannerText, viewW/2, 57);
             c.font='600 11px ui-monospace, Consolas, monospace'; c.fillStyle='#eaf4ff';
-            c.fillText('SCHNELLER · HÄRTER · LÄNGER', viewW/2, 72);
+            c.fillText('KONSTANTE SCHWIERIGKEIT · NEUE PASSAGEN', viewW/2, 72);
             c.restore();
         }
         if(player){
@@ -10836,7 +10935,8 @@ const RunnerGame = (() => {
         resetRun();
         stats.runs=(stats.runs||0)+1; saveStats(); renderStats();
         guardSession=newGuardSession();
-        guardTokenPromise=requestGuardToken();
+        guardToken=null;
+        guardTokenPromise=gameMode==='endless' ? requestGuardToken() : Promise.resolve(null);
         running=true; paused=false; last=0; finished=false;
         if(overlay){ overlay.classList.remove('on'); overlay.innerHTML=''; }
         if(pauseBtn){ pauseBtn.disabled=false; pauseBtn.textContent='Pause'; }
@@ -10873,8 +10973,9 @@ const RunnerGame = (() => {
             stats.totalCoins=(stats.totalCoins||0)+coinsGot;
             stats.bestCombo=Math.max(stats.bestCombo||0, comboMax);
             if(gameMode==='endless'){
-                endlessMaxDist=Math.round(player.x/40);
-                if(!stats.endlessBest || elapsed>stats.endlessBest){ stats.endlessBest=Math.round(elapsed*10)/10; endlessNewBest=true; }
+                lastEndlessBreakdown=endlessBreakdown();
+                endlessMaxDist=lastEndlessBreakdown.distM;
+                if(!stats.endlessBest || lastEndlessBreakdown.score>stats.endlessBest){ stats.endlessBest=lastEndlessBreakdown.score; endlessNewBest=true; }
             }
             saveStats(); renderStats();
         }
@@ -10882,6 +10983,19 @@ const RunnerGame = (() => {
         showGameOver();
     }
     function scoreFor(time, dn){ return Math.min(199999, Math.max(1, Math.round(100000 - time*100 - dn*250 + (coinPoints||0)))); }
+    /* Endlos-Punkte: mehrere Mechaniken zählen (Distanz, Kugeln, Combo, Passagen) minus Fehler */
+    function endlessBreakdown(){
+        const px=player?player.x:60;
+        const distM=Math.max(0, Math.round((px-60)/40));
+        const passages=Math.max(0, passageForX(px)-1);
+        const distPts=distM*10;
+        const coinPts=(coinsGot|0)*75;
+        const comboPts=(comboMax|0)*200;
+        const passPts=passages*300;
+        const failPen=(deaths|0)*150;
+        const score=Math.max(1, Math.round(distPts+coinPts+comboPts+passPts-failPen));
+        return { score, distM, passages, coins:coinsGot|0, comboMax:comboMax|0, deaths:deaths|0, distPts, coinPts, comboPts, passPts, failPen };
+    }
     function showStart(){
         if(!overlay) return;
         guardSession=newGuardSession();
@@ -10898,8 +11012,8 @@ const RunnerGame = (() => {
             <button class="b" id="rn-start">🏁 Kurs starten</button>
             <button class="b" id="rn-endless">♾️ Endlosmodus</button>
           </div>
-          <p class="mut" style="font-size:.78rem;margin:10px 0 0">Endlosmodus: Kein Ziel – der Kurs wächst endlos, wird immer schneller &amp; dichter und enthält Luft-Parcours wie in Geometry Dash. <b>Leben-Powerups</b> erscheinen zufällig (+1 Herz, bis 5).</p>
-          <p class="mut" style="font-size:.78rem;margin:8px 0 0">3 Leben · Checkpoints · 134 Kugeln &amp; Combo · Bestzeit-Geist · Medaillen S–C · Grinch-Verfolger (max. 2 s rückwärts) · Globale Wochen-Bestenliste (schnellste Zeit) · KI-/Bot-Läufe werden nicht gespeichert</p>
+          <p class="mut" style="font-size:.78rem;margin:10px 0 0"><b>Kursmodus:</b> Festes Ziel – hier lernst du das Spiel, trainierst deinen Bestzeit-Geist und holst Medaillen (lokal). <b>Endlosmodus:</b> Kein Ziel, <b>konstante Schwierigkeit auf Kurs-Endniveau</b>, endlose neue &amp; lange Passagen inklusive reiner Eis-Block- und Geometry-Dash-Luftparcours. Dort läuft die <b>globale Wochen-Bestenliste</b>: Punkte aus Distanz, Kugeln, Combo und Passagen – Preise Platz 1 3 Mio., Platz 2 2 Mio., Platz 3 1 Mio. Silver. Der <b>globale Platz-1-Geist</b> läuft als Geist mit (täglich aktualisiert). Leben-Powerups sind selten.</p>
+          <p class="mut" style="font-size:.78rem;margin:8px 0 0">3 Leben (max. 5 mit seltenen Powerups) · Checkpoints · Kugeln &amp; Combo · Grinch mit konstanter Geschwindigkeit (max. 2 s rückwärts) · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
         overlay.classList.add('on');
         if(pauseBtn) pauseBtn.disabled=true;
@@ -10908,23 +11022,41 @@ const RunnerGame = (() => {
         if(!overlay) return;
         guardSession=newGuardSession(); guardBlockedShown=false;
         const endless=gameMode==='endless';
-        const dist=Math.round((player?player.x:0)/40);
+        let prev=''; try{ prev=localStorage.getItem(LS_NAME)||''; }catch(e){}
+        let bd=null;
+        if(endless) bd=lastEndlessBreakdown||endlessBreakdown();
         const info=endless
-            ? `· ${deaths} Fehler · ${coinsGot} Kugeln · ${dist} m`
+            ? `· ${deaths} Fehler · ${coinsGot} Kugeln · ${bd.distM} m`
             : `· ${deaths} Fehler · ${coinsGot}/${level.coins.length} Münzen · Checkpoint ${cpIdx+1}/${level.checkpoints.length}`;
-        const newBest=endless && endlessNewBest ? '<div class="rn-pb">🏆 Neue Endlos-Bestzeit!</div>' : '';
+        const newBest=endless && endlessNewBest ? '<div class="rn-pb">🏆 Neue Endlos-Bestleistung!</div>' : '';
+        const brk=endless ? `<div class="rn-run-stats">
+            <span>Punkte <b>${fmtPts(bd.score)}</b></span>
+            <span>Distanz <b>${bd.distM} m (+${fmtPts(bd.distPts)})</b></span>
+            <span>Kugeln <b>${bd.coins} (+${fmtPts(bd.coinPts)})</b></span>
+            <span>Combo <b>×${Math.max(1,bd.comboMax)} (+${fmtPts(bd.comboPts)})</b></span>
+            <span>Passagen <b>${bd.passages} (+${fmtPts(bd.passPts)})</b></span>
+            <span>Fehler <b>${bd.deaths} (−${fmtPts(bd.failPen)})</b></span>
+          </div>` : '';
+        const saveBlock=endless
+            ? (aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
+              : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">In Bestenliste speichern</button></div><p class="dg-msg mut" id="rn-msg">Punkte = Distanz×10 + Kugeln×75 + Combo×200 + Passagen×300 − Fehler×150. Speichere deinen Lauf in der globalen Endlos-Bestenliste.</p>`)
+            : '';
         overlay.innerHTML=`<div class="dg-over dg-over-go">
           <span class="dg-eyebrow">${endless?'Endlosmodus beendet':'Lauf beendet'}</span>
           <h3 class="dg-go-title">Game Over</h3>
-          <div class="dg-go-score"><b>${elapsed.toFixed(1)}</b><span>s</span><em>${info}</em></div>
+          <div class="dg-go-score"><b>${endless?fmtPts(bd.score):elapsed.toFixed(1)}</b><span>${endless?'Punkte':'s'}</span><em>${endless?('· '+elapsed.toFixed(1)+' s '+info):info}</em></div>
           ${newBest}
-          <p>${endless?'Der Endlos-Kurs wird immer härter – wie weit kommst du beim nächsten Mal?':'Alle Leben verloren – dein Bestzeit-Geist wartet schon.'} Tipp: Mit <b>R</b> startest du sofort neu.</p>
+          ${brk}
+          ${saveBlock}
+          <p>${endless?'Der Endlos-Kurs bleibt konstant hart – wie weit kommst du beim nächsten Mal?':'Alle Leben verloren – dein Bestzeit-Geist wartet schon.'} Tipp: Mit <b>R</b> startest du sofort neu.</p>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
             <button class="b" id="rn-restart">Nochmal (R)</button>
             ${endless?'<button class="b" id="rn-switch-course">🏁 Kursmodus</button>':'<button class="b" id="rn-switch-endless">♾️ Endlosmodus</button>'}
           </div>
         </div>`;
         overlay.classList.add('on');
+        const inp=overlay.querySelector('#rn-name');
+        if(inp) inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); saveRun(); } });
     }
     function showFinish(){
         if(!overlay) return;
@@ -10944,7 +11076,7 @@ const RunnerGame = (() => {
           <div class="dg-go-score"><b id="rn-final-time">${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · ${coinsGot}/${totalCoins} Münzen · Combo max ×${Math.max(1,comboMax)}</em></div>
           ${delta}
           ${aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
-            : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">Speichern</button></div><p class="dg-msg mut" id="rn-msg">Trag deine Bestzeit in die globale Wochen-Bestenliste ein.</p>`}
+            : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">Kurs-Bestzeit speichern</button></div><p class="dg-msg mut" id="rn-msg">Speichert deine Bestzeit lokal und aktualisiert deinen Bestzeit-Geist. Die globale Bestenliste läuft im Endlosmodus.</p>`}
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
             <button class="b" id="rn-restart">Nochmal (R)</button>
             <button class="b" id="rn-switch-endless">♾️ Endlosmodus</button>
@@ -10955,31 +11087,40 @@ const RunnerGame = (() => {
         if(inp) inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); saveRun(); } });
     }
     async function saveRun(){
-        if(aiReason || savedGlobal || !overlay) return;
+        if(aiReason || !overlay) return;
         const inp=overlay.querySelector('#rn-name');
         const name=(inp?inp.value:'').trim()||'Gast';
-        const sc=scoreFor(elapsed, deaths);
-        if(!savedLocal){
+        const msg=overlay.querySelector('#rn-msg');
+        const btn=overlay.querySelector('#rn-save');
+        if(gameMode!=='endless'){
+            if(savedLocal) return;
             try{ localStorage.setItem(LS_NAME,name); }catch(e){}
             savedLocal=true;
-            saveScore(name, elapsed, sc, deaths, coinsGot, comboMax);
+            saveScore(name, elapsed, scoreFor(elapsed, deaths), deaths, coinsGot, comboMax);
             updateHud();
+            if(inp) inp.disabled=true;
+            if(btn) btn.disabled=true;
+            if(msg) msg.textContent='Lokal gespeichert & Bestzeit-Geist aktualisiert – die globale Bestenliste läuft im Endlosmodus.';
+            return;
         }
-        await submitGlobal(name, sc);
+        if(savedGlobal) return;
+        if(!savedLocal){ try{ localStorage.setItem(LS_NAME,name); }catch(e){} savedLocal=true; }
+        await submitGlobal(name);
     }
-    async function submitGlobal(name, sc){
+    async function submitGlobal(name){
         if(aiReason || savedGlobal) return;
         const msg=overlay?overlay.querySelector('#rn-msg'):null;
         const btn=overlay?overlay.querySelector('#rn-save'):null;
         const inp=overlay?overlay.querySelector('#rn-name'):null;
-        if(!RUNNER_ENDPOINT){
+        const bd=lastEndlessBreakdown||endlessBreakdown();
+        if(!ENDLESS_ENDPOINT){
             savedGlobal=true;
             if(msg) msg.textContent='Lokal gespeichert – globale Bestenliste nicht konfiguriert.';
             if(btn) btn.disabled=true; if(inp) inp.disabled=true;
             return;
         }
         if(btn) btn.disabled=true;
-        if(msg) msg.textContent='Wird in der globalen Bestenliste gespeichert …';
+        if(msg) msg.textContent='Wird in der globalen Endlos-Bestenliste gespeichert …';
         const token=guardToken || (guardTokenPromise ? await guardTokenPromise : null);
         guardToken=token;
         if(!token){
@@ -10988,7 +11129,7 @@ const RunnerGame = (() => {
             return;
         }
         try{
-            const res=await fetch(RUNNER_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name, score:Math.floor(sc), time:Math.round(elapsed*10)/10, token, guard:guardTelemetry()})});
+            const res=await fetch(ENDLESS_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name, score:Math.floor(bd.score), time:Math.round(elapsed*10)/10, distance:bd.distM, coins:bd.coins, combo:bd.comboMax, passages:bd.passages, deaths:bd.deaths, token, guard:guardTelemetry(), ghost: runSamples.slice(0,3000)})});
             const data=await res.json().catch(()=>null);
             if(!res.ok || !data || !data.ok){
                 const reason=data&&(data.hint||data.error)?(data.hint||data.error):('HTTP '+res.status);
@@ -11004,12 +11145,13 @@ const RunnerGame = (() => {
             if(btn) btn.disabled=true;
             if(msg){
                 const r=data.rank?' – global Platz '+data.rank:'';
-                msg.textContent=(data.saved?'Gespeichert':'Deine Wochenbestzeit steht bereits')+r+'.';
+                msg.textContent=(data.saved?'Gespeichert':'Deine Wochenbestleistung steht bereits')+r+'.';
             }
+            if(data.rank===1) loadGlobalGhost(true);
             updateHud();
         }catch(e){
             if(btn) btn.disabled=false;
-            if(msg) msg.textContent='Lokal gespeichert – global fehlgeschlagen ('+String(e&&e.message||e)+'). Nochmal versuchen.';
+            if(msg) msg.textContent='Global fehlgeschlagen ('+String(e&&e.message||e)+'). Nochmal versuchen.';
         }
     }
     function togglePause(){
@@ -11129,7 +11271,7 @@ const RunnerGame = (() => {
         onResize();
         resetRun();
         globalErr='';
-        renderLocal(); renderGlobal(); loadGlobal();
+        renderLocal(); renderGlobal(); loadGlobal(); loadGlobalGhost();
         if(countTimer) clearInterval(countTimer);
         countTimer=setInterval(updateCountdown, 1000);
         showStart();
