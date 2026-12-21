@@ -12,6 +12,17 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-21 – Pixel Runner: Grinch-Verfolger (Rückwärts max. 2 s) (App `2026-12-21-9`, Worker unverändert `2026-12-21-2`)
+
+- **Grinch-Verfolger von links:** großes grünes Weihnachtsmonster (Pixel-/Canvas-Optik: gestapelter Fellkörper, greifende Arme mit Krallen, spitze Ohren, gelb/rot leuchtende Augen, Grinsen mit Zähnen, schiefe Weihnachtsmütze, roter Schal, Laufanimation, Wut-Aura bei Nähe) jagt den Spieler dauerhaft von links. Start 300 px hinter dem Spieler; nach Respawn/Checkpoint ebenfalls 300 px zurückgesetzt.
+- **Rückwärts-Limit (max. 2 s):** `backTime` zählt beim Halten von links (`dir<0`), zerfällt sonst schnell; ab **2,0 s** erwischt der Grinch den Spieler → `hitPlayer('grinch')` (1 Herz weg, Respawn am letzten Checkpoint). Während des Rückwärtslaufens spiegelt der Grinch die Bewegung fast mit (Tempo `vx*0.98`), sodass er nicht einfach überrannt werden kann; physischer Kontakt (`Grinch vorn` vs. Spieler-Rechteck) kostet ebenfalls ein Herz.
+- **Vorwärts-Druck:** Der Grinch läuft mit 190 px/s, beschleunigt bei Abstand > 320 px (bis 280 px/s, Gleichgewichtsabstand ~389 px) – wer stehen bleibt, wird nach ca. 2 s eingeholt; Kamera rückt näher nach links (`viewW*.44`), damit der Verfolger sichtbar bleibt; bei Offscreen-Abstand erscheinen leuchtende Augen + roter Warnbalken am linken Rand.
+- **Feedback:** HUD-Warnung `#rn-grinch-warn` im Stage-Bereich („👹 Rückwärts nur kurz: 1,1 / 2,0 s“, „👹 Grinch holt auf!“, „👹 Grinch direkt hinter dir!“), rote Rand-Vignette bei Rückwärtsfahrt/Gefahr; Start-Overlay nennt den Grinch-Verfolger als eigenen Chip; `updateHud()` cached auch den Grinch-Text.
+- **Auswirkung auf Volle Punktzahl:** Münzen hinter dem Spieler sind nur noch kurz einsammelbar (max. 2 s rückwärts), Stillstehen zum Timing ist riskant – Perfekt-Wertung (0 Fehler & ≥ 75 % der 104 Kugeln) und Bestzeiten werden dadurch deutlich anspruchsvoller.
+- **Version:** `app-version` + `version.json` = `2026-12-21-9`; Worker unverändert `2026-12-21-2` (Zwischenablage bleibt aktuell).
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-21_vor-grinch_index.html` (+ `…_version.json`), danach `Backups/THE-FALLEN_2026-12-21_grinch_index.html` (+ `…_version.json`).
+- **Tests:** Inline-JS OK; Headless-Chrome (Admin-Test): Grinch erscheint links hinter dem läuferischen Charakter (Screenshot), Warnung „Grinch holt auf!“; 1,1 s Rückwärtslauf zeigt „Rückwärts nur kurz: 1.1 / 2,0 s“; nach > 2 s Rückwärtslauf `Fehler = 1` (Respawn, Grinch zurückgesetzt); öffentlich weiterhin gesperrt bis 22.12.2026 12:00.
+
 ### 2026-12-21 – Pixel Runner: Weihnachts-/Winter-Optik, Performance-Fixes & längerer, schwererer Kurs (App `2026-12-21-8`, Worker unverändert `2026-12-21-2`)
 
 - **Weihnachts-/Winter-Optik (Canvas + Charakter + Umwelt):**

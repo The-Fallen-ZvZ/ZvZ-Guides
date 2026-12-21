@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-21-8">
+<meta name="app-version" content="2026-12-21-9">
 <script>
 (function(){
     try{
@@ -742,6 +742,9 @@ body.dodge-active .dg-modal-overlay{backdrop-filter:none;background:rgba(2,5,10,
 .rn-run-stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px;font-size:.78rem;color:var(--mut)}
 .rn-run-stats span{padding:2px 9px;border:1px solid var(--ln);border-radius:999px;background:#ffffff08}
 .rn-run-stats b{color:var(--fg)}
+.rn-grinch-warn{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:none;padding:4px 12px;border-radius:999px;border:1px solid #ff6b6b88;background:rgba(20,6,10,.84);color:#ffb3b3;font-size:.78rem;font-weight:700;letter-spacing:.02em;z-index:3;white-space:nowrap;pointer-events:none}
+.rn-grinch-warn.on{display:block;animation:rnGrinchPulse .55s ease-in-out infinite alternate}
+@keyframes rnGrinchPulse{from{box-shadow:0 0 0 0 #ff6b6b00}to{box-shadow:0 0 16px 1px #ff6b6b88}}
 .rn-touch{display:none;gap:8px;justify-content:space-between;margin:10px 0 0;user-select:none;-webkit-user-select:none}
 .rn-touch .rn-tbtn{flex:1;min-height:48px;font-size:1.25rem;touch-action:none}
 .rn-touch .rn-tjump{flex:1.35}
@@ -9430,6 +9433,7 @@ function runnerGameMarkup(){
   </div>
   <div class="dg-stage">
     <canvas id="rn-canvas" tabindex="0" aria-label="Pixel Runner: Jump-&-Run-Kurs"></canvas>
+    <div class="rn-grinch-warn" id="rn-grinch-warn" aria-live="polite"></div>
     <div class="dg-overlay" id="rn-overlay"></div>
   </div>
   <div class="dg-help"><span><b>A/D</b> oder <b>←/→</b> laufen</span><span><b>W/↑/Leertaste</b> springen (halten = höher)</span><span><b>R</b> Neustart</span><span><b>Esc</b> Pause</span></div>
@@ -9492,11 +9496,12 @@ const RunnerGame = (() => {
     let player=null, camX=0, keys={}, jumpHeld=false, jumpBuf=0, coyote=0, shake=0, flash=0;
     let level=null, cpIdx=0, particles=[];
     let coinsGot=0, combo=0, comboTimer=0, comboMax=0, coinPoints=0, popups=[], ghost=null, runSamples=[], sampleNext=0, dustTimer=0;
+    let grinchX=0, backTime=0;
     let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null};
     let lastFinish=null;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
-    let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1};
+    let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:''};
     let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
     let guardState=null, guardSession=null, guardToken=null, guardTokenPromise=null, guardBlockedShown=false;
 
@@ -9652,6 +9657,14 @@ const RunnerGame = (() => {
         const cbs=combo>1?('×'+combo):'–';
         if(_hud.combo!==cbs){ _hud.combo=cbs; const cb=document.getElementById('rn-combo'); if(cb){ cb.textContent=cbs; cb.classList.toggle('on', combo>1); } }
         if(_hud.hp!==hp){ _hud.hp=hp; const li=document.getElementById('rn-lives'); if(li) li.innerHTML=[0,1,2].map(i=>`<span class="dg-heart${i<hp?' on':''}">♥</span>`).join(''); }
+        let gw='';
+        if(player){
+            const gap=player.x-grinchX;
+            if(backTime>0.05) gw='👹 Rückwärts nur kurz: '+Math.min(2,backTime).toFixed(1)+' / 2,0 s';
+            else if(gap<150) gw='👹 Grinch direkt hinter dir!';
+            else if(gap<240) gw='👹 Grinch holt auf!';
+        }
+        if(_hud.grinch!==gw){ _hud.grinch=gw; const gwe=document.getElementById('rn-grinch-warn'); if(gwe){ gwe.textContent=gw; gwe.classList.toggle('on', !!gw); } }
         if(pauseBtn) pauseBtn.disabled=!running;
     }
 
@@ -9850,7 +9863,9 @@ const RunnerGame = (() => {
         guardState=newGuardState();
         const cp=level.checkpoints[0];
         player={x:cp.x, y:cp.y, w:20, h:32, vx:0, vy:0, onGround:true, face:1, anim:0, invuln:0};
+        grinchX=player.x-300; backTime=0;
         camX=0;
+        _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:''};
         renderStats();
         updateHud();
     }
@@ -9880,14 +9895,15 @@ const RunnerGame = (() => {
     }
     function hitPlayer(cause){
         if(!running || player.invuln>0) return;
-        hp--; deaths++; shake=Math.max(shake,12); flash=1; combo=0; comboTimer=0; jumpHeld=false;
+        hp--; deaths++; shake=Math.max(shake,12); flash=1; combo=0; comboTimer=0; jumpHeld=false; backTime=0;
         burst(player.x, player.y-16, '#ff6b5a', 14);
         if(hp<=0){ endRun(false); return; }
         const cp=level.checkpoints[cpIdx];
         player.x=cp.x; player.y=cp.y; player.vx=0; player.vy=0; player.onGround=true; player.invuln=1.3;
+        grinchX=cp.x-300; backTime=0;
         if(level && level.plats) for(const pl of level.plats){ if(pl.kind==='crumble'){ pl.gone=false; pl.timer=0.55; } }
         jumpHeld=false; jumpBuf=0; coyote=0; keys={};
-        camX=clamp(player.x - viewW*.36, 0, Math.max(0, level.endX - viewW));
+        camX=clamp(player.x - viewW*.44, 0, Math.max(0, level.endX - viewW));
         updateHud();
     }
     function update(dt){
@@ -9974,12 +9990,24 @@ const RunnerGame = (() => {
             }
         }
         if(elapsed>=sampleNext && runSamples.length<4000){ runSamples.push([Math.round(elapsed*100)/100, Math.round(p.x), Math.round(p.y), p.face]); sampleNext=elapsed+0.05; }
+        /* Grinch-Verfolger: jagt von links, Rückwärtslaufen maximal 2 Sekunden */
+        if(dir<0){
+            backTime+=dt;
+            if(backTime>=2 && p.invuln<=0){ hitPlayer('grinch'); if(!running) return; }
+        } else {
+            backTime=Math.max(0, backTime-dt*4);
+        }
+        const gap=p.x-grinchX;
+        let gs = gap>320 ? Math.min(280, 190+(gap-320)*0.65) : 190;
+        if(dir<0 && p.vx<0) gs=p.vx*0.98;
+        grinchX += gs*dt;
+        if(p.invuln<=0 && p.x+p.w/2 > grinchX-34 && p.x-p.w/2 < grinchX+44 && p.y > GROUND_Y-96 && p.y-p.h < GROUND_Y){ hitPlayer('grinch'); if(!running) return; }
         for(let i=0;i<level.checkpoints.length;i++){
             const cp=level.checkpoints[i];
             if(i>cpIdx && p.x>=cp.x){ cpIdx=i; flash=Math.max(flash,.45); }
         }
         if(!finished && p.x>=level.finish.x){ finishRun(); return; }
-        const target=clamp(p.x - viewW*.36, 0, Math.max(0, level.endX - viewW));
+        const target=clamp(p.x - viewW*.44, 0, Math.max(0, level.endX - viewW));
         camX += (target-camX)*Math.min(1, dt*7);
         if(camX<0) camX=0;
     }
@@ -10094,6 +10122,54 @@ const RunnerGame = (() => {
         drawGuy(c, frame);
         c.restore();
     }
+    function drawGrinch(c, x, baseY, t, close){
+        const bob=Math.sin(t*10)*2;
+        const shakeX=close?Math.sin(t*48)*1.2:0;
+        x+=shakeX;
+        c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x,baseY-2,34,8,0,0,Math.PI*2); c.fill();
+        // Beine mit Laufanimation
+        const legA=Math.sin(t*10)*5;
+        c.fillStyle='#1f5e28'; c.fillRect(x-18,baseY-24+legA,14,24); c.fillRect(x+4,baseY-24-legA,14,24);
+        c.fillStyle='#163b1d'; c.fillRect(x-23,baseY-6+legA,20,6); c.fillRect(x+3,baseY-6-legA,20,6);
+        // Großer grüner Körper (gestapelte Fell-Rechtecke)
+        const bodyCols=['#2f7d32','#2f7d32','#358a38','#358a38','#2f7d32','#2a6e2d','#245f28'];
+        const widths=[30,38,46,52,54,50,42];
+        for(let i=0;i<widths.length;i++){
+            const y=baseY-22-i*11+bob*0.3;
+            c.fillStyle=bodyCols[i]; c.fillRect(x-widths[i]/2, y-11, widths[i], 12);
+        }
+        c.fillStyle='#4c9b4b'; c.beginPath(); c.ellipse(x-2,baseY-48+bob*.3,17,22,0,0,Math.PI*2); c.fill();
+        // Greifende Arme nach rechts
+        const reach=Math.sin(t*8)*4;
+        c.fillStyle='#2a6e2d';
+        c.fillRect(x+16, baseY-62+bob*.3, 30+reach, 12);
+        c.fillRect(x+16, baseY-44+bob*.3, 24-reach*.5, 10);
+        c.fillStyle='#e8f0d8';
+        for(let k=0;k<3;k++){ c.fillRect(x+44+reach+k*5, baseY-64+bob*.3, 3, 7); c.fillRect(x+40-reach*.5+k*5, baseY-46+bob*.3, 3, 6); }
+        // Kopf
+        const hx=x+10, hy=baseY-96+bob*.5;
+        c.fillStyle='#2f7d32'; c.beginPath(); c.ellipse(hx,hy,25,22,0,0,Math.PI*2); c.fill();
+        c.beginPath(); c.moveTo(hx-22,hy-8); c.lineTo(hx-32,hy-26); c.lineTo(hx-10,hy-18); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(hx+18,hy-12); c.lineTo(hx+30,hy-28); c.lineTo(hx+8,hy-20); c.closePath(); c.fill();
+        c.fillStyle='#4c9b4b'; c.beginPath(); c.ellipse(hx+6,hy+2,16,14,0,0,Math.PI*2); c.fill();
+        // Leuchtende Augen (gelb, bei Nähe rot)
+        const eyeCol=close?'#ff4d4d':'#ffe066';
+        c.fillStyle=eyeCol; c.fillRect(hx+2,hy-6,8,7); c.fillRect(hx+16,hy-6,8,7);
+        c.fillStyle='#1a1a1a'; c.fillRect(hx+6,hy-4,3,4); c.fillRect(hx+20,hy-4,3,4);
+        // Grinsen mit Zähnen
+        c.fillStyle='#0e2a14'; c.beginPath(); c.ellipse(hx+12,hy+8,12,5,0,0,Math.PI); c.fill();
+        c.fillStyle='#f8fafc'; for(let k=0;k<4;k++) c.fillRect(hx+3+k*6,hy+8,4,4);
+        // Weihnachtsmütze schief
+        c.fillStyle='#e03131';
+        c.beginPath(); c.moveTo(hx-18,hy-16); c.lineTo(hx+6,hy-38); c.lineTo(hx+22,hy-22); c.lineTo(hx+8,hy-16); c.closePath(); c.fill();
+        c.fillStyle='#f8fafc'; c.fillRect(hx-20,hy-22,34,7); c.beginPath(); c.arc(hx+6,hy-40,5,0,Math.PI*2); c.fill();
+        // Roter Schal
+        c.fillStyle='#c92a2a'; c.fillRect(x-18, baseY-72+bob*.3, 38, 8); c.fillRect(x-22, baseY-70+bob*.3, 8, 24);
+        if(close){
+            c.fillStyle='rgba(255,70,70,'+(0.10+0.06*Math.sin(t*9)).toFixed(2)+')';
+            c.beginPath(); c.arc(hx+4,hy,54,0,Math.PI*2); c.fill();
+        }
+    }
     function drawWorld(c, t){
         ensurePatterns(c);
         const left=camX-80, right=camX+viewW+80;
@@ -10203,6 +10279,7 @@ const RunnerGame = (() => {
             c.beginPath(); c.arc(0,0,4,0,Math.PI*2); c.fillStyle='#ff5a5a'; c.fill();
             c.restore();
         }
+        if(grinchX+70>left && grinchX-70<right) drawGrinch(c, grinchX, GROUND_Y, t, (player?player.x-grinchX:999)<190);
         if(ghost && !finished && elapsed <= (ghost.time||0)+0.15){
             const g=ghostAt(elapsed);
             if(g){
@@ -10229,6 +10306,18 @@ const RunnerGame = (() => {
         c.translate(-Math.round(camX),0);
         drawWorld(c, elapsed);
         c.restore();
+        if(player && grinchX - camX < 30){
+            const a=0.5+0.35*Math.sin(elapsed*8);
+            c.fillStyle=`rgba(255,70,70,${(a*.55).toFixed(2)})`; c.fillRect(4,GROUND_Y-96,7,88);
+            c.fillStyle='#ffd166'; c.fillRect(14,GROUND_Y-82,7,7); c.fillRect(28,GROUND_Y-82,7,7);
+            c.fillStyle='#c92a2a'; c.fillRect(16,GROUND_Y-80,3,3); c.fillRect(30,GROUND_Y-80,3,3);
+        }
+        if(player && (backTime>0.05 || player.x-grinchX<160)){
+            const danger = backTime>0.05 ? Math.min(1, backTime/2) : 0.35;
+            const a = 0.10 + danger*0.25*(0.7+0.3*Math.sin(elapsed*9));
+            c.fillStyle=`rgba(210,30,40,${a.toFixed(3)})`;
+            c.fillRect(0,0,viewW,8); c.fillRect(0,VH-8,viewW,8); c.fillRect(0,0,8,VH); c.fillRect(viewW-8,0,8,VH);
+        }
         for(const f of flakes){
             if(f.layer<.65) continue;
             const x=((f.x + elapsed*f.vx*1.4)%(viewW+20)+(viewW+20))%(viewW+20)-10;
@@ -10355,11 +10444,11 @@ const RunnerGame = (() => {
         overlay.innerHTML=`<div class="dg-over">
           <span class="dg-eyebrow">Albion · Pixel Runner</span>
           <h3>Der Jump-&-Run-Kurs</h3>
-          <p>Lauf von links nach rechts, springe über Gräben und Stacheln, weiche den Sägeblättern aus und erreiche die Zielflagge – so schnell wie möglich.</p>
-          <div class="dg-spells"><span class="dg-spell"><i style="background:#ffd166"></i>Münzen &amp; Combo</span><span class="dg-spell"><i style="background:#5fd38a"></i>Bestzeit-Geist</span><span class="dg-spell"><i style="background:#c4a1ff"></i>Medaillen S–C</span><span class="dg-spell"><i style="background:#ff6b5a"></i>3 Leben</span></div>
+          <p>Lauf von links nach rechts, springe über Gräben und Eiszapfen, weiche den Schneeflocken-Sägeblättern und bröckelndem Eis aus und erreiche die Zielflagge – so schnell wie möglich. <b>Achtung:</b> Ein Grinch jagt dich von links – rückwärts laufen ist nur <b>max. 2 Sekunden</b> möglich, dann erwischt er dich!</p>
+          <div class="dg-spells"><span class="dg-spell"><i style="background:#ffd166"></i>Münzen &amp; Combo</span><span class="dg-spell"><i style="background:#5fd38a"></i>Bestzeit-Geist</span><span class="dg-spell"><i style="background:#c4a1ff"></i>Medaillen S–C</span><span class="dg-spell"><i style="background:#2f7d32"></i>Grinch-Verfolger</span><span class="dg-spell"><i style="background:#ff6b5a"></i>3 Leben</span></div>
           <div class="dg-keys"><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> laufen</span><span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Leertaste</kbd> springen</span><span><kbd>Esc</kbd> Pause</span></div>
           <button class="b" id="rn-start">Kurs starten</button>
-          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Leben · Checkpoints · Münzen &amp; Combo · Bestzeit-Geist · Medaillen S–C · Globale Wochen-Bestenliste (schnellste Zeit) · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
+          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Leben · 10 Checkpoints · 104 Kugeln &amp; Combo · Bestzeit-Geist · Medaillen S–C · Grinch-Verfolger (max. 2 s rückwärts) · Globale Wochen-Bestenliste (schnellste Zeit) · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
         overlay.classList.add('on');
         if(pauseBtn) pauseBtn.disabled=true;
