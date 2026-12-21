@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-22-3">
+<meta name="app-version" content="2026-12-22-4">
 <script>
 (function(){
     try{
@@ -9427,6 +9427,7 @@ function runnerGameMarkup(){
     <div class="dg-stat"><small>Fehler</small><b id="rn-fails">0</b></div>
     <div class="dg-stat"><small>Münzen</small><b id="rn-coins">0/0</b></div>
     <div class="dg-stat"><small>Combo</small><b id="rn-combo">–</b></div>
+    <div class="dg-stat" id="rn-tier-wrap" style="display:none"><small>Stufe</small><b id="rn-tier">1</b></div>
     <div class="dg-stat"><small>Bestzeit</small><b id="rn-best">–</b></div>
     <div class="dg-lives" id="rn-lives" aria-label="Leben"></div>
     <button class="b" id="rn-pause" disabled>Pause</button>
@@ -9499,10 +9500,10 @@ const RunnerGame = (() => {
     let grinchX=0, backTime=0;
     let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null,endlessBest:null};
     let lastFinish=null;
-    let gameMode='course', endlessNewBest=false, endlessMaxDist=0;
+    let gameMode='course', endlessNewBest=false, endlessMaxDist=0, bannerText='', bannerLife=0, _lastTier=0;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
-    let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:''};
+    let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:'',tier:''};
     let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
     let guardState=null, guardSession=null, guardToken=null, guardTokenPromise=null, guardBlockedShown=false;
 
@@ -9667,6 +9668,15 @@ const RunnerGame = (() => {
             else if(gap<240) gw='👹 Grinch holt auf!';
         }
         if(_hud.grinch!==gw){ _hud.grinch=gw; const gwe=document.getElementById('rn-grinch-warn'); if(gwe){ gwe.textContent=gw; gwe.classList.toggle('on', !!gw); } }
+        const tw=document.getElementById('rn-tier-wrap');
+        if(tw){
+            const show=(gameMode==='endless');
+            if((tw.style.display!=='none')!==show) tw.style.display=show?'':'none';
+            if(show){
+                const tr=String(tierForX(player?player.x:0));
+                if(_hud.tier!==tr){ _hud.tier=tr; const te=document.getElementById('rn-tier'); if(te) te.textContent=tr; }
+            }
+        }
         if(pauseBtn) pauseBtn.disabled=!running;
     }
 
@@ -9818,7 +9828,7 @@ const RunnerGame = (() => {
         spikes.push({x:1600,w:60,y:GROUND_Y}, {x:2600,w:280,y:GROUND_Y}, {x:4050,w:70,y:GROUND_Y}, {x:4720,w:80,y:GROUND_Y},
             {x:7650,w:90,y:GROUND_Y}, {x:8320,w:60,y:GROUND_Y}, {x:9120,w:60,y:GROUND_Y},
             {x:10280,w:60,y:GROUND_Y}, {x:11380,w:650,y:GROUND_Y}, {x:13140,w:60,y:GROUND_Y}, {x:14390,w:60,y:GROUND_Y}, {x:15300,w:60,y:GROUND_Y},
-            {x:19220,w:60,y:GROUND_Y});
+            {x:16700,w:60,y:GROUND_Y}, {x:19220,w:60,y:GROUND_Y});
         saws.push({x1:3420,x2:3820,y:436,r:18,sp:1.1,ph:0}, {x1:4920,x2:5120,y:436,r:18,sp:1.4,ph:1.3}, {x1:5980,x2:6160,y:436,r:20,sp:1.2,ph:2.1},
             {x1:6620,x2:6820,y:436,r:18,sp:1.3,ph:0.5}, {x1:6950,x2:7160,y:436,r:18,sp:1.5,ph:2.7}, {x1:7900,x2:8180,y:436,r:19,sp:1.1,ph:1.8}, {x1:8800,x2:9000,y:436,r:18,sp:1.3,ph:0.3},
             {axis:'y',x:9550,y1:290,y2:425,r:18,sp:1.9,ph:0.4},
@@ -9829,7 +9839,11 @@ const RunnerGame = (() => {
             {axis:'y',x:13260,y1:300,y2:425,r:18,sp:1.8,ph:2.2},
             {x1:13840,x2:14020,y:436,r:18,sp:1.9,ph:0.2}, {x1:14100,x2:14340,y:436,r:18,sp:1.6,ph:1.9},
             {x1:14980,x2:15220,y:436,r:19,sp:1.8,ph:0.6},
+            {axis:'y',x:5650,y1:290,y2:425,r:18,sp:1.8,ph:0.9},
+            {axis:'y',x:7100,y1:280,y2:420,r:18,sp:1.9,ph:1.5},
+            {x1:16880,x2:17140,y:436,r:18,sp:1.7,ph:0.3},
             {x1:17800,x2:18020,y:436,r:18,sp:1.6,ph:0.4});
+        for(const s of saws){ s.sp *= 1.12; }
         const checkpoints=[{x:60,y:GROUND_Y},{x:3020,y:GROUND_Y},{x:5500,y:GROUND_Y},{x:6500,y:GROUND_Y},{x:8650,y:GROUND_Y},
             {x:10070,y:GROUND_Y},{x:11250,y:GROUND_Y},{x:12500,y:GROUND_Y},{x:13720,y:GROUND_Y},{x:14820,y:GROUND_Y},
             {x:15520,y:GROUND_Y},{x:16540,y:GROUND_Y},{x:17620,y:GROUND_Y},{x:18420,y:GROUND_Y}];
@@ -9854,9 +9868,10 @@ const RunnerGame = (() => {
             [18910,375],[18770,325],[18920,275],[19025,255],[19120,430],[19250,390],[19300,430]
         ];
         const coins=coinCoords.map(([x,y],i)=>({x,y,phase:i*0.73,taken:false}));
-        const lifeCand=[[700,414],[4405,374],[5700,414],[6300,368],[11900,262],[13580,330],[15690,375],[16580,416],[17620,416],[18460,416],[19120,416]];
-        for(let i=lifeCand.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const tmp=lifeCand[i]; lifeCand[i]=lifeCand[j]; lifeCand[j]=tmp; }
-        const lifeups=lifeCand.slice(0,3).map(([x,y],i)=>({x,y,phase:i*2.1,taken:false}));
+        /* Leben-Powerups: stark reduziert – nur mit 35 % Chance genau eines pro Lauf, an riskanten Stellen */
+        const lifeCand=[[1630,335],[4360,368],[5660,330],[6045,330],[11900,258],[13580,326],[15695,370],[17505,252],[19025,252],[12060,396],[15345,356]];
+        const lifeups=[];
+        if(Math.random()<0.35){ const lp=lifeCand[Math.floor(Math.random()*lifeCand.length)]; lifeups.push({x:lp[0],y:lp[1],phase:1.7,taken:false}); }
         const decor=[];
         for(const pl of plats){
             if(pl.kind!=='ground') continue;
@@ -9870,7 +9885,11 @@ const RunnerGame = (() => {
         }
         return { plats, spikes, saws, checkpoints, coins, lifeups, decor, finish:{x:19380,y:GROUND_Y}, endX:19620 };
     }
-    /* ---------- Endlosmodus: prozedurale Chunks, u. a. Geometry-Dash-Luftparcours ---------- */
+    /* ---------- Endlosmodus: eskalierendes Passage-System (Start auf Kurs-Endniveau, neue/längere/härtere Passagen) ---------- */
+    const ENDLESS_BASE_X=1200, ENDLESS_TIER_SPAN=1500;
+    const TIER_LABELS=['Eisige Prüfung','Schneesturm','Frostwalze','Grinch-Revier','Polarhölle','Rentier-Rodeo','Weihnachts-Gauntlet','Nordwind','Ewiger Frost','Schattenfinale'];
+    const tierForX=x=>1+Math.floor(Math.max(0,x-ENDLESS_BASE_X)/ENDLESS_TIER_SPAN);
+    const tierLabel=t=>TIER_LABELS[(Math.max(1,t)-1)%TIER_LABELS.length];
     function pushGroundSeg(level,x1,x2){
         level.plats.push({x:x1,y:GROUND_Y,w:x2-x1,h:150,kind:'ground'});
         for(let x=x1+90; x<x2-60; x+=235){
@@ -9884,10 +9903,10 @@ const RunnerGame = (() => {
     function addCoinSeg(level,x,y){ level.coins.push({x,y,phase:(level.coins.length*0.73)%6.28,taken:false}); }
     function addLifeSeg(level,x,y){ level.lifeups.push({x,y,phase:Math.random()*6.28,taken:false}); }
     function buildEndlessLevel(){
-        const lvl={plats:[],spikes:[],saws:[],checkpoints:[{x:60,y:GROUND_Y}],coins:[],lifeups:[],decor:[],finish:null,endX:1000000000,endless:true,nextX:1200,chunk:0,_pruneTick:0};
+        const lvl={plats:[],spikes:[],saws:[],checkpoints:[{x:60,y:GROUND_Y}],coins:[],lifeups:[],decor:[],finish:null,endX:1000000000,endless:true,nextX:1200,chunk:0,_pruneTick:0,bag:[],lastType:'',lifeupNextX:rand(6500,9500),_spots:[]};
         pushGroundSeg(lvl,0,1200);
-        [360,480,600,820,1000].forEach(x=>addCoinSeg(lvl,x,430));
-        extendEndlessTo(lvl, 4600);
+        [360,480,600,840,1040].forEach(x=>addCoinSeg(lvl,x,430));
+        extendEndlessTo(lvl, 5600);
         return lvl;
     }
     function extendEndlessTo(level, targetX){
@@ -9895,96 +9914,269 @@ const RunnerGame = (() => {
         while(level.nextX < targetX && guard++ < 30) addEndlessChunk(level);
     }
     function addEndlessChunk(level){
-        const idx=level.chunk++;
-        const d=1+Math.floor(idx/2);
         const cursor=level.nextX;
-        const gd = idx>1 && (idx%4===3 || Math.random()<0.22);
-        if(gd) return addGdChunk(level,cursor,d);
-        if(idx%3===2 && d>=2) return addCrumbleChunk(level,cursor,d);
-        return addGroundChunk(level,cursor,d);
+        const tier=tierForX(cursor);
+        if(!level.bag || !level.bag.length){
+            const bag=['ground','crumble','gd','wall','corridor','long'];
+            for(let i=bag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=bag[i]; bag[i]=bag[j]; bag[j]=t; }
+            if(bag[0]===level.lastType){ const k=bag.findIndex((t,i)=>i>0&&t!==level.lastType); if(k>0){ const t=bag[0]; bag[0]=bag[k]; bag[k]=t; } }
+            level.bag=bag;
+        }
+        let type=level.bag.shift();
+        if(type===level.lastType && level.bag.length){ level.bag.push(type); type=level.bag.shift(); }
+        level.lastType=type;
+        level._spots=[];
+        if(type==='crumble') addCrumbleChunk(level,cursor,tier);
+        else if(type==='gd') addGdChunk(level,cursor,tier);
+        else if(type==='wall') addWallChunk(level,cursor,tier);
+        else if(type==='corridor') addCorridorChunk(level,cursor,tier);
+        else if(type==='long') addLongChunk(level,cursor,tier);
+        else addGroundChunk(level,cursor,tier);
+        if(level.nextX >= level.lifeupNextX){
+            if(level._spots && level._spots.length && Math.random()<0.55){
+                const sp=level._spots[Math.floor(Math.random()*level._spots.length)];
+                addLifeSeg(level, sp[0], sp[1]);
+            }
+            level.lifeupNextX = level.nextX + rand(8500,13500) + tier*900;
+        }
+        level.chunk++;
     }
-    function addGroundChunk(level,x0,d){
-        const gap=rand(108,136);
-        const len=Math.max(560, rand(680,900)-Math.min(120,d*8));
+    function addGroundChunk(level,x0,tier){
+        const gap=rand(112,140);
+        const hazards=clamp(2+Math.floor(tier*0.85),2,8);
+        const len=Math.max(760, hazards*170+420+rand(0,160));
         const gx=x0+gap, ge=gx+len;
         pushGroundSeg(level,gx,ge);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        const hazards=1+Math.min(3,Math.floor(d/2))+(Math.random()<0.45?1:0);
-        const left=gx+175, right=ge-235;
-        const span=Math.max(80,right-left);
+        const left=gx+180, right=ge-240, span=Math.max(140,right-left);
+        const speedMul=1+Math.min(1.05,(tier-1)*0.12);
         for(let i=0;i<hazards;i++){
-            const hx=clamp(left+span*((i+0.5)/hazards)+rand(-35,35), left, right);
-            const t=Math.random();
-            if(t<0.45){
-                const sw=56+Math.floor(Math.random()*22);
+            const hx=clamp(left+span*((i+0.5)/hazards)+rand(-26,26), left, right);
+            const r=Math.random();
+            if(r<0.34){
+                const sw=54+Math.floor(Math.random()*18)+Math.min(24,tier*3);
                 addSpikeSeg(level,hx,sw);
-                addCoinSeg(level,hx-18,398); addCoinSeg(level,hx,368); addCoinSeg(level,hx+18,398);
-            } else if(t<0.82){
-                const range=130+Math.min(90,d*10);
-                addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18+(d>4?1:0),sp:rand(1.05,1.5)*(1+Math.min(.7,(d-1)*0.08)),ph:rand(0,6.28)});
-                addCoinSeg(level,hx-14,392); addCoinSeg(level,hx,360); addCoinSeg(level,hx+14,392);
-            } else {
-                addSawSeg(level,{axis:'y',x:hx,y1:rand(265,305),y2:425,r:18,sp:rand(1.5,1.95)*(1+Math.min(.6,(d-1)*0.07)),ph:rand(0,6.28)});
+                addCoinSeg(level,hx-16,398); addCoinSeg(level,hx,366); addCoinSeg(level,hx+16,398);
+            } else if(r<0.66){
+                const range=130+Math.min(140,tier*16);
+                addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18+(tier>=4?1:0),sp:rand(1.1,1.48)*speedMul,ph:rand(0,6.28)});
+                addCoinSeg(level,hx-14,390); addCoinSeg(level,hx,358); addCoinSeg(level,hx+14,390);
+            } else if(r<0.86){
+                addSawSeg(level,{axis:'y',x:hx,y1:rand(258,302),y2:425,r:18,sp:rand(1.5,1.98)*speedMul,ph:rand(0,6.28)});
                 addCoinSeg(level,hx-16,385); addCoinSeg(level,hx,355); addCoinSeg(level,hx+16,385);
+                level._spots.push([hx,330]);
+            } else {
+                const yy=rand(258,296);
+                addSawSeg(level,{axis:'y',x:hx-38,y1:yy,y2:425,r:17,sp:rand(1.55,1.95)*speedMul,ph:rand(0,6.28)});
+                addSawSeg(level,{axis:'y',x:hx+38,y1:yy+rand(-20,20),y2:425,r:17,sp:rand(1.55,1.95)*speedMul,ph:rand(0,6.28)});
+                addCoinSeg(level,hx,348);
             }
         }
-        for(let cx=gx+70; cx<ge-65; cx+=150) if(Math.random()<0.62) addCoinSeg(level,cx,422);
-        if(Math.random()<0.55) addLifeSeg(level,rand(gx+80,ge-80),412);
-        level.nextX=ge;
-        return ge;
+        for(let cx=gx+72; cx<ge-65; cx+=155) if(Math.random()<0.6) addCoinSeg(level,cx,422);
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
     }
-    function addCrumbleChunk(level,x0,d){
-        const gx=x0+rand(108,132);
-        const len=rand(380,520);
+    function addCrumbleChunk(level,x0,tier){
+        const gx=x0+rand(108,134);
+        const len=rand(300,400);
         pushGroundSeg(level,gx,gx+len);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        const hx=gx+len*0.62, sw=56+Math.floor(Math.random()*16);
-        addSpikeSeg(level,hx,sw);
-        addCoinSeg(level,hx-18,398); addCoinSeg(level,hx,368); addCoinSeg(level,hx+18,398);
-        if(Math.random()<0.5) addLifeSeg(level,rand(gx+80,gx+len-80),412);
-        const crx=gx+len+rand(88,112);
-        addPlatSeg(level,crx,405,78,'crumble');
-        addCoinSeg(level,crx+39,372);
-        if(Math.random()<0.35) addLifeSeg(level,crx+39,365);
-        const gx2=crx+78+rand(88,108);
-        const len2=rand(420,560);
+        const count=clamp(2+Math.floor(tier/2),2,6);
+        const pw=clamp(84-Math.floor(tier*2),60,84);
+        let prevRight=gx+len, prevY=GROUND_Y;
+        for(let i=0;i<count;i++){
+            const gap=rand(88,108);
+            const px=prevRight+gap;
+            const py=i===0?405:Math.max(352,Math.min(416, prevY-rand(8,22)));
+            addPlatSeg(level,px,py,pw,'crumble');
+            addCoinSeg(level,px+pw/2,py-36);
+            if(Math.random()<0.5) addCoinSeg(level,px+pw/2,py-62);
+            level._spots.push([px+pw/2,py-40]);
+            prevRight=px+pw; prevY=py;
+        }
+        const gx2=prevRight+rand(86,108);
+        const len2=rand(360,480)+Math.min(180,tier*18);
         pushGroundSeg(level,gx2,gx2+len2);
         level.checkpoints.push({x:gx2+26,y:GROUND_Y});
-        if(Math.random()<0.55){
-            addSawSeg(level,{x1:gx2+140,x2:gx2+len2-140,y:436,r:18,sp:rand(1.25,1.65)*(1+Math.min(.6,(d-1)*0.07)),ph:rand(0,6.28)});
+        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        if(tier>=2 && Math.random()<0.8){
+            const range=Math.min(180,len2*0.45);
+            const hx=gx2+len2*0.62;
+            addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18,sp:rand(1.25,1.65)*speedMul,ph:rand(0,6.28)});
         }
-        for(let cx=gx2+70; cx<gx2+len2-60; cx+=150) if(Math.random()<0.6) addCoinSeg(level,cx,422);
-        if(Math.random()<0.4) addLifeSeg(level,rand(gx2+80,gx2+len2-80),412);
-        level.nextX=gx2+len2;
-        return level.nextX;
+        if(tier>=4 && Math.random()<0.5) addSpikeSeg(level,gx2+len2-130,60);
+        for(let cx=gx2+72; cx<gx2+len2-60; cx+=160) if(Math.random()<0.6) addCoinSeg(level,cx,422);
+        level._spots.push([gx2+Math.min(len2-70,180),404]);
+        level.nextX=gx2+len2; return level.nextX;
     }
-    function addGdChunk(level,x0,d){
-        const n=Math.min(10, 6+Math.min(4,Math.ceil(d/2)));
-        const dy=n>=10?35:(n>=8?40:45);
-        const w=Math.max(42, 54-Math.max(0,d-2)*2);
-        const step=16, amp=45;
-        const centers=[]; let c=x0+85; centers.push(c);
+    function addGdChunk(level,x0,tier){
+        const n=clamp(7+Math.floor(tier*0.85),7,14);
+        const dy=Math.min(46, Math.max(24, Math.floor((405-76)/Math.max(1,n-1))));
+        const w=clamp(52-Math.floor(tier*1.7),38,52);
+        const step=16, amp=46;
+        const centers=[]; let c=x0+88; centers.push(c);
         for(let i=1;i<n;i++){ if(i%2===1) c-=(2*amp-step); else c+=(step+2*amp); centers.push(c); }
         let lastX=c;
         for(let i=0;i<n;i++){
             const y=405-i*dy;
-            addPlatSeg(level,centers[i]-w/2,y,w,'plat');
+            const kind=(tier>=4 && i===n-1)?'crumble':'plat';
+            addPlatSeg(level,centers[i]-w/2,y,w,kind);
             addCoinSeg(level,centers[i],y-36);
-            if(Math.random()<0.35) addCoinSeg(level,centers[i]+(i%2?12:-12),y-36);
-            if(i===Math.floor(n/2) && Math.random()<0.45) addLifeSeg(level,centers[i],y-38);
+            if(i%3===1) addCoinSeg(level,centers[i]+(i%2?14:-14),y-60);
+            if(i===Math.floor(n/2)) level._spots.push([centers[i],y-36]);
             lastX=centers[i];
         }
-        const gx=lastX+180;
-        const gLen=rand(460,620);
+        const gx=lastX+190;
+        const gLen=rand(420,560)+Math.min(200,tier*16);
         pushGroundSeg(level,gx,gx+gLen);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        if(d>=3 && Math.random()<0.6){
-            addSawSeg(level,{x1:gx+190,x2:gx+gLen-130,y:436,r:18,sp:rand(1.4,1.85)*(1+Math.min(.5,(d-1)*0.06)),ph:rand(0,6.28)});
+        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        if(tier>=2){
+            const range=Math.min(170,gLen*0.4);
+            const hx=gx+gLen*0.6;
+            addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18+(tier>=6?1:0),sp:rand(1.35,1.8)*speedMul,ph:rand(0,6.28)});
         }
-        if(Math.random()<0.45) addLifeSeg(level,gx+gLen-70,414);
-        for(let cx=gx+65; cx<gx+gLen-65; cx+=155) if(Math.random()<0.65) addCoinSeg(level,cx,422);
-        level.nextX=gx+gLen;
-        return level.nextX;
+        if(tier>=5 && Math.random()<0.6) addSpikeSeg(level,gx+gLen-130,58);
+        for(let cx=gx+68; cx<gx+gLen-65; cx+=155) if(Math.random()<0.62) addCoinSeg(level,cx,422);
+        level._spots.push([gx+gLen-70,414]);
+        level.nextX=gx+gLen; return level.nextX;
+    }
+    function placeWallPuzzle(level, entryX, tier){
+        const wA=clamp(100-Math.floor(tier*2.4),72,100);
+        const wB=clamp(86-Math.floor(tier*2.4),60,86);
+        const wC=clamp(86-Math.floor(tier*2.4),60,86);
+        const centerA=entryX+80+wA/2;
+        const centerB=centerA-rand(72,86);
+        const centerC=centerB+rand(94,110);
+        addPlatSeg(level,centerA-wA/2,410,wA,'plat');
+        addPlatSeg(level,centerB-wB/2,360,wB,'plat');
+        addPlatSeg(level,centerC-wC/2,310,wC, (tier>=5 && Math.random()<0.42)?'crumble':'plat');
+        addCoinSeg(level,centerA,372); addCoinSeg(level,centerB,322); addCoinSeg(level,centerC,272);
+        level._spots.push([centerC,272]);
+        const wallLeft=centerC+wC/2+55;
+        level.plats.push({x:wallLeft,y:300,w:50,h:GROUND_Y+24-300,kind:'wall',timer:0.55,gone:false});
+        addCoinSeg(level,wallLeft+25,252);
+        const gx=wallLeft+50+rand(40,66);
+        const gLen=rand(340,460)+Math.min(180,tier*18);
+        pushGroundSeg(level,gx,gx+gLen);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        if(tier>=2){
+            const r=Math.random();
+            if(r<0.58){
+                const range=Math.min(160,gLen*0.38);
+                const hx=gx+gLen*0.62;
+                addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18,sp:rand(1.3,1.7)*speedMul,ph:rand(0,6.28)});
+            } else if(r<0.82){
+                const hx=gx+gLen*0.62;
+                addSpikeSeg(level,hx,58);
+                addCoinSeg(level,hx,366);
+            }
+        }
+        for(let cx=gx+70; cx<gx+gLen-62; cx+=155) if(Math.random()<0.58) addCoinSeg(level,cx,422);
+        level._spots.push([gx+Math.min(gLen-70,190),404]);
+        return gx+gLen;
+    }
+    function addWallChunk(level,x0,tier){
+        const gx=x0+rand(112,136);
+        const len=rand(460,600);
+        const ge=gx+len;
+        pushGroundSeg(level,gx,ge);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        if(len>540){
+            const hx=gx+len*0.48;
+            if(Math.random()<0.5){ addSpikeSeg(level,hx,56); addCoinSeg(level,hx,366); }
+            else addSawSeg(level,{x1:hx-70,x2:hx+70,y:436,r:18,sp:rand(1.25,1.6)*speedMul,ph:rand(0,6.28)});
+        }
+        for(let cx=gx+70; cx<ge-65; cx+=155) if(Math.random()<0.55) addCoinSeg(level,cx,422);
+        let cursor=ge;
+        const rounds=(tier>=6 && Math.random()<0.55)?2:1;
+        for(let r=0;r<rounds;r++) cursor=placeWallPuzzle(level,cursor,tier);
+        level.nextX=cursor; return cursor;
+    }
+    function addCorridorChunk(level,x0,tier){
+        const gap=rand(112,138);
+        const waves=clamp(2+Math.floor(tier*0.75),2,6);
+        const len=Math.max(780,waves*195+360);
+        const gx=x0+gap, ge=gx+len;
+        pushGroundSeg(level,gx,ge);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        const left=gx+185, right=ge-235, span=Math.max(140,right-left);
+        const speedMul=1+Math.min(1.05,(tier-1)*0.12);
+        for(let i=0;i<waves;i++){
+            const hx=clamp(left+span*((i+0.5)/waves)+rand(-20,20), left, right);
+            if(i%2===0){
+                addSawSeg(level,{axis:'y',x:hx,y1:rand(250,296),y2:428,r:18,sp:rand(1.7,2.15)*speedMul,ph:rand(0,6.28)});
+                addCoinSeg(level,hx-16,385); addCoinSeg(level,hx,352); addCoinSeg(level,hx+16,385);
+                level._spots.push([hx,326]);
+                if(tier>=5) addSpikeSeg(level,hx+62,54);
+            } else {
+                const sw=62+Math.floor(Math.random()*20);
+                addSpikeSeg(level,hx,sw);
+                addCoinSeg(level,hx-18,398); addCoinSeg(level,hx,365); addCoinSeg(level,hx+18,398);
+            }
+        }
+        for(let cx=gx+72; cx<ge-65; cx+=155) if(Math.random()<0.55) addCoinSeg(level,cx,422);
+        level._spots.push([rand(gx+120,ge-120),406]);
+        level.nextX=ge; return ge;
+    }
+    function addLongChunk(level,x0,tier){
+        const gap=rand(112,138);
+        const len1=Math.max(620, 420+Math.min(560,tier*46)+rand(0,130));
+        const gx1=x0+gap, ge1=gx1+len1;
+        pushGroundSeg(level,gx1,ge1);
+        level.checkpoints.push({x:gx1+26,y:GROUND_Y});
+        const speedMul=1+Math.min(1.0,(tier-1)*0.11);
+        const hcount=clamp(2+Math.floor(tier*0.55),2,5);
+        const left=gx1+180, right=ge1-230, span=Math.max(120,right-left);
+        for(let i=0;i<hcount;i++){
+            const hx=clamp(left+span*((i+0.5)/hcount)+rand(-22,22), left, right);
+            if(i%2===0){
+                const sw=56+Math.floor(Math.random()*18);
+                addSpikeSeg(level,hx,sw);
+                addCoinSeg(level,hx-16,398); addCoinSeg(level,hx,366); addCoinSeg(level,hx+16,398);
+            } else {
+                const range=Math.max(70,Math.min(170,span/hcount*0.8));
+                addSawSeg(level,{x1:hx-range/2,x2:hx+range/2,y:436,r:18,sp:rand(1.15,1.55)*speedMul,ph:rand(0,6.28)});
+                addCoinSeg(level,hx-14,390); addCoinSeg(level,hx,358); addCoinSeg(level,hx+14,390);
+            }
+        }
+        for(let cx=gx1+72; cx<ge1-65; cx+=155) if(Math.random()<0.55) addCoinSeg(level,cx,422);
+        level._spots.push([rand(gx1+120,ge1-120),404]);
+        const pw=clamp(80-Math.floor(tier*1.6),58,80);
+        const crCount=clamp(1+Math.floor(tier/3),1,3);
+        let cur=ge1, yPrev=GROUND_Y;
+        for(let i=0;i<crCount;i++){
+            const g=rand(88,110);
+            const px=cur+g;
+            const py=i===0?402:Math.max(350,Math.min(416, yPrev-rand(8,20)));
+            addPlatSeg(level,px,py,pw,'crumble');
+            addCoinSeg(level,px+pw/2,py-36);
+            level._spots.push([px+pw/2,py-40]);
+            cur=px+pw; yPrev=py;
+        }
+        const gx2=cur+rand(88,110);
+        const len2=Math.max(420,240+Math.min(380,tier*32)+rand(0,110));
+        const ge2=gx2+len2;
+        pushGroundSeg(level,gx2,ge2);
+        level.checkpoints.push({x:gx2+26,y:GROUND_Y});
+        const h2=clamp(1+Math.floor(tier*0.5),1,4);
+        const l2=gx2+180, r2=ge2-235, sp2=Math.max(120,r2-l2);
+        for(let i=0;i<h2;i++){
+            const hx=clamp(l2+sp2*((i+0.5)/h2)+rand(-18,18), l2, r2);
+            if(i%2===0){
+                addSawSeg(level,{axis:'y',x:hx,y1:rand(258,300),y2:425,r:18,sp:rand(1.55,2.0)*speedMul,ph:rand(0,6.28)});
+                addCoinSeg(level,hx-16,385); addCoinSeg(level,hx,355); addCoinSeg(level,hx+16,385);
+            } else {
+                const sw=58+Math.floor(Math.random()*16);
+                addSpikeSeg(level,hx,sw);
+                addCoinSeg(level,hx-16,398); addCoinSeg(level,hx,366); addCoinSeg(level,hx+16,398);
+            }
+        }
+        for(let cx=gx2+72; cx<ge2-65; cx+=155) if(Math.random()<0.55) addCoinSeg(level,cx,422);
+        level._spots.push([gx2+Math.min(len2-70,190),404]);
+        level.nextX=ge2; return ge2;
     }
     function pruneEndless(level){
         const cpX=level.checkpoints[cpIdx]?level.checkpoints[cpIdx].x:0;
@@ -10021,7 +10213,8 @@ const RunnerGame = (() => {
         player={x:cp.x, y:cp.y, w:20, h:32, vx:0, vy:0, onGround:true, face:1, anim:0, invuln:0};
         grinchX=player.x-300; backTime=0;
         camX=0;
-        _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:''};
+        _hud={time:'',fails:'',coins:'',combo:'',best:'',hp:-1,grinch:'',tier:''};
+        bannerText=''; bannerLife=0; _lastTier=0;
         renderStats();
         updateHud();
     }
@@ -10067,6 +10260,11 @@ const RunnerGame = (() => {
         elapsed+=dt; inputActive+=dt;
         guardTick();
         if(!running) return;
+        if(level.endless){
+            const tr=tierForX(player.x);
+            if(tr>_lastTier){ _lastTier=tr; bannerText='STUFE '+tr+' · '+tierLabel(tr); bannerLife=2.6; }
+        }
+        if(bannerLife>0) bannerLife=Math.max(0, bannerLife-dt);
         if(flash>0) flash=Math.max(0,flash-dt*2.4);
         if(shake>0) shake=Math.max(0,shake-dt*42);
         if(comboTimer>0){ comboTimer-=dt; if(comboTimer<=0 && combo>0) combo=0; }
@@ -10172,7 +10370,7 @@ const RunnerGame = (() => {
         const gap=p.x-grinchX;
         let gs = gap>300 ? Math.min(250, 150+(gap-300)*0.85) : 150;
         if(p.y < GROUND_Y-80) gs *= 0.38;
-        if(level.endless) gs *= 1 + Math.min(0.35, p.x/42000);
+        if(level.endless) gs *= 1 + Math.min(0.5, p.x/32000);
         grinchX += gs*dt;
         if(p.invuln<=0 && p.x+p.w/2 > grinchX-34 && p.x-p.w/2 < grinchX+44 && p.y > GROUND_Y-96 && p.y-p.h < GROUND_Y){ hitPlayer('grinch'); if(!running) return; }
         for(let i=0;i<level.checkpoints.length;i++){
@@ -10554,6 +10752,18 @@ const RunnerGame = (() => {
             const y=((f.y + elapsed*f.vy*1.2)%(VH+20))-10;
             c.fillStyle=`rgba(255,255,255,${(0.35+f.layer*0.45).toFixed(2)})`;
             c.fillRect(x,y,f.r+1,f.r+1);
+        }
+        if(bannerLife>0 && bannerText){
+            const a=Math.min(1,bannerLife*1.5);
+            c.save(); c.globalAlpha=a; c.textAlign='center';
+            c.font='800 20px ui-monospace, Consolas, monospace';
+            const tw=c.measureText(bannerText).width;
+            c.fillStyle='rgba(8,14,30,.8)'; c.fillRect(viewW/2-tw/2-18, 40, tw+36, 38);
+            c.strokeStyle='#ffd166'; c.lineWidth=2; c.strokeRect(viewW/2-tw/2-18, 40, tw+36, 38);
+            c.fillStyle='#ffd166'; c.fillText(bannerText, viewW/2, 57);
+            c.font='600 11px ui-monospace, Consolas, monospace'; c.fillStyle='#eaf4ff';
+            c.fillText('SCHNELLER · HÄRTER · LÄNGER', viewW/2, 72);
+            c.restore();
         }
         if(player){
             const p=player; const vw=viewW;

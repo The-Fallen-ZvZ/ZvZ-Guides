@@ -12,6 +12,26 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-22 – Pixel Runner: Endlosmodus als eskalierendes Passage-System, viel härter & drastisch seltenere Leben (App `2026-12-22-4`, Worker unverändert `2026-12-21-2`)
+
+- **Endlosmodus komplett umgebaut (kein sich wiederholender Kurs mehr):**
+  - **Start auf Kurs-Endniveau:** statt langsam easier Chunks beginnt der Endlosmodus sofort mit hoher Dichte/Schnelligkeit (Basis-Tier 1 mit 2+ Hazards, langen Bodenpassagen, GD-Türmen ab 7 Plattformen, Mauer-Kletterpassagen, Crumble-Brücken). `tierForX(x) = 1 + floor((x-1200)/1500)` steigert die Schwierigkeit kontinuierlich; `tierLabel()` gibt Stufen-Namen (Eisige Prüfung, Schneesturm, Frostwalze, Grinch-Revier, Polarhölle, Rentier-Rodeo, Weihnachts-Gauntlet, Nordwind, Ewiger Frost, Schattenfinale).
+  - **Passage-Tasche gegen Wiederholung:** `addEndlessChunk()` zieht aus einer gemischten Tasche `[ground, crumble, gd, wall, corridor, long]` und vermeidet direkte Wiederholungen; jede Passage wird mit Zufallsparametern neu erzeugt und **länger mit steigender Stufe**:
+    - `addGroundChunk`: 2–8 Hazards (Eiszapfen, horizontale Säge, vertikale Säge, Pendel-Sägepaar), Bodenlänge `max(760, hazards*170+420+rand)` → bis ~1.900 px; Säge-Tempo ×1 bis +105 %.
+    - `addCrumbleChunk`: 2–6 bröckelnde Eisplattformen (Breite 84→60 px) über der Schlucht, Landeboden mit Säge/Eiszapfen, länger mit Stufe.
+    - `addGdChunk`: Geometry-Dash-Luftparcours mit 7–14 kleinen Plattformen (Breite 52→38 px, Höhe bis y≈76), ab Stufe 4 letzte Plattform crumble, Landeboden mit Säge/Eiszapfen.
+    - `placeWallPuzzle`/`addWallChunk`: prozedurale Mauer-Puzzles (A rechts → B links höher → C rechts höher → über die Mauer, Breiten 100→72/86→60 px, ab Stufe 5 C crumble), ab Stufe 6 teils **doppelte Mauer-Runden**; Vorplatz mit Hazard, Landeboden mit Säge/Eiszapfen.
+    - `addCorridorChunk`: Säge-Korridor mit 2–6 Wellen (vertikale Säge + fallweise Eiszapfen, ab Stufe 5 Zusatzspikes).
+    - `addLongChunk`: **lange kombinierte Passage** (Boden-Gauntlet + 1–3 Crumble-Plattformen + zweiter Boden mit 1–4 Hazards), wächst mit Stufe deutlich.
+  - **Fortschritts-Feeling:** HUD-Statistik **„Stufe“** (`#rn-tier`, nur im Endlosmodus sichtbar) und Canvas-Banner bei jedem Stufenaufstieg (`STUFE X · <Name>` + „SCHNELLER · HÄRTER · LÄNGER“); Grinch zieht im Endlosmodus bis **+50 %** Tempo an (x/32000), bleibt in der Luft aber auf ×0.38 verlangsamt.
+- **Leben-Powerups drastisch reduziert (kein Beschenken mehr):**
+  - **Kurs:** vorher 3 garantierte Leben pro Lauf → jetzt **nur 35 % Chance auf genau 1 Powerup** an einer von 11 riskanten Stellen (über Stacheln, auf hohen Plattformen, über Mauern) – erwartet 0,35 statt 3 (−88 %).
+  - **Endlosmodus:** alle per-Chunk-Zufallsleben (35–55 %) entfernt. Leben erscheinen nur noch selten über `level.lifeupNextX`: erster frühestens nach 6.500–9.500 px, danach Abstand **8.500–13.500 px + Stufe×900** und nur mit 55 % Chance, ausschließlich an zuvor gemerkten Risiko-Spots (`level._spots`, z. B. auf Crumble-Plattformen, mitten im GD-Turm, über Sägewellen).
+- **Gesamtschwierigkeit erhöht (auch klassischer Kurs):** alle Kurs-Sägeblätter ×1,12 schneller; zusätzliche vertikale Sägeblätter bei 5650 und 7100, horizontales Sägeblatt 16880–17140, zusätzliches Eiszapfenfeld bei 16700.
+- **Version:** `app-version` + `version.json` = `2026-12-22-4`; Worker unverändert `2026-12-21-2` (Zwischenablage aktualisiert).
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-22_vor-endless2_index.html` (+ `…_version.json`), danach `Backups/THE-FALLEN_2026-12-22_endless2_index.html` (+ `…_version.json`).
+- **Tests:** Inline-JS OK; Headless-Chrome (Admin): Endlos gestartet → HUD zeigt „Stufe 1“, `0/∞`, 5 Herz-Slots; Laufen/Sprünge erzeugen wechselnde Passagen (Boden, GD-Luftparcours mit Kugel-Leitlinien und Landeboden), keine Fehler; Kurs weiterhin mit Mauer-/Zickzack-Passagen, Pixel-Santa und reduzierten Leben-Powerups funktionsfähig.
+
 ### 2026-12-22 – Pixel Runner: Endlosmodus, Geometry-Dash-Luftparcours & Leben-Powerups (App `2026-12-22-3`, Worker unverändert `2026-12-21-2`)
 
 - **Endlosmodus (`♾️ Endlosmodus` im Start-Overlay):** Kein Ziel mehr – der Kurs wird prozedural in Chunks nach vorne generiert (`buildEndlessLevel()`, `extendEndlessTo()`, `addEndlessChunk()`), solange man läuft (Vorausgenerierung bis `p.x+3200`, alte Abschnitte werden per `pruneEndless()` hinter dem letzten Checkpoint aufgeräumt). Chunk-Typen: Boden-Gauntlet (`addGroundChunk`: Gräben, Eiszapfen, horizontale/vertikale Sägeblätter), Crumble-Passage (`addCrumbleChunk`: bröckelnde Eisplattform + Säge) und **Geometry-Dash-Luftparcours** (`addGdChunk`: nur kleine Plattformen in der Luft, 7–10 Stück, abwechselnd links/rechts nach oben, Platformbreite schrumpft mit Schwierigkeit 54→42 px, y bis 90 px hoch, danach Sprung auf Landeboden). Schwierigkeit `d = 1 + floor(chunk/2)` steuert Hazard-Anzahl, Säge-Tempo (bis ×1,7), Plattformgröße und GD-Länge; der Grinch wird mit der Distanz zusätzlich bis +35 % schneller. Endlos hat eigene Bestzeit (`stats.endlessBest`, Chip „Endlos“ in der Statistik, „🏆 Neue Endlos-Bestzeit!“ im Game-Over), Game-Over zeigt Distanz in m + Kugeln, HUD zeigt `Kugeln/∞` und Endlos-Bestzeit; kein Ghost, keine Kurs-Medaille/Global-Submit.
