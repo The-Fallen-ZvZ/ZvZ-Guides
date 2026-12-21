@@ -12,6 +12,18 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-22 – Pixel Runner: Grinch unaufhaltsam, Zickzack-Plattformen, Mauern & Rechts-Links-Sprünge (App `2026-12-22-1`, Worker unverändert `2026-12-21-2`)
+
+- **Grinch dauerhaft in Bewegung (nicht wegdrückbar):** Die Spiegelung beim Rückwärtslaufen entfällt komplett – `grinchX` steigt immer (Tempo 150 px/s, ab 300 px Abstand bis max. 250 px/s, Gleichgewicht ~400 px). Läuft man in seine Richtung zurück, behält er seine Vorwärtsbewegung und man läuft in ihn hinein (Kontakt kostet ein Herz); zusätzlich gilt weiterhin das harte Rückwärts-Limit von 2,0 s (`backTime`, danach Herzverlust). Etwas langsamer als zuvor (190→150 px/s Basis), damit die neuen Sprung-Passagen schaffbar bleiben; Stillstand wird nach ~2,4 s bestraft, die HUD-Warnung bleibt.
+- **Kurs deutlich verlängert & vertikal erweitert:** ~19.620 px (vorher ~15.700), Ziel jetzt bei **19380**, Ende 19620; neue Bodenabschnitte 16480–18150 und 18340–19600; **14 Checkpoints** (neu 15520, 16540, 17620, 18420); **134 Münzen** (neu 30 Stück als Sprung-Leitlinien auf Plattformen, über Mauern und im Zickzack); zusätzliches horizontales Sägeblatt 17800–18020, neue Eiszapfen 19220–19280.
+- **Zickzack-Turm über großer Schlucht (15600–16480):** 6 Eisplattformen `15670/405 → 15870/350 → 15680/295 (links, höher) → 15880/240 (rechts, höher) → 16080/300 → 16280/360 → Boden 16480` – erzwingt Hin-und-Her-Sprünge nach rechts und links in der Luft.
+- **Mauer-Puzzles (2×) mit Rechts-Links-Rechts-Sprung:** echte solide **Mauern** (`kind:'wall'`, 50 px breit, 160 px hoch ab Boden, mit Ziegeln, Schneekappe und Weihnachtskranz) blockieren horizontal (neue Wandkollision in `update()`, seitlich herausschieben, `vx=0`). Lösung: A (rechts, y410) → **B (links, höher, y360)** → C (rechts, höher, y310) → von C rechts über die Mauer (Top y300) springen. Mauer 1 bei 17480–17530 (Plattformen 17320/410, 17170/360, 17340/310), Mauer 2 bei 19000–19050 (18860/410, 18730/360, 18880/310); dazwischen bröckelnde Eisplattform 18200.
+- **Medaillen an längeren Kurs angepasst:** S ≤ 110 s, A ≤ 140 s, B ≤ 175 s, C darüber; Perfekt weiter 0 Fehler & ≥ 75 % Münzen.
+- **Optik:** Start-/Einleitungstext nennt Zickzack-Plattformen, Mauern und Rückwärtssprünge; Mauer mit Schneekappe & Kranz; der Pixel-Santa auf Rentieren ist noch nicht eingebaut (für die nächste Runde vorgemerkt).
+- **Version:** `app-version` + `version.json` = `2026-12-22-1`; Worker unverändert `2026-12-21-2` (Zwischenablage erneut aktualisiert).
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-22_vor-mehr-jumps_index.html` (+ `…_version.json`), danach `Backups/THE-FALLEN_2026-12-22_mehr-jumps_index.html` (+ `…_version.json`).
+- **Tests:** Inline-JS OK; Headless-Chrome (Admin-Test): 134 Münzen im HUD, Zickzack-Plattformen und Mauer (mit Kranz/Schnee) gerendert, A/B/C-Plattformfolge sichtbar, Grinch folgt weiter von links ohne Rückwärtsbewegung; öffentlich weiter gesperrt bis 22.12.2026 12:00.
+
 ### 2026-12-21 – Pixel Runner: Grinch-Verfolger (Rückwärts max. 2 s) (App `2026-12-21-9`, Worker unverändert `2026-12-21-2`)
 
 - **Grinch-Verfolger von links:** großes grünes Weihnachtsmonster (Pixel-/Canvas-Optik: gestapelter Fellkörper, greifende Arme mit Krallen, spitze Ohren, gelb/rot leuchtende Augen, Grinsen mit Zähnen, schiefe Weihnachtsmütze, roter Schal, Laufanimation, Wut-Aura bei Nähe) jagt den Spieler dauerhaft von links. Start 300 px hinter dem Spieler; nach Respawn/Checkpoint ebenfalls 300 px zurückgesetzt.

@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-21-9">
+<meta name="app-version" content="2026-12-22-1">
 <script>
 (function(){
     try{
@@ -9420,7 +9420,7 @@ addEventListener('hashchange', ()=>{
    ============================================================ */
 function runnerGameMarkup(){
     return `<div class="dg-modal-head"><div><span class="dg-eyebrow">Albion · Minigame</span><h3 id="rn-title">Pixel Runner</h3></div><div class="dg-head-actions"><button type="button" class="b dg-share" onclick="copyRunnerLink(this)" title="Link zum Pixel Runner kopieren">🔗 Link kopieren</button><button type="button" class="dg-close" id="rn-close" aria-label="Schließen" onclick="closeRunner()">×</button></div></div>
-<p class="dg-intro">Verschneiter Winter-Kurs: Lauf von links nach rechts über vereiste Plattformen, springe über Gräben und Eiszapfen, weiche Schneeflocken-Sägeblättern und bröckelndem Eis aus, sammle Weihnachtskugeln für Combos und schlage deinen Bestzeit-Geist bis zur Zielflagge – so schnell wie möglich.</p>
+<p class="dg-intro">Verschneiter Winter-Kurs mit Zickzack-Plattformen und Mauern: Lauf, springe auch mal nach links zurück, um höher zu kommen oder über eine Mauer zu klettern, weiche Eiszapfen, Schneeflocken-Sägeblättern, bröckelndem Eis und dem Grinch aus, sammle Weihnachtskugeln für Combos und schlage deinen Bestzeit-Geist bis zur Zielflagge – so schnell wie möglich.</p>
 <div class="dg-shell">
   <div class="dg-top">
     <div class="dg-stat"><small>Zeit</small><b id="rn-time">0.0s</b></div>
@@ -9565,7 +9565,7 @@ const RunnerGame = (() => {
         return [t, a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k, a[3]];
     }
     function medalFor(time, dn, coins){
-        const rank = time<=90?'S':time<=115?'A':time<=145?'B':'C';
+        const rank = time<=110?'S':time<=140?'A':time<=175?'B':'C';
         const total = level && level.coins ? level.coins.length : 1;
         const perfect = dn===0 && coins >= Math.max(1,Math.round(total*0.75));
         const info = { S:{color:'#ffd166',label:'Blitzläufer'}, A:{color:'#cbd5e1',label:'Profi-Läufer'}, B:{color:'#d38b5d',label:'Solider Lauf'}, C:{color:'#8ecbff',label:'Angekommen'} }[rank];
@@ -9790,9 +9790,11 @@ const RunnerGame = (() => {
         const ground=(x1,x2)=>plats.push({x:x1,y:GROUND_Y,w:x2-x1,h:150,kind:'ground'});
         const plat=(x,y,w,kind)=>plats.push({x,y,w,h:16,kind:kind||'plat',timer:0.55,gone:false});
         const crumble=(x,y,w)=>plats.push({x,y,w,h:16,kind:'crumble',timer:0.55,gone:false});
+        const wall=(x,y,w)=>plats.push({x,y,w,h:GROUND_Y+24-y,kind:'wall',timer:0.55,gone:false});
         ground(0,1150); ground(1270,2050); ground(2170,3150); ground(3270,4250); ground(4490,5200);
         ground(5360,6200); ground(6410,7250); ground(7460,8450); ground(8590,9850); ground(10020,10950);
         ground(11140,12150); ground(12440,13350); ground(13640,14550); ground(14740,15600);
+        ground(16480,18150); ground(18340,19600);
         plat(2480,410,80); plat(2620,365,80); plat(2760,320,80);
         plat(4330,410,110); plat(5250,405,70); plat(6260,400,80); plat(7310,405,80);
         crumble(9905,410,80);
@@ -9801,9 +9803,20 @@ const RunnerGame = (() => {
         plat(13400,400,80); plat(13550,365,60);
         crumble(14610,400,80);
         plat(11420,405,80); plat(11560,350,80); plat(11700,295,80); plat(11840,295,120);
+        /* Zickzack-Turm über der großen Schlucht: rechts -> links -> rechts -> links -> rechts runter */
+        plat(15670,405,80); plat(15870,350,80); plat(15680,295,80); plat(15880,240,80);
+        plat(16080,300,80); plat(16280,360,80);
+        /* Mauer-Puzzle 1: A rechts -> B links (höher) -> C rechts (höher) -> über die Mauer */
+        plat(17320,410,100); plat(17170,360,80); plat(17340,310,80);
+        wall(17480,300,50);
+        crumble(18200,405,80);
+        /* Mauer-Puzzle 2 */
+        plat(18860,410,100); plat(18730,360,80); plat(18880,310,80);
+        wall(19000,300,50);
         spikes.push({x:1600,w:60,y:GROUND_Y}, {x:2600,w:280,y:GROUND_Y}, {x:4050,w:70,y:GROUND_Y}, {x:4720,w:80,y:GROUND_Y},
             {x:7650,w:90,y:GROUND_Y}, {x:8320,w:60,y:GROUND_Y}, {x:9120,w:60,y:GROUND_Y},
-            {x:10280,w:60,y:GROUND_Y}, {x:11380,w:650,y:GROUND_Y}, {x:13140,w:60,y:GROUND_Y}, {x:14390,w:60,y:GROUND_Y}, {x:15300,w:60,y:GROUND_Y});
+            {x:10280,w:60,y:GROUND_Y}, {x:11380,w:650,y:GROUND_Y}, {x:13140,w:60,y:GROUND_Y}, {x:14390,w:60,y:GROUND_Y}, {x:15300,w:60,y:GROUND_Y},
+            {x:19220,w:60,y:GROUND_Y});
         saws.push({x1:3420,x2:3820,y:436,r:18,sp:1.1,ph:0}, {x1:4920,x2:5120,y:436,r:18,sp:1.4,ph:1.3}, {x1:5980,x2:6160,y:436,r:20,sp:1.2,ph:2.1},
             {x1:6620,x2:6820,y:436,r:18,sp:1.3,ph:0.5}, {x1:6950,x2:7160,y:436,r:18,sp:1.5,ph:2.7}, {x1:7900,x2:8180,y:436,r:19,sp:1.1,ph:1.8}, {x1:8800,x2:9000,y:436,r:18,sp:1.3,ph:0.3},
             {axis:'y',x:9550,y1:290,y2:425,r:18,sp:1.9,ph:0.4},
@@ -9813,9 +9826,11 @@ const RunnerGame = (() => {
             {axis:'y',x:13020,y1:280,y2:425,r:18,sp:2.2,ph:0.5},
             {axis:'y',x:13260,y1:300,y2:425,r:18,sp:1.8,ph:2.2},
             {x1:13840,x2:14020,y:436,r:18,sp:1.9,ph:0.2}, {x1:14100,x2:14340,y:436,r:18,sp:1.6,ph:1.9},
-            {x1:14980,x2:15220,y:436,r:19,sp:1.8,ph:0.6});
+            {x1:14980,x2:15220,y:436,r:19,sp:1.8,ph:0.6},
+            {x1:17800,x2:18020,y:436,r:18,sp:1.6,ph:0.4});
         const checkpoints=[{x:60,y:GROUND_Y},{x:3020,y:GROUND_Y},{x:5500,y:GROUND_Y},{x:6500,y:GROUND_Y},{x:8650,y:GROUND_Y},
-            {x:10070,y:GROUND_Y},{x:11250,y:GROUND_Y},{x:12500,y:GROUND_Y},{x:13720,y:GROUND_Y},{x:14820,y:GROUND_Y}];
+            {x:10070,y:GROUND_Y},{x:11250,y:GROUND_Y},{x:12500,y:GROUND_Y},{x:13720,y:GROUND_Y},{x:14820,y:GROUND_Y},
+            {x:15520,y:GROUND_Y},{x:16540,y:GROUND_Y},{x:17620,y:GROUND_Y},{x:18420,y:GROUND_Y}];
         const coinCoords=[
             [360,430],[480,430],[600,430], [1180,405],[1210,385],[1240,405], [1610,395],[1630,370],[1650,395],
             [2520,380],[2660,335],[2800,290],[2940,405], [3520,395],[3620,360],[3720,395], [4065,395],[4085,370],[4105,395],
@@ -9828,7 +9843,13 @@ const RunnerGame = (() => {
             [12240,370],[12380,335], [12530,430],[12610,430], [12760,390],[12880,360], [13020,310],[13100,390],
             [13155,390],[13170,360],[13185,390], [13260,330], [13440,370],[13580,335], [13770,430],[13850,430],
             [13920,385],[14010,355],[14180,385],[14300,355], [14420,390],[14435,360],[14450,390], [14650,370],
-            [14860,430],[14940,430], [15040,385],[15150,355],[15280,390], [15330,390],[15345,360],[15360,390]
+            [14860,430],[14940,430], [15040,385],[15150,355],[15280,390], [15330,390],[15345,360],[15360,390],
+            [15710,375],[15910,315],[15720,260],[15920,205],[16120,265],[16320,325],[16440,410],
+            [16580,430],[16700,430],[16850,430],[17000,430],[17120,430],
+            [17400,375],[17210,325],[17380,275],[17505,255],[17600,430],[17700,430],[18050,430],
+            [18240,375],
+            [18460,430],[18550,430],[18660,430],
+            [18910,375],[18770,325],[18920,275],[19025,255],[19120,430],[19250,390],[19300,430]
         ];
         const coins=coinCoords.map(([x,y],i)=>({x,y,phase:i*0.73,taken:false}));
         const decor=[];
@@ -9842,7 +9863,7 @@ const RunnerGame = (() => {
                 else decor.push({x,y:pl.y,type:'lamp'});
             }
         }
-        return { plats, spikes, saws, checkpoints, coins, decor, finish:{x:15450,y:GROUND_Y}, endX:15700 };
+        return { plats, spikes, saws, checkpoints, coins, decor, finish:{x:19380,y:GROUND_Y}, endX:19620 };
     }
     const sawPos=(s,t)=>{
         const u=0.5+0.5*Math.sin(t*s.sp+s.ph);
@@ -9935,6 +9956,13 @@ const RunnerGame = (() => {
         p.x+=p.vx*dt;
         if(p.x<14){ p.x=14; p.vx=0; }
         if(p.x>level.endX-14) p.x=level.endX-14;
+        for(const pl of level.plats){
+            if(pl.kind!=='wall') continue;
+            if(p.x+p.w/2<=pl.x || p.x-p.w/2>=pl.x+pl.w) continue;
+            if(p.y<=pl.y+2 || p.y-p.h>=pl.y+pl.h) continue;
+            if(p.x < pl.x+pl.w/2) p.x=pl.x-p.w/2; else p.x=pl.x+pl.w+p.w/2;
+            p.vx=0;
+        }
         const prevY=p.y;
         p.y+=p.vy*dt;
         p.onGround=false;
@@ -9998,8 +10026,7 @@ const RunnerGame = (() => {
             backTime=Math.max(0, backTime-dt*4);
         }
         const gap=p.x-grinchX;
-        let gs = gap>320 ? Math.min(280, 190+(gap-320)*0.65) : 190;
-        if(dir<0 && p.vx<0) gs=p.vx*0.98;
+        const gs = gap>300 ? Math.min(250, 150+(gap-300)*0.85) : 150;
         grinchX += gs*dt;
         if(p.invuln<=0 && p.x+p.w/2 > grinchX-34 && p.x-p.w/2 < grinchX+44 && p.y > GROUND_Y-96 && p.y-p.h < GROUND_Y){ hitPlayer('grinch'); if(!running) return; }
         for(let i=0;i<level.checkpoints.length;i++){
@@ -10221,6 +10248,21 @@ const RunnerGame = (() => {
                 c.fillStyle='#9cc9f0';
                 for(let x=pl.x+8;x<pl.x+pl.w-4;x+=18){ c.beginPath(); c.moveTo(x,pl.y+pl.h); c.lineTo(x+5,pl.y+pl.h); c.lineTo(x+2.5,pl.y+pl.h+8); c.closePath(); c.fill(); }
                 c.restore();
+            } else if(pl.kind==='wall'){
+                c.fillStyle='#566174'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
+                for(let j=0;j<Math.ceil(pl.h/16);j++){
+                    const yy=pl.y+j*16;
+                    c.fillStyle=j%2===0?'#6b768a':'#626d81'; c.fillRect(pl.x+1,yy+1,pl.w-2,14);
+                    c.fillStyle='rgba(16,24,40,.45)'; c.fillRect(pl.x,yy+14,pl.w,2);
+                    if(j%2===0) c.fillRect(pl.x+pl.w/2-1,yy+1,2,14);
+                }
+                c.fillStyle='#eaf4ff'; c.fillRect(pl.x-2,pl.y-4,pl.w+4,7);
+                c.fillStyle='#ffffff'; c.fillRect(pl.x-2,pl.y-4,pl.w+4,2);
+                const wcx=pl.x+pl.w/2, wcy=pl.y+44;
+                c.strokeStyle='#14532d'; c.lineWidth=6; c.beginPath(); c.arc(wcx,wcy,12,0,Math.PI*2); c.stroke();
+                c.fillStyle='#ff5a5a'; c.fillRect(wcx-12,wcy-10,4,4); c.fillRect(wcx+8,wcy-8,4,4); c.fillRect(wcx-2,wcy+10,4,4);
+                c.fillStyle='#c92a2a'; c.fillRect(wcx-3,wcy+13,6,6);
+                c.lineWidth=1;
             } else {
                 c.fillStyle=icePat||'#a9cdef'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
                 c.fillStyle='#ffffff'; c.fillRect(pl.x,pl.y-2,pl.w,4);
