@@ -231,6 +231,19 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `body.sil-open` | sperrt den Seiten-Scroll, solange das Overlay offen ist |
 | `@media print` | blendet `#silvester` und `#sil-fw` aus |
 
+## Pixel Runner & Minigame-Verwaltung (21.12.2026)
+
+| Element | Zweck |
+| --- | --- |
+| `#runner-modal` / `runnerGameMarkup()` | Modal für **Pixel Runner** (Jump & Run): Kopf mit Teilen-Link/Close, HUD (`#rn-time`, `#rn-fails`, `#rn-best`, `#rn-lives`, `#rn-pause`), Canvas `#rn-canvas` + Overlay `#rn-overlay`, Help-Zeile, Touch-Buttons `#rn-touch` (`.rn-tbtn[data-rn-key]`), globale/lokale Bestenliste (`#rn-scores-body`, `#rn-count`, `#rn-local-body`, `#rn-clear`), Honeypot `#rn-trap-btn`/`#rn-trap-input` |
+| `RunnerGame` (IIFE) | Spiel-Engine: `buildLevel()` (Bodenabschnitte, Plattformen, Stacheln, 7 Sägeblätter, 5 Checkpoints, Ziel bei 9230, Ende 9480), Physik (Tempo 235, Sprung 560, Gravitation 1500 halten/2300 fallen, Coyote 0.09 s, Jump-Buffer 0.12 s), 3 Leben/Respawn am Checkpoint, Tod durch Stacheln/Säge/Fall, Ziel = schnellste Zeit; Sprite `GUY_FRAMES` (12×16 Pixel, Frames idle/run1/run2/jump, Palette `GUY_PAL`), Parallax-Himmel/Hügel/Wolken, Fortschrittsbalken; lokale Scores `tf-runner-scores`, Name `tf-runner-name`; Wochen-Board `/runner`; Guard (Token `rn1.`, Telemetrie v2, `showBlocked`); `init()`, `stop()`, `reload()` |
+| `openRunner()` / `closeRunner()` | Modal öffnen/schließen, Hash `#runner`, Return-Hash `runnerReturnHash`, `copyRunnerLink()`, schließt ggf. das Dodge-Modal; `body.dodge-modal-open` + `body.dodge-active` werden mitgenutzt |
+| Launcher `#dodge-fab` | öffnet das aktuelle Minigame (`openCurrentMinigame()`), zwei Icons `.fab-ico-dodge`/`.fab-ico-runner`, `data-game`, Label via `updateMinigameFab()`; Direktlinks `#dodge`, `#runner`, `#minigame`; `file://`-Weiterleitung angepasst |
+| `TF_MINIGAME` / `loadMinigameState()` | aktueller Minigame-Zustand (Standard: `runner` ab `2026-12-21T12:00+01:00`, davor `dodge`); lädt `GET /minigame`, Fallback `tf-minigame-state` lokal; `currentMinigame()`, `applyMinigameState()`, Timer für geplanten Wechsel |
+| Admin `#admin-minigames` / Modul `MG` | Minigame-Verwaltung (Mod-Login, `rb-wide`, Sidebar unter Weitere Admin-Seiten): Status, Karten Dodge-Training/Pixel Runner (Aktuell/Geplant), „Als aktuelles Minispiel setzen“ (Startzeitpunkt `datetime-local`, Standard Heute 12:00 / Sofort), „Jetzt spielen“, Verlauf, Reset; nutzt `GET/POST /minigame?key=…`, lokaler Fallback bei altem Worker |
+| CSS | `.rn-touch`, `#rn-canvas`, `#rn-best`, `.dodge-fab .fab-ico*`, Minigame-Admin `.mg-*` (direkt nach dem Dodge-CSS-Block) |
+| Worker-Routen | `/runner` (Wochen-Bestenliste nach Zeit: GET/Archiv/POST start/POST submit, KV `runner:w:…`), `/minigame` (öffentlich GET; Verwaltung GET/POST mit `key`, KV `minigame:state:v1`) |
+
 ## Dodge-Training (12.12.2026)
 
 | Element | Zweck |
@@ -284,6 +297,11 @@ Worker: `Worker/roster.js` (Route `/roster`, siehe [[02_Projekte/HTML-App/Dokume
 | `/dodge` | GET (optional `?week=YYYY-MM-DD`) | nein | Dodge-Wochenbestenliste (Top 50, Vorwoche, Start/Ende, Preis) bzw. Wochenarchiv |
 | `/dodge` | POST `{action:"start"}` | nein (Rate-Limit 60/h/IP) | KI-/Bot-Schutz: signiertes Run-Token (HMAC, IP-gebunden, 30 min, Einmal-Nonce) |
 | `/dodge` | POST | Run-Token + Rate-Limit je IP | Dodge-Score `{name, score, time, token, guard}` prüfen (Guard v1 und v2 akzeptiert; nur eindeutige Fälle werden abgelehnt) und als Wochenbestwert eintragen |
+| `/runner` | GET | nein | Pixel-Runner-Wochenbestenliste (Top 50 nach Zeit aufsteigend, Vorwoche, Woche/Ende/Serverzeit/Preis); `?week=YYYY-MM-DD` Archiv (KV `runner:w:<woche>:<nameHash>`) |
+| `/runner` | POST `{action:"start"}` | nein (Rate-Limit 60/h/IP) | signiertes Run-Token `rn1.` (HMAC, IP-gebunden, 30 min, Einmal-Nonce) |
+| `/runner` | POST | Run-Token + Rate-Limit je IP | Lauf `{name, score, time, token, guard}` prüfen (Guard v2, Zeit ≤ Token-Alter + 1,5 s, Score 1–200.000, Zeit 0,1–3600 s) und schnellste Wochenzeit je Spieler speichern |
+| `/minigame` | GET | nein (mit `?key` Verwaltung) | öffentlich `{current, active, prev, startAt, serverNow}`; mit Mod-Key vollständiger Zustand + Spieleliste (KV `minigame:state:v1`) |
+| `/minigame` | POST `?key=<mod-key>` | Mod-Key | `{action:"set", game:"dodge"\|"runner", startAt?, by?}` (Zukunft = geplant, sonst sofort) oder `{action:"reset"}`; Verlauf max. 20 |
 
 ## Daten & Konstanten
 

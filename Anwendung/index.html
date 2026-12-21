@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-21-5">
+<meta name="app-version" content="2026-12-21-6">
 <script>
 (function(){
     try{
@@ -51,14 +51,20 @@
     var CURRENT=meta?String(meta.getAttribute('content')||''):'';
     var LIVE='https://the-fallen-zvz.github.io/ZvZ-Guides/';
     if(location.protocol==='file:'){
-        var goLive=function(){ try{ location.replace(LIVE+'#dodge'); }catch(e){} };
+        var goLive=function(hash){ try{ location.replace(LIVE+(hash||'')); }catch(e){} };
         document.addEventListener('DOMContentLoaded', function(){
-            if(location.hash==='#dodge'){ goLive(); return; }
+            if(location.hash==='#dodge'){ goLive('#dodge'); return; }
+            if(location.hash==='#runner'){ goLive('#runner'); return; }
+            if(location.hash==='#minigame'){ goLive('#minigame'); return; }
             var dm=document.getElementById('dodge-modal');
-            if(dm && dm.classList.contains('open')){ goLive(); return; }
+            var rm=document.getElementById('runner-modal');
+            if((dm && dm.classList.contains('open')) || (rm && rm.classList.contains('open'))){ goLive(); return; }
             document.addEventListener('click', function(e){
                 var t=e.target;
-                if(t && t.closest && (t.closest('#dodge-fab') || t.closest('a[href="#dodge"]'))){ e.preventDefault(); e.stopPropagation(); goLive(); }
+                if(!t || !t.closest) return;
+                if(t.closest('#dodge-fab')){ e.preventDefault(); e.stopPropagation(); goLive('#minigame'); return; }
+                if(t.closest('a[href="#dodge"]')){ e.preventDefault(); e.stopPropagation(); goLive('#dodge'); return; }
+                if(t.closest('a[href="#runner"]')){ e.preventDefault(); e.stopPropagation(); goLive('#runner'); return; }
             }, true);
         });
         return;
@@ -720,6 +726,32 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
   .dg-over p{font-size:.82rem}
   .dg-overlay{padding:12px}
 }
+/* PIXEL RUNNER (Jump & Run, Minigame) */
+#rn-canvas{display:block;width:100%;aspect-ratio:16/9;background:#8fd3ff;touch-action:none;cursor:default}
+#rn-best{color:#ffd166}
+.rn-touch{display:none;gap:8px;justify-content:space-between;margin:10px 0 0;user-select:none;-webkit-user-select:none}
+.rn-touch .rn-tbtn{flex:1;min-height:48px;font-size:1.25rem;touch-action:none}
+.rn-touch .rn-tjump{flex:1.35}
+@media(pointer:coarse){.rn-touch{display:flex}}
+@media(max-width:700px){.rn-touch{display:flex}#rn-canvas{aspect-ratio:16/10}}
+.dodge-fab .fab-ico{display:none}
+.dodge-fab[data-game="dodge"] .fab-ico-dodge{display:block}
+.dodge-fab[data-game="runner"] .fab-ico-runner{display:block}
+/* Minigame-Verwaltung (Admin) */
+.mg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0}
+.mg-card{border:var(--bw) solid var(--ln);border-radius:var(--r-md);background:var(--cd);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.mg-card.on{border-color:#5fd38a;box-shadow:inset 0 0 0 1px #5fd38a}
+.mg-card h3{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mg-badge{font-size:.7rem;padding:1px 8px;border-radius:999px;border:1px solid #5fd38a;color:#5fd38a;background:rgba(95,211,138,.1);font-weight:600;white-space:nowrap}
+.mg-badge.plan{border-color:#ffa94d;color:#ffa94d;background:rgba(255,169,77,.1)}
+.mg-meta{color:var(--mut);font-size:.8rem;line-height:1.45}
+.mg-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.mg-hist{margin-top:6px;overflow:auto}
+.mg-hist table{width:100%;border-collapse:collapse;font-size:.8rem}
+.mg-hist td,.mg-hist th{padding:5px 8px;border-bottom:var(--bw) solid var(--ln);text-align:left;white-space:nowrap}
+.mg-hist th{color:var(--mut);font-weight:500;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em}
+.mg-time{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 4px}
+.mg-time input{background:var(--cd);border:var(--bw) solid var(--ln);border-radius:var(--r-sm);padding:7px 9px;color:var(--fg);font:inherit;font-size:.84rem}
 
 /* ============================================================
    META-VERGLEICH 2.0 (Dashboard)
@@ -1246,11 +1278,15 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
     </div>
 </div>
 
-<button id="dodge-fab" class="dodge-fab" type="button" aria-label="Dodge-Training öffnen" title="Dodge-Training">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l7.5 3v6.2c0 4.5-3.1 8-7.5 10-4.4-2-7.5-5.5-7.5-10V5.5z"/><path d="M8.4 8.6l7.2 7.2M15.6 8.6l-7.2 7.2"/></svg>
+<button id="dodge-fab" class="dodge-fab" type="button" data-game="runner" aria-label="Pixel Runner öffnen" title="Pixel Runner">
+  <svg class="fab-ico fab-ico-dodge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l7.5 3v6.2c0 4.5-3.1 8-7.5 10-4.4-2-7.5-5.5-7.5-10V5.5z"/><path d="M8.4 8.6l7.2 7.2M15.6 8.6l-7.2 7.2"/></svg>
+  <svg class="fab-ico fab-ico-runner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15.6" cy="5" r="2.1"/><path d="M8.6 21l2.5-5.2-2.4-3.6 2-4 4.2 1.9 2.1 3.7M7.8 9.3l4-2M12.8 12.4l3 3.6 3.2-1.1"/></svg>
 </button>
 <div id="dodge-modal" class="dg-modal-overlay" aria-hidden="true">
   <div class="dg-modal" id="dodge-modal-box" role="dialog" aria-modal="true" aria-label="Dodge-Training"></div>
+</div>
+<div id="runner-modal" class="dg-modal-overlay" aria-hidden="true">
+  <div class="dg-modal" id="runner-modal-box" role="dialog" aria-modal="true" aria-label="Pixel Runner"></div>
 </div>
 
 <!-- SILVESTER-OVERLAY (einschalten: Einstellungen → Darstellung → „Silvester-Overlay“ oder SILVESTER_AKTIV = true im Skript; Vorschau: ?silvester=1 bzw. ?silvester=neu) -->
@@ -1304,6 +1340,8 @@ const ROSTER_CHANGES_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.
 const RB_GUILD_ID = 'p9uAFij9ReO0BhIhHlVa8g';   // The-Fallen (EU)
 const REGEAR_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/regear';
 const DODGE_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/dodge';
+const RUNNER_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/runner';   // Pixel Runner (Jump & Run) Wochen-Bestenliste
+const MINIGAME_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/minigame';   // aktuelles Minispiel (öffentlich) / Verwaltung (Mod-Key)
 const PRIO_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/prio';   // Prio 0-10, Waffen, Discord-Anmeldung (Mod-Key)
 const ROSTER_MANUAL_ENDPOINT = 'https://cool-morning-ff55.lukashamann4.workers.dev/manual';   // manuelle Zuteilung pro Event (Mod-Key)
 
@@ -2433,7 +2471,7 @@ function initAdminEditor() {
             <label style="display:block; margin-bottom:8px; font-weight:600;">Welche Seite möchtest du bearbeiten?</label>
             <select id="editor-page-select" class="n" style="width:100%; padding:10px; margin-bottom:16px;">
                 <option value="">Bitte wählen...</option>
-                ${Object.keys(P).filter(k => k !== 'admin' && k !== 'settings' && k !== 'changelog' && k !== 'admin-feedback' && k !== 'admin-editor' && k !== 'admin-brainstorm' && k !== 'admin-roster' && k !== 'admin-guild' && k !== 'admin-stats' && k !== 'admin-regear' && k !== 'admin-prio').map(k => `<option value="${k}">${(N.find(n=>n[0]===k) || N_ALL.find(n=>n[0]===k))?.[1] || k}</option>`).join('')}
+                ${Object.keys(P).filter(k => k !== 'admin' && k !== 'settings' && k !== 'changelog' && k !== 'admin-feedback' && k !== 'admin-editor' && k !== 'admin-brainstorm' && k !== 'admin-roster' && k !== 'admin-guild' && k !== 'admin-stats' && k !== 'admin-regear' && k !== 'admin-prio' && k !== 'admin-minigames').map(k => `<option value="${k}">${(N.find(n=>n[0]===k) || N_ALL.find(n=>n[0]===k))?.[1] || k}</option>`).join('')}
             </select>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="b" onclick="loadEditorContent('${modKey}')">Laden</button>
@@ -4021,6 +4059,7 @@ function renderSidebar() {
         navHtml += `<a href="#regear" data-p="regear" class="${location.hash === '#regear' ? 'on' : ''}">Regear-Lager</a>`;
         const morePages = [
             ['admin-prio', 'Prio &amp; Anmeldung'],
+            ['admin-minigames', 'Minigames'],
             ['admin-roster', 'Roster-Brain'],
             ['admin-guild', 'Gilde'],
             ['review', 'Nachbesprechung'],
@@ -4066,7 +4105,7 @@ function go(){
     // CUSTOM CONTENT INJEKTION
     let pageHtml = customContent[id] || (P[id] ? P[id]() : '');
     m.innerHTML = pageHtml;
-    m.classList.toggle('rb-wide', id === 'admin-roster' || id === 'admin-guild' || id === 'admin-stats' || id === 'admin-regear' || id === 'admin-prio' || id === 'regear' || id === 'vergleich');
+    m.classList.toggle('rb-wide', id === 'admin-roster' || id === 'admin-guild' || id === 'admin-stats' || id === 'admin-regear' || id === 'admin-prio' || id === 'admin-minigames' || id === 'regear' || id === 'vergleich');
     
     // Initialisierung (mit try/catch, falls durch den Editor Elemente fehlen)
     if (I[id]) {
@@ -4080,6 +4119,11 @@ function go(){
     if(location.hash === '#dodge'){
         const dm=document.getElementById('dodge-modal');
         if(dm && !dm.classList.contains('open')) openDodge(true);
+    } else if(location.hash === '#runner'){
+        const rm=document.getElementById('runner-modal');
+        if(rm && !rm.classList.contains('open')) openRunner(true);
+    } else if(location.hash === '#minigame'){
+        openCurrentMinigame();
     }
 }
 
@@ -9342,7 +9386,7 @@ function closeDodge(){
     }
 }
 const dodgeFab=document.getElementById('dodge-fab');
-if(dodgeFab) dodgeFab.addEventListener('click', ()=>openDodge());
+if(dodgeFab) dodgeFab.addEventListener('click', ()=>openCurrentMinigame());
 const dodgeModal=document.getElementById('dodge-modal');
 if(dodgeModal) dodgeModal.addEventListener('click', e=>{ if(e.target===dodgeModal) closeDodge(); });
 addEventListener('hashchange', ()=>{
@@ -9354,6 +9398,1171 @@ addEventListener('hashchange', ()=>{
         closeDodge();
     }
 });
+
+/* ============================================================
+   PIXEL RUNNER (Jump & Run) – Minigame
+   ============================================================ */
+function runnerGameMarkup(){
+    return `<div class="dg-modal-head"><div><span class="dg-eyebrow">Albion · Minigame</span><h3 id="rn-title">Pixel Runner</h3></div><div class="dg-head-actions"><button type="button" class="b dg-share" onclick="copyRunnerLink(this)" title="Link zum Pixel Runner kopieren">🔗 Link kopieren</button><button type="button" class="dg-close" id="rn-close" aria-label="Schließen" onclick="closeRunner()">×</button></div></div>
+<p class="dg-intro">Lauf von links nach rechts durch den Jump-&-Run-Kurs: Springe über Gräben und Stacheln, weiche den Sägeblättern aus und erreiche die Zielflagge – so schnell wie möglich.</p>
+<div class="dg-shell">
+  <div class="dg-top">
+    <div class="dg-stat"><small>Zeit</small><b id="rn-time">0.0s</b></div>
+    <div class="dg-stat"><small>Fehler</small><b id="rn-fails">0</b></div>
+    <div class="dg-stat"><small>Bestzeit</small><b id="rn-best">–</b></div>
+    <div class="dg-lives" id="rn-lives" aria-label="Leben"></div>
+    <button class="b" id="rn-pause" disabled>Pause</button>
+  </div>
+  <div class="dg-stage">
+    <canvas id="rn-canvas" tabindex="0" aria-label="Pixel Runner: Jump-&-Run-Kurs"></canvas>
+    <div class="dg-overlay" id="rn-overlay"></div>
+  </div>
+  <div class="dg-help"><span><b>A/D</b> oder <b>←/→</b> laufen</span><span><b>W/↑/Leertaste</b> springen (halten = höher)</span><span><b>R</b> Neustart</span><span><b>Esc</b> Pause</span></div>
+  <div class="rn-touch" id="rn-touch" aria-hidden="true">
+    <button type="button" class="b rn-tbtn" data-rn-key="left">◀</button>
+    <button type="button" class="b rn-tbtn" data-rn-key="right">▶</button>
+    <button type="button" class="b rn-tbtn rn-tjump" data-rn-key="jump">⤒</button>
+  </div>
+</div>
+<div class="dg-scores">
+  <div class="dg-global-head">
+    <h3>Globale Bestenliste</h3>
+    <span class="dg-prize" id="rn-prize">🏆 Platz 1: <b>5.000.000 Silver</b> pro Woche</span>
+  </div>
+  <div class="dg-countdown"><small>Woche endet in</small><b id="rn-count">–</b></div>
+  <div id="rn-scores-body"><p class="mut" style="font-size:.85rem">Bestenliste wird geladen …</p></div>
+  <p class="mut dg-note" id="rn-global-note">Wochenwertung Montag 00:00 bis Montag 00:00 (Europe/Berlin). Schnellste Zeit gewinnt. Auszahlung an Platz 1 erfolgt durch die Gildenleitung.</p>
+  <details class="dg-local">
+    <summary>Lokale Bestenliste (nur dieser Browser)</summary>
+    <div id="rn-local-body"></div>
+    <button class="b dg-clear" id="rn-clear">Liste zurücksetzen</button>
+  </details>
+</div>
+<div aria-hidden="true" style="position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none">
+  <button type="button" id="rn-trap-btn" tabindex="-1">Menschliche Bestätigung fortsetzen</button>
+  <input type="text" id="rn-trap-input" tabindex="-1" autocomplete="off">
+</div>`;
+}
+
+const RunnerGame = (() => {
+    const LS_SCORES='tf-runner-scores', LS_NAME='tf-runner-name';
+    const VH=540, GROUND_Y=460, SPEED=235, JUMP_V=560, G_HOLD=1500, G_FALL=2300, MAX_FALL=950;
+    const GUY_PAL={H:'#5b3a1e',S:'#f2c18b',E:'#1b1b1b',T:'#e8563f',P:'#3559c7',B:'#2a1c12'};
+    const GUY_FRAMES={
+        idle:[
+            '....HHHH....','...HHHHHH...','...HSSSSH...','...HSSESS...','...SSSSSS...','....SSSS....',
+            '...TTTTTT...','..TTTTTTTT..','..STTTTTTS..','..STTTTTTS..','...TTTTTT...','...PPPPPP...',
+            '...PP..PP...','...PP..PP...','...BB..BB...','..BBB..BBB..'
+        ],
+        run1:[
+            '....HHHH....','...HHHHHH...','...HSSSSH...','...HSSESS...','...SSSSSS...','....SSSS....',
+            '...TTTTTT...','..TTTTTTTT..','.STTTTTTTTS.','..STTTTTTT..','...TTTTTT...','...PPPPPP...',
+            '..PPP..PPP..','.PPP....PP..','.BB......BB.','BBB......BBB'
+        ],
+        run2:[
+            '....HHHH....','...HHHHHH...','...HSSSSH...','...HSSESS...','...SSSSSS...','....SSSS....',
+            '...TTTTTT...','..TTTTTTTT..','..STTTTTTS..','...TTTTTT...','...TTTTTT...','...PPPPPP...',
+            '....PPPP....','...PP..PP...','..BB....BB..','..BBB..BBB..'
+        ],
+        jump:[
+            '....HHHH....','...HHHHHH...','...HSSSSH...','...HSSESS...','...SSSSSS...','....SSSS....',
+            '...TTTTTT...','..TTTTTTTT..','.STTTTTTTTS.','..TTTTTTTT..','...TTTTTT...','...PPPPPP...',
+            '..PPP..PPP..','..PP....PP..','.BBB....BBB.','.BB......BB.'
+        ]
+    };
+    let canvas=null, ctx=null, overlay=null, pauseBtn=null;
+    let W=0, H=0, DPR=1, scale=1, viewW=960, raf=0, running=false, paused=false, last=0;
+    let elapsed=0, deaths=0, hp=3, finished=false, best=null, savedLocal=false, savedGlobal=false;
+    let player=null, camX=0, keys={}, jumpHeld=false, jumpBuf=0, coyote=0, shake=0, flash=0;
+    let level=null, cpIdx=0, particles=[];
+    let ro=null, pageObs=null;
+    let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
+    let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
+    let guardState=null, guardSession=null, guardToken=null, guardTokenPromise=null, guardBlockedShown=false;
+
+    const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const rand=(a,b)=>a+Math.random()*(b-a);
+    const reduced=()=>document.documentElement.dataset.motion==='off';
+    const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function loadScores(){
+        try{
+            const a=JSON.parse(localStorage.getItem(LS_SCORES)||'[]');
+            if(!Array.isArray(a)) return [];
+            return a.filter(x=>x && isFinite(x.time) && x.time>0).sort((a,b)=>a.time-b.time).slice(0,20);
+        }catch(e){ return []; }
+    }
+    function saveScore(name, time, score, dn){
+        const list=loadScores();
+        list.push({name:String(name||'Gast').trim().slice(0,16)||'Gast', time:Math.round(time*10)/10, score:Math.floor(score), deaths:dn|0, date:Date.now()});
+        list.sort((a,b)=>a.time-b.time);
+        const top=list.slice(0,20);
+        try{ localStorage.setItem(LS_SCORES, JSON.stringify(top)); }catch(e){}
+        best=top.length?top[0].time:null;
+        renderLocal(); updateHud();
+        return top;
+    }
+    function fmtT(t){ return Number(t||0).toFixed(1)+' s'; }
+    function localTableHtml(){
+        const list=loadScores().slice(0,8);
+        if(!list.length) return '<p class="mut" style="font-size:.85rem">Noch keine Läufe. Starte oben deinen ersten Pixel-Runner-Lauf.</p>';
+        return '<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Zeit</th><th>Fehler</th></tr></thead><tbody>'+
+            list.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name||'Gast')}</td><td class="n">${fmtT(x.time)}</td><td class="n">${Number(x.deaths||0)}</td></tr>`).join('')+
+            '</tbody></table>';
+    }
+    function renderLocal(){
+        const el=document.getElementById('rn-local-body');
+        if(!el) return;
+        el.innerHTML=localTableHtml();
+    }
+    function fmtDate(ms){
+        try{
+            const parts=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',day:'2-digit',month:'2-digit'}).formatToParts(new Date(Number(ms)||0));
+            const day=(parts.find(p=>p.type==='day')||{}).value||'';
+            const mon=(parts.find(p=>p.type==='month')||{}).value||'';
+            return day&&mon?(day+'.'+mon+'.'):'';
+        }catch(e){ return ''; }
+    }
+    function renderGlobal(){
+        const el=document.getElementById('rn-scores-body');
+        if(!el) return;
+        const note=document.getElementById('rn-global-note');
+        const prizeEl=document.getElementById('rn-prize');
+        if(globalErr && !globalBoard){
+            el.innerHTML=`<div class="dg-error"><span>Globale Bestenliste gerade nicht erreichbar.</span><button class="b" type="button" onclick="RunnerGame.reload()">Erneut laden</button></div>`+localTableHtml();
+            return;
+        }
+        const g=globalBoard;
+        if(!g){ el.innerHTML='<p class="mut" style="font-size:.85rem">Bestenliste wird geladen …</p>'; return; }
+        if(prizeEl) prizeEl.innerHTML=`🏆 Platz 1: <b>${esc(g.prize||'5.000.000 Silver')}</b> pro Woche`;
+        if(note) note.textContent='Woche '+fmtDate(g.start)+' – '+fmtDate(g.end)+' (Europe/Berlin) · '+Number(g.total||0)+' Teilnehmer · schnellste Zeit gewinnt · Auszahlung an Platz 1 durch die Gildenleitung.';
+        const top=g.top||[];
+        let html;
+        if(!top.length){
+            html='<p class="mut" style="font-size:.85rem">Noch keine Einträge in dieser Woche – sei der Erste!</p>';
+        }else{
+            html='<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Zeit</th><th>Punkte</th></tr></thead><tbody>'+
+                top.slice(0,20).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.name||'Gast')}</td><td class="n">${fmtT(x.time)}</td><td class="n">${Math.floor(x.score||0)}</td></tr>`).join('')+
+                '</tbody></table>';
+            if((g.total||0)>(top.slice(0,20).length)){
+                html+=`<p class="mut dg-note">Top 20 von ${Number(g.total)} Einträgen.</p>`;
+            }
+        }
+        if(g.previous && g.previous.top && g.previous.top.length){
+            const w=g.previous.top[0];
+            html+=`<p class="dg-prev">Vorwoche (${esc(fmtDate(g.previous.weekId ? Date.parse(g.previous.weekId+'T12:00:00Z') : 0))}): 🏆 <b>${esc(w.name)}</b> – ${fmtT(w.time)}</p>`;
+        }
+        el.innerHTML=html;
+    }
+    async function loadGlobal(){
+        if(!RUNNER_ENDPOINT) return;
+        reloadAt=Date.now();
+        try{
+            const res=await fetch(RUNNER_ENDPOINT,{cache:'no-store'});
+            if(!res.ok) throw new Error('HTTP '+res.status);
+            const data=await res.json();
+            if(!data || !Array.isArray(data.top)) throw new Error('Ungültige Antwort');
+            globalBoard=data; globalAt=Date.now();
+            globalSkew=(Number(data.serverNow)||globalAt)-globalAt;
+            globalErr='';
+            renderGlobal(); updateCountdown();
+        }catch(e){
+            globalErr=String(e&&e.message||e);
+            if(!globalBoard) renderGlobal();
+        }
+    }
+    function updateCountdown(){
+        const el=document.getElementById('rn-count');
+        if(!el) return;
+        const g=globalBoard;
+        if(!g || !g.end){ el.textContent='–'; return; }
+        const rem=g.end-(Date.now()+globalSkew);
+        if(rem<=0){ el.textContent='Neue Woche startet …'; if(Date.now()-reloadAt>15000) loadGlobal(); return; }
+        const days=Math.floor(rem/86400000), h=Math.floor(rem%86400000/3600000), m=Math.floor(rem%3600000/60000), s=Math.floor(rem%60000/1000);
+        const p=n=>String(n).padStart(2,'0');
+        el.textContent=`${days} ${days===1?'Tag':'Tage'} ${p(h)}:${p(m)}:${p(s)}`;
+    }
+    function updateHud(){
+        const t=document.getElementById('rn-time');
+        if(!t || !canvas) return;
+        t.textContent=(elapsed||0).toFixed(1)+'s';
+        const f=document.getElementById('rn-fails'); if(f) f.textContent=String(deaths|0);
+        const be=document.getElementById('rn-best'); if(be) be.textContent=best?fmtT(best):'–';
+        const li=document.getElementById('rn-lives');
+        if(li) li.innerHTML=[0,1,2].map(i=>`<span class="dg-heart${i<hp?' on':''}">♥</span>`).join('');
+        if(pauseBtn) pauseBtn.disabled=!running;
+    }
+
+    /* ---------- KI-/Bot-Schutz (Client) ---------- */
+    const GUARD_AUTO_PROPS = ['__playwright','__playwright__binding__','__pw_manual','__puppeteer_evaluation_script__','_Selenium_IDE_Recorder','_selenium','calledSelenium','__selenium_unwrapped','__webdriver_evaluate','__driver_evaluate','__webdriver_unwrapped','__fxdriver_evaluate','__nightmare','domAutomation','domAutomationController','callPhantom','_phantom','__lastWatirAlert','__coverage'];
+    const GUARD_AUTO_KEY_RE = /playwright|puppeteer|selenium|webdriver|cdc_|domautomation|nightmare|phantomjs|callphantom|__pw|__fxdriver|__driver_|chrome\.automation|automationextension/i;
+    function guardNativeCode(fn){ try{ return /\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(fn)); }catch(e){ return false; } }
+    function guardIntegrityIssues(){
+        const hard=[], soft=[];
+        try{ if(!guardNativeCode(Function.prototype.toString)) soft.push('JavaScript-Umgebung manipuliert'); }catch(e){}
+        try{
+            const proto=Object.getPrototypeOf(navigator);
+            for(const prop of ['webdriver','userAgent','languages','plugins','platform']){
+                let bad=false;
+                if(Object.prototype.hasOwnProperty.call(navigator, prop)) bad=true;
+                const d=Object.getOwnPropertyDescriptor(proto, prop);
+                if(d && typeof d.get==='function' && !guardNativeCode(d.get)) bad=true;
+                if(!bad) continue;
+                if(prop==='webdriver') hard.push('Navigator-Eigenschaft manipuliert (webdriver)');
+                else soft.push('Navigator-Eigenschaft überschrieben ('+prop+')');
+            }
+        }catch(e){}
+        return {hard:Array.from(new Set(hard)), soft:Array.from(new Set(soft))};
+    }
+    function scanGuardEnv(deep){
+        const hard=[], soft=[];
+        try{ if(navigator.webdriver) hard.push('Automatisierungs-Steuerung (WebDriver)'); }catch(e){}
+        try{ const ii=guardIntegrityIssues(); for(const f of ii.hard) hard.push(f); for(const f of ii.soft) soft.push(f); }catch(e){}
+        try{
+            for(const n of GUARD_AUTO_PROPS){ if(n in window || n in document){ hard.push('Automatisierungs-Schnittstelle ('+n+')'); break; } }
+            for(const k of Object.keys(window)){ if(GUARD_AUTO_KEY_RE.test(k)){ hard.push('Automatisierungs-Schnittstelle im Browser'); break; } }
+            for(const k of Object.keys(document)){ if(GUARD_AUTO_KEY_RE.test(k)){ hard.push('Automatisierungs-Schnittstelle im Dokument'); break; } }
+        }catch(e){}
+        const ua=String((navigator&&navigator.userAgent)||'');
+        if(/HeadlessChrome|Electron\/|PhantomJS|SlimerJS/i.test(ua)) hard.push('Headless-/Automatisierungs-Browser');
+        try{ if(!window.screen || window.screen.width<200 || window.screen.height<200) hard.push('kein sichtbarer Bildschirm'); }catch(e){}
+        try{ if(window.outerWidth===0 && window.outerHeight===0) hard.push('kein sichtbares Browserfenster (Headless)'); }catch(e){}
+        if(deep){
+            try{
+                if(!navigator.languages || !navigator.languages.length) soft.push('keine Browser-Sprachen');
+                if(!navigator.plugins || navigator.plugins.length===0) soft.push('keine Browser-Plugins');
+                if(!window.chrome && /Chrome\//.test(ua) && !/Edg\/|OPR\/|Firefox\//.test(ua)) soft.push('keine Chrome-Laufzeit');
+                if(window.screen && (window.outerWidth > window.screen.width + 64 || window.outerHeight > window.screen.height + 64)) soft.push('Fenster größer als Bildschirm');
+            }catch(e){}
+            try{
+                const c=document.createElement('canvas');
+                const gl=c.getContext('webgl')||c.getContext('experimental-webgl');
+                if(gl){
+                    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+                    const ren=String(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):(gl.getParameter(gl.RENDERER)||''));
+                    if(/SwiftShader|llvmpipe|softpipe|Software|Headless|Basic Render Driver/i.test(ren)) soft.push('Software-Grafik');
+                }
+            }catch(e){}
+        }
+        return {hard:Array.from(new Set(hard)), soft:Array.from(new Set(soft))};
+    }
+    function newGuardSession(){ return { flags:[], nativeIssues:guardIntegrityIssues() }; }
+    function newGuardState(){
+        const env=scanGuardEnv(true);
+        return { envHard:env.hard.slice(), envSoft:env.soft.slice(), lastScan:performance.now(), keyDowns:0 };
+    }
+    function guardFlag(msg){
+        if(!guardSession) return;
+        if(guardSession.flags.indexOf(msg)<0) guardSession.flags.push(msg);
+        if(running) endRun(true);
+    }
+    function guardBlockReason(){
+        if(guardSession && guardSession.flags.length) return guardSession.flags[0];
+        const env=scanGuardEnv(true);
+        if(env.hard.length) return env.hard.join(' · ');
+        if(env.soft.length>=3) return 'Automatisierungs-Merkmale ('+env.soft.join(', ')+')';
+        return '';
+    }
+    function guardTick(){
+        if(!guardState) return;
+        const now=performance.now();
+        if(now-guardState.lastScan<600) return;
+        guardState.lastScan=now;
+        const env=scanGuardEnv(false);
+        for(const f of env.hard){ if(guardState.envHard.indexOf(f)<0) guardState.envHard.push(f); }
+        if(guardState.envHard.length && running) endRun(true);
+    }
+    function guardTelemetry(){
+        return {
+            v:2, trusted:inputTrustedCount|0, synthetic:inputSyntheticCount|0,
+            keys:guardState?guardState.keyDowns|0:0, keyUps:0, pointers:0, teleports:0, intervals:0, mouseMode:0,
+            activeMs:Math.max(0,Math.round((inputActive||0)*1000)), cv:null, holdN:0, holdTiny:0, holdCv:1,
+            sessionFlags:guardSession?guardSession.flags.slice(0,8):[],
+            envHard:guardState?guardState.envHard.slice(0,8):[],
+            envSoft:guardState?guardState.envSoft.slice(0,8):[]
+        };
+    }
+    async function requestGuardToken(){
+        if(!RUNNER_ENDPOINT) return null;
+        try{
+            const res=await fetch(RUNNER_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start',guardVersion:2})});
+            const data=await res.json().catch(()=>null);
+            if(res.ok && data && data.ok && typeof data.token==='string') return data.token;
+        }catch(e){}
+        return null;
+    }
+    function evaluateAI(){
+        if(inputSyntheticCount>0) return 'synthetische Eingaben (nicht vom Menschen)';
+        if(guardSession && guardSession.flags.length) return guardSession.flags[0];
+        const env=guardState?{hard:guardState.envHard,soft:guardState.envSoft}:scanGuardEnv(true);
+        if(env.hard.length) return env.hard.join(' · ');
+        if(env.soft.length>=3) return 'Automatisierungs-Merkmale ('+env.soft.join(', ')+')';
+        if(elapsed>8 && inputTrustedCount===0) return 'keine manuelle Steuerung';
+        if(elapsed>20 && inputActive<Math.min(2,elapsed*.02)) return 'kaum manuelle Steuerung';
+        return '';
+    }
+    function showBlocked(reason){
+        if(!overlay) return;
+        guardBlockedShown=true;
+        overlay.innerHTML=`<div class="dg-over dg-over-go"><span class="dg-eyebrow">KI-/Bot-Schutz</span><h3 class="dg-go-title">Nur für Menschen</h3><div class="dg-ai-badge">🤖 Automatisierter Zugriff erkannt</div><p class="dg-msg mut">${esc(reason)}. Der Pixel Runner kann nur von einem Menschen gespielt werden.</p><button class="b" id="rn-restart">Erneut prüfen</button></div>`;
+        overlay.classList.add('on');
+        if(pauseBtn) pauseBtn.disabled=true;
+    }
+
+    /* ---------- Kurs / Level ---------- */
+    function buildLevel(){
+        const plats=[], spikes=[], saws=[];
+        const ground=(x1,x2)=>plats.push({x:x1,y:GROUND_Y,w:x2-x1,h:140,kind:'ground'});
+        const plat=(x,y,w)=>plats.push({x,y,w,h:16,kind:'plat'});
+        ground(0,1150); ground(1270,2050); ground(2170,3150); ground(3270,4250); ground(4490,5200);
+        ground(5360,6200); ground(6410,7250); ground(7460,8450); ground(8590,9450);
+        plat(2480,410,80); plat(2620,365,80); plat(2760,320,80);
+        plat(4330,410,110); plat(5250,405,70); plat(6260,400,80); plat(7310,405,80);
+        spikes.push({x:1600,w:60,y:GROUND_Y}, {x:2600,w:280,y:GROUND_Y}, {x:4050,w:70,y:GROUND_Y}, {x:4720,w:80,y:GROUND_Y}, {x:7650,w:90,y:GROUND_Y}, {x:8320,w:60,y:GROUND_Y}, {x:9120,w:60,y:GROUND_Y});
+        saws.push({x1:3420,x2:3820,y:436,r:18,sp:1.1,ph:0}, {x1:4920,x2:5120,y:436,r:18,sp:1.4,ph:1.3}, {x1:5980,x2:6160,y:436,r:20,sp:1.2,ph:2.1},
+            {x1:6620,x2:6820,y:436,r:18,sp:1.3,ph:0.5}, {x1:6950,x2:7160,y:436,r:18,sp:1.5,ph:2.7}, {x1:7900,x2:8180,y:436,r:19,sp:1.1,ph:1.8}, {x1:8800,x2:9000,y:436,r:18,sp:1.3,ph:0.3});
+        const checkpoints=[{x:60,y:GROUND_Y},{x:3020,y:GROUND_Y},{x:5500,y:GROUND_Y},{x:6500,y:GROUND_Y},{x:8650,y:GROUND_Y}];
+        return { plats, spikes, saws, checkpoints, finish:{x:9230,y:GROUND_Y}, endX:9480 };
+    }
+    const sawX=(s,t)=>s.x1+(s.x2-s.x1)*(0.5+0.5*Math.sin(t*s.sp+s.ph));
+
+    function resetRun(){
+        elapsed=0; deaths=0; hp=3; finished=false; savedLocal=false; savedGlobal=false; aiReason='';
+        jumpHeld=false; jumpBuf=0; coyote=0; shake=0; flash=0; particles=[]; keys={};
+        cpIdx=0; inputTrustedCount=0; inputSyntheticCount=0; inputActive=0;
+        guardToken=null; guardBlockedShown=false;
+        guardState=newGuardState();
+        const cp=level.checkpoints[0];
+        player={x:cp.x, y:cp.y, w:20, h:32, vx:0, vy:0, onGround:true, face:1, anim:0, invuln:0};
+        camX=0;
+        updateHud();
+    }
+    function burst(x,y,color,n){
+        for(let i=0;i<n;i++){
+            const a=Math.random()*Math.PI*2, sp=rand(40,180);
+            particles.push({x:x+rand(-8,8), y:y+rand(-10,10), vx:Math.cos(a)*sp, vy:Math.sin(a)*sp-60, life:rand(.35,.8), max:.8, c:color});
+        }
+        if(particles.length>90) particles=particles.slice(-90);
+    }
+    function onResize(){
+        if(!canvas || !ctx) return;
+        const r=canvas.getBoundingClientRect();
+        if(!r.width || !r.height) return;
+        W=r.width; H=r.height;
+        DPR=Math.min(2, window.devicePixelRatio||1);
+        canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
+        scale=H/VH; viewW=W/scale;
+        ctx.imageSmoothingEnabled=false;
+        draw();
+    }
+    function hitPlayer(cause){
+        if(!running || player.invuln>0) return;
+        hp--; deaths++; shake=Math.max(shake,12); flash=1;
+        burst(player.x, player.y-16, '#ff6b5a', 14);
+        if(hp<=0){ endRun(false); return; }
+        const cp=level.checkpoints[cpIdx];
+        player.x=cp.x; player.y=cp.y; player.vx=0; player.vy=0; player.onGround=true; player.invuln=1.3;
+        jumpHeld=false; jumpBuf=0; coyote=0; keys={};
+        camX=clamp(player.x - viewW*.36, 0, Math.max(0, level.endX - viewW));
+        updateHud();
+    }
+    function update(dt){
+        if(!running) return;
+        elapsed+=dt; inputActive+=dt;
+        guardTick();
+        if(!running) return;
+        if(flash>0) flash=Math.max(0,flash-dt*2.4);
+        if(shake>0) shake=Math.max(0,shake-dt*42);
+        for(const q of particles){ q.x+=q.vx*dt; q.y+=q.vy*dt; q.vy+=700*dt; q.life-=dt; }
+        particles=particles.filter(q=>q.life>0);
+        const p=player;
+        if(p.invuln>0) p.invuln=Math.max(0,p.invuln-dt);
+        const L=keys.left||keys.a, R=keys.right||keys.d;
+        const dir=(R?1:0)-(L?1:0);
+        if(dir) p.face=dir;
+        const accel=p.onGround?2400:1700;
+        if(dir){ p.vx=clamp(p.vx + dir*accel*dt, -SPEED, SPEED); }
+        else { const fr=(p.onGround?2600:520)*dt; if(Math.abs(p.vx)<=fr) p.vx=0; else p.vx-=Math.sign(p.vx)*fr; }
+        if(jumpBuf>0) jumpBuf-=dt;
+        if(coyote>0) coyote-=dt;
+        if(jumpBuf>0 && coyote>0){ p.vy=-JUMP_V; p.onGround=false; coyote=0; jumpBuf=0; }
+        const g=(p.vy<0 && jumpHeld) ? G_HOLD : G_FALL;
+        p.vy=Math.min(MAX_FALL, p.vy + g*dt);
+        p.x+=p.vx*dt;
+        if(p.x<14){ p.x=14; p.vx=0; }
+        if(p.x>level.endX-14) p.x=level.endX-14;
+        const prevY=p.y;
+        p.y+=p.vy*dt;
+        p.onGround=false;
+        if(p.vy>=0){
+            for(const pl of level.plats){
+                if(p.x+p.w/2<=pl.x || p.x-p.w/2>=pl.x+pl.w) continue;
+                if(prevY<=pl.y+0.6 && p.y>=pl.y){ p.y=pl.y; p.vy=0; p.onGround=true; break; }
+            }
+        }
+        if(p.onGround) coyote=0.09;
+        p.anim+=dt*(p.onGround?(0.5+Math.abs(p.vx)/70):0.35);
+        if(p.y>660){ hitPlayer('fall'); if(!running) return; }
+        if(p.invuln<=0){
+            for(const s of level.spikes){
+                if(p.x+p.w/2>s.x+3 && p.x-p.w/2<s.x+s.w-3 && p.y>s.y-17 && p.y-p.h<s.y){ hitPlayer('spike'); break; }
+            }
+            if(!running) return;
+            if(p.invuln<=0){
+                for(const s of level.saws){
+                    const sx=sawX(s, elapsed); const sy=s.y;
+                    const cx=clamp(sx, p.x-p.w/2, p.x+p.w/2), cy=clamp(sy, p.y-p.h, p.y);
+                    if(Math.hypot(sx-cx, sy-cy) < s.r-2){ hitPlayer('saw'); break; }
+                }
+            }
+            if(!running) return;
+        }
+        for(let i=0;i<level.checkpoints.length;i++){
+            const cp=level.checkpoints[i];
+            if(i>cpIdx && p.x>=cp.x){ cpIdx=i; flash=Math.max(flash,.45); }
+        }
+        if(!finished && p.x>=level.finish.x){ finishRun(); return; }
+        const target=clamp(p.x - viewW*.36, 0, Math.max(0, level.endX - viewW));
+        camX += (target-camX)*Math.min(1, dt*7);
+        if(camX<0) camX=0;
+    }
+    function drawGuy(c, frame){
+        const rows=GUY_FRAMES[frame]||GUY_FRAMES.idle; const px=2, ox=-12, oy=-32;
+        for(let r=0;r<rows.length;r++){
+            const row=rows[r];
+            for(let col=0; col<row.length; col++){
+                const ch=row[col]; if(ch==='.') continue;
+                c.fillStyle=GUY_PAL[ch]||'#fff';
+                c.fillRect(ox+col*px, oy+r*px, px, px);
+            }
+        }
+    }
+    function drawSky(c, cx, t){
+        const vw=viewW;
+        const g=c.createLinearGradient(0,0,0,VH);
+        g.addColorStop(0,'#6fbdf5'); g.addColorStop(.55,'#a5dcff'); g.addColorStop(1,'#e8f7ff');
+        c.fillStyle=g; c.fillRect(0,0,vw,VH);
+        const sx=vw-92, sy=74;
+        c.fillStyle='#ffe6a3'; c.fillRect(sx-34,sy-10,68,20); c.fillRect(sx-24,sy-24,48,48); c.fillRect(sx-10,sy-34,20,68);
+        c.fillStyle='#fff4cf'; c.fillRect(sx-16,sy-16,32,32);
+        const clouds=[[120,86,1,.08],[420,58,.8,.12],[760,104,1.1,.06],[1120,70,.9,.1]];
+        for(const cl of clouds){
+            const x=((cl[0]-cx*cl[3])%(vw+360)+(vw+360))%(vw+360)-180;
+            const y=cl[1], s=cl[2];
+            c.fillStyle='rgba(255,255,255,.85)';
+            c.fillRect(x,y,74*s,16*s); c.fillRect(x+14*s,y-12*s,40*s,14*s); c.fillRect(x-16*s,y+8*s,108*s,14*s);
+            c.fillStyle='rgba(255,255,255,.55)'; c.fillRect(x-8*s,y+20*s,90*s,8*s);
+        }
+        c.fillStyle='#8fd0a8';
+        for(let i=-1;i<4;i++){
+            const bx=i*420-((cx*.18)%420);
+            c.beginPath(); c.moveTo(bx-40,VH); c.lineTo(bx-40,430); c.lineTo(bx+80,330); c.lineTo(bx+200,430); c.lineTo(bx+200,VH); c.closePath(); c.fill();
+        }
+        c.fillStyle='#6fbf8f';
+        for(let i=-1;i<5;i++){
+            const bx=i*360-((cx*.34)%360);
+            c.beginPath(); c.moveTo(bx-60,VH); c.lineTo(bx-60,455); c.lineTo(bx+60,368); c.lineTo(bx+180,455); c.lineTo(bx+180,VH); c.closePath(); c.fill();
+        }
+        c.fillStyle='rgba(47,107,79,.55)';
+        for(let i=0;i<14;i++){
+            const wx=i*230+40, x=wx-cx*.5;
+            if(x<-60 || x>vw+60) continue;
+            c.fillRect(x,440,10,40); c.fillRect(x-14,412,38,30); c.fillRect(x-6,396,22,22);
+        }
+    }
+    function drawPlayer(c, t){
+        const p=player; if(!p) return;
+        if(p.invuln>0 && Math.floor(t*18)%2===0) return;
+        c.save(); c.translate(Math.round(p.x), Math.round(p.y)); c.scale(p.face,1);
+        let frame='idle';
+        if(!p.onGround) frame='jump';
+        else if(Math.abs(p.vx)>25) frame=(Math.floor(p.anim*9)%2===0)?'run1':'run2';
+        drawGuy(c, frame);
+        c.restore();
+    }
+    function drawWorld(c, t){
+        const left=camX-80, right=camX+viewW+80;
+        for(const pl of level.plats){
+            if(pl.x+pl.w<left || pl.x>right) continue;
+            if(pl.kind==='ground'){
+                c.fillStyle='#6b4a2f'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
+                c.fillStyle='#5a3c24';
+                for(let x=Math.floor(pl.x/16)*16; x<pl.x+pl.w; x+=16){
+                    for(let y=pl.y+10; y<Math.min(VH+60,pl.y+pl.h); y+=16){
+                        if(((x/16)+(y/16))%2===0) c.fillRect(Math.max(pl.x,x), y, Math.min(8,pl.x+pl.w-x), 4);
+                    }
+                }
+                c.fillStyle='#8b603a'; c.fillRect(pl.x,pl.y+5,pl.w,4);
+                c.fillStyle='#63c24c'; c.fillRect(pl.x,pl.y,pl.w,6);
+                c.fillStyle='#8be06a'; c.fillRect(pl.x,pl.y,pl.w,2);
+                c.fillStyle='rgba(0,0,0,.18)'; c.fillRect(pl.x,pl.y+pl.h-8,pl.w,8);
+            } else {
+                c.fillStyle='#8a623d'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
+                c.fillStyle='#b4855a'; c.fillRect(pl.x,pl.y,pl.w,4);
+                c.fillStyle='#5ec24b'; c.fillRect(pl.x,pl.y-3,pl.w,3);
+                c.fillStyle='rgba(0,0,0,.2)'; c.fillRect(pl.x,pl.y+pl.h-3,pl.w,3);
+            }
+        }
+        for(const s of level.spikes){
+            if(s.x+s.w<left || s.x>right) continue;
+            c.fillStyle='#3a4656';
+            for(let x=s.x; x<s.x+s.w; x+=15){ c.beginPath(); c.moveTo(x,s.y); c.lineTo(x+7.5,s.y-18); c.lineTo(x+15,s.y); c.closePath(); c.fill(); }
+            c.fillStyle='#9fb3c8';
+            for(let x=s.x; x<s.x+s.w; x+=15){ c.beginPath(); c.moveTo(x+6,s.y-2); c.lineTo(x+7.5,s.y-18); c.lineTo(x+9,s.y-2); c.closePath(); c.fill(); }
+        }
+        for(let i=0;i<level.checkpoints.length;i++){
+            const cp=level.checkpoints[i];
+            if(cp.x<left || cp.x>right) continue;
+            const reached=i<=cpIdx;
+            c.fillStyle='#5b4636'; c.fillRect(cp.x-2, cp.y-58, 4, 58);
+            c.fillStyle=reached?'#5fd38a':'#c9c2b5'; c.fillRect(cp.x+2, cp.y-56, 24, 16);
+            c.fillStyle='rgba(0,0,0,.16)'; c.fillRect(cp.x+2, cp.y-44, 24, 4);
+            if(reached){ c.fillStyle='#123a22'; c.fillRect(cp.x+8,cp.y-51,4,3); c.fillRect(cp.x+12,cp.y-54,4,9); }
+        }
+        const fx=level.finish.x, fy=GROUND_Y-78;
+        if(fx+40>left && fx-24<right){
+            c.fillStyle='#4a3b2e'; c.fillRect(fx-3, fy, 6, 78);
+            for(let r=0;r<4;r++) for(let col=0;col<5;col++){ c.fillStyle=(r+col)%2===0?'#f5f5f5':'#1c1c1c'; c.fillRect(fx+3+col*10, fy+r*10, 10, 10); }
+            c.fillStyle='#ffd166'; c.fillRect(fx-18, fy-14, 54, 4);
+        }
+        for(const s of level.saws){
+            const sx=sawX(s,t);
+            if(sx+s.r<left || sx-s.r>right) continue;
+            c.save(); c.translate(sx,s.y); c.rotate(t*5);
+            c.fillStyle='#94a3b8';
+            for(let i=0;i<10;i++){ c.save(); c.rotate(i*Math.PI/5); c.fillRect(-3, -s.r-6, 6, 8); c.restore(); }
+            c.beginPath(); c.arc(0,0,s.r,0,Math.PI*2); c.fillStyle='#cbd5e1'; c.fill();
+            c.beginPath(); c.arc(0,0,s.r*.62,0,Math.PI*2); c.fillStyle='#64748b'; c.fill();
+            c.beginPath(); c.arc(0,0,3.5,0,Math.PI*2); c.fillStyle='#ef4444'; c.fill();
+            c.restore();
+        }
+        for(const q of particles){ c.globalAlpha=Math.max(0,Math.min(1,q.life/q.max)); c.fillStyle=q.c; c.fillRect(q.x-2,q.y-2,4,4); }
+        c.globalAlpha=1;
+        if(player) drawPlayer(c,t);
+    }
+    function draw(){
+        if(!ctx || !canvas) return;
+        const c=ctx;
+        c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,canvas.width,canvas.height);
+        c.setTransform(DPR*scale,0,0,DPR*scale,0,0);
+        drawSky(c, camX, elapsed);
+        c.save();
+        if(shake>0) c.translate(rand(-shake,shake)*.4, rand(-shake,shake)*.4);
+        c.translate(-Math.round(camX),0);
+        drawWorld(c, elapsed);
+        c.restore();
+        if(player){
+            const p=player; const vw=viewW;
+            const bx=20, bw=Math.max(100,vw-40), by=VH-16;
+            c.fillStyle='rgba(10,14,24,.55)'; c.fillRect(bx,by,bw,7);
+            const prog=Math.max(0,Math.min(1,p.x/level.finish.x));
+            c.fillStyle='#ffd166'; c.fillRect(bx,by,bw*prog,7);
+            for(const cp of level.checkpoints){ const cx=bx+bw*Math.min(1,cp.x/level.finish.x); c.fillStyle='#5fd38a'; c.fillRect(cx-1,by-3,2,13); }
+            c.fillStyle='#ffffff'; c.fillRect(bx+bw*prog-2,by-4,4,15);
+        }
+        if(flash>0){ c.fillStyle=`rgba(255,90,74,${(flash*.22).toFixed(3)})`; c.fillRect(0,0,viewW,VH); }
+    }
+    function onKeyDown(e){
+        const k=keyName(e);
+        if(k){
+            if(!running || paused) return;
+            if(k==='left'||k==='right'||k==='jump'){
+                if(k.indexOf('arrow')===0 || e.code==='Space') e.preventDefault();
+                if(!e.isTrusted) inputSyntheticCount++;
+                else if(!e.repeat){ inputTrustedCount++; if(guardState) guardState.keyDowns=(guardState.keyDowns||0)+1; }
+                keys[k]=true;
+                if(k==='jump'){ jumpHeld=true; if(!e.repeat) jumpBuf=0.12; }
+            }
+        }
+        if((e.key==='Escape'||e.key==='Esc') && running){ e.preventDefault(); togglePause(); }
+        if((e.key==='r'||e.key==='R') && (running||paused||finished)){
+            if(!e.isTrusted) inputSyntheticCount++; else inputTrustedCount++;
+            startRun();
+        }
+    }
+    function onKeyUp(e){
+        const k=keyName(e);
+        if(!k) return;
+        keys[k]=false;
+        if(k==='jump') jumpHeld=false;
+    }
+    const KEY_BY_CODE={KeyA:'left',KeyD:'right',KeyW:'jump',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',Space:'jump'};
+    function keyName(e){
+        const c=KEY_BY_CODE[e.code]; if(c) return c;
+        const k=String(e.key||'').toLowerCase();
+        if(k==='a'||k==='arrowleft') return 'left';
+        if(k==='d'||k==='arrowright') return 'right';
+        if(k==='w'||k==='arrowup'||k===' ') return 'jump';
+        return null;
+    }
+    function clearKeys(){ keys={}; jumpHeld=false; }
+    function onBlur(){ if(running && !paused) togglePause(); }
+    function onVis(){ if(document.hidden && running && !paused) togglePause(); }
+
+    function loop(ts){
+        if(!running) return;
+        if(!canvas || !document.body.contains(canvas)){ stop(); return; }
+        if(!last) last=ts;
+        const dt=Math.min(.033, (ts-last)/1000);
+        last=ts;
+        if(!paused){ update(dt); if(!running) return; }
+        draw(); updateHud();
+        raf=requestAnimationFrame(loop);
+    }
+    function startRun(){
+        if(!canvas || !ctx) return;
+        guardSession=newGuardSession();
+        const blocked=guardBlockReason();
+        if(blocked){ showBlocked(blocked); return; }
+        if(raf) cancelAnimationFrame(raf); raf=0;
+        onResize();
+        resetRun();
+        guardSession=newGuardSession();
+        guardTokenPromise=requestGuardToken();
+        running=true; paused=false; last=0; finished=false;
+        if(overlay){ overlay.classList.remove('on'); overlay.innerHTML=''; }
+        if(pauseBtn){ pauseBtn.disabled=false; pauseBtn.textContent='Pause'; }
+        raf=requestAnimationFrame(loop);
+    }
+    function finishRun(){
+        if(!running) return;
+        finished=true; running=false; paused=false;
+        aiReason=evaluateAI();
+        if(raf) cancelAnimationFrame(raf); raf=0;
+        if(pauseBtn){ pauseBtn.disabled=true; pauseBtn.textContent='Pause'; }
+        burst(player.x, player.y-16, '#ffd166', 26);
+        updateHud(); draw();
+        showFinish();
+    }
+    function endRun(byGuard){
+        if(!running) return;
+        aiReason=evaluateAI() || (byGuard ? 'Automatisierungs-Merkmale erkannt' : '');
+        running=false; paused=false;
+        if(raf) cancelAnimationFrame(raf); raf=0;
+        if(pauseBtn){ pauseBtn.disabled=true; pauseBtn.textContent='Pause'; }
+        updateHud(); draw();
+        showGameOver();
+    }
+    function scoreFor(time, dn){ return Math.max(1, Math.round(100000 - time*100 - dn*250)); }
+    function showStart(){
+        if(!overlay) return;
+        guardSession=newGuardSession();
+        guardBlockedShown=false;
+        const blocked=guardBlockReason();
+        if(blocked){ showBlocked(blocked); return; }
+        overlay.innerHTML=`<div class="dg-over">
+          <span class="dg-eyebrow">Albion · Pixel Runner</span>
+          <h3>Der Jump-&-Run-Kurs</h3>
+          <p>Lauf von links nach rechts, springe über Gräben und Stacheln, weiche den Sägeblättern aus und erreiche die Zielflagge – so schnell wie möglich.</p>
+          <div class="dg-spells"><span class="dg-spell"><i style="background:#5fd38a"></i>Checkpoints</span><span class="dg-spell"><i style="background:#ff6b5a"></i>3 Leben</span><span class="dg-spell"><i style="background:#ffd166"></i>Bestzeit zählt</span></div>
+          <div class="dg-keys"><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> laufen</span><span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Leertaste</kbd> springen</span><span><kbd>Esc</kbd> Pause</span></div>
+          <button class="b" id="rn-start">Kurs starten</button>
+          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Leben · Checkpoints · Globale Wochen-Bestenliste (schnellste Zeit) · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
+        </div>`;
+        overlay.classList.add('on');
+        if(pauseBtn) pauseBtn.disabled=true;
+    }
+    function showGameOver(){
+        if(!overlay) return;
+        guardSession=newGuardSession(); guardBlockedShown=false;
+        overlay.innerHTML=`<div class="dg-over dg-over-go">
+          <span class="dg-eyebrow">Lauf beendet</span>
+          <h3 class="dg-go-title">Game Over</h3>
+          <div class="dg-go-score"><b>${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · Checkpoint ${cpIdx+1}/${level.checkpoints.length}</em></div>
+          <p>Alle Leben verloren. Der Kurs wartet auf den nächsten Versuch.</p>
+          <button class="b" id="rn-restart">Nochmal</button>
+        </div>`;
+        overlay.classList.add('on');
+    }
+    function showFinish(){
+        if(!overlay) return;
+        guardSession=newGuardSession(); guardBlockedShown=false;
+        let prev=''; try{ prev=localStorage.getItem(LS_NAME)||''; }catch(e){}
+        overlay.innerHTML=`<div class="dg-over dg-over-go">
+          <span class="dg-eyebrow">Kurs geschafft</span>
+          <h3 class="dg-go-title">Ziel erreicht!</h3>
+          <div class="dg-go-score"><b id="rn-final-time">${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · ${hp} von 3 Leben übrig</em></div>
+          ${aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
+            : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">Speichern</button></div><p class="dg-msg mut" id="rn-msg">Trag deine Bestzeit in die globale Wochen-Bestenliste ein.</p>`}
+          <button class="b" id="rn-restart">Nochmal</button>
+        </div>`;
+        overlay.classList.add('on');
+        const inp=overlay.querySelector('#rn-name');
+        if(inp) inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); saveRun(); } });
+    }
+    async function saveRun(){
+        if(aiReason || savedGlobal || !overlay) return;
+        const inp=overlay.querySelector('#rn-name');
+        const name=(inp?inp.value:'').trim()||'Gast';
+        const sc=scoreFor(elapsed, deaths);
+        if(!savedLocal){
+            try{ localStorage.setItem(LS_NAME,name); }catch(e){}
+            savedLocal=true;
+            saveScore(name, elapsed, sc, deaths);
+            updateHud();
+        }
+        await submitGlobal(name, sc);
+    }
+    async function submitGlobal(name, sc){
+        if(aiReason || savedGlobal) return;
+        const msg=overlay?overlay.querySelector('#rn-msg'):null;
+        const btn=overlay?overlay.querySelector('#rn-save'):null;
+        const inp=overlay?overlay.querySelector('#rn-name'):null;
+        if(!RUNNER_ENDPOINT){
+            savedGlobal=true;
+            if(msg) msg.textContent='Lokal gespeichert – globale Bestenliste nicht konfiguriert.';
+            if(btn) btn.disabled=true; if(inp) inp.disabled=true;
+            return;
+        }
+        if(btn) btn.disabled=true;
+        if(msg) msg.textContent='Wird in der globalen Bestenliste gespeichert …';
+        const token=guardToken || (guardTokenPromise ? await guardTokenPromise : null);
+        guardToken=token;
+        if(!token){
+            if(btn) btn.disabled=false;
+            if(msg) msg.textContent='KI-/Bot-Schutz: Prüfung fehlgeschlagen – globale Speicherung nicht möglich. Bitte Seite neu laden.';
+            return;
+        }
+        try{
+            const res=await fetch(RUNNER_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name, score:Math.floor(sc), time:Math.round(elapsed*10)/10, token, guard:guardTelemetry()})});
+            const data=await res.json().catch(()=>null);
+            if(!res.ok || !data || !data.ok){
+                const reason=data&&(data.hint||data.error)?(data.hint||data.error):('HTTP '+res.status);
+                throw new Error(reason);
+            }
+            savedGlobal=true;
+            if(data.board){
+                globalBoard=data.board; globalAt=Date.now();
+                globalSkew=(Number(data.board.serverNow)||globalAt)-globalAt;
+                globalErr=''; renderGlobal(); updateCountdown();
+            }else{ loadGlobal(); }
+            if(inp) inp.disabled=true;
+            if(btn) btn.disabled=true;
+            if(msg){
+                const r=data.rank?' – global Platz '+data.rank:'';
+                msg.textContent=(data.saved?'Gespeichert':'Deine Wochenbestzeit steht bereits')+r+'.';
+            }
+            updateHud();
+        }catch(e){
+            if(btn) btn.disabled=false;
+            if(msg) msg.textContent='Lokal gespeichert – global fehlgeschlagen ('+String(e&&e.message||e)+'). Nochmal versuchen.';
+        }
+    }
+    function togglePause(){
+        if(!running) return;
+        if(paused) resume();
+        else{
+            paused=true; clearKeys();
+            if(pauseBtn) pauseBtn.textContent='Weiter';
+            if(overlay){
+                overlay.innerHTML=`<div class="dg-over"><span class="dg-eyebrow">Pausiert</span><h3>Kurz durchatmen</h3><p>Dein Lauf ist angehalten. Weiter, wenn du bereit bist.</p><button class="b" id="rn-resume">Weiter</button></div>`;
+                overlay.classList.add('on');
+            }
+            updateHud();
+        }
+    }
+    function resume(){
+        if(!running) return;
+        paused=false; last=0; clearKeys();
+        if(overlay){ overlay.classList.remove('on'); overlay.innerHTML=''; }
+        if(pauseBtn) pauseBtn.textContent='Pause';
+        updateHud();
+    }
+    function onOverlay(e){
+        const b=e.target.closest ? e.target.closest('button') : null;
+        if(!b) return;
+        if(!e.isTrusted){
+            guardFlag('synthetischer Klick (nicht vom Menschen)');
+            showBlocked('synthetischer Klick (nicht vom Menschen)');
+            return;
+        }
+        if(b.id==='rn-start'||b.id==='rn-restart'){
+            if(b.id==='rn-restart' && guardBlockedShown){ guardSession=newGuardSession(); guardBlockedShown=false; }
+            startRun();
+        } else if(b.id==='rn-resume') resume();
+        else if(b.id==='rn-save') saveRun();
+    }
+    function bindTouch(){
+        document.querySelectorAll('#rn-touch .rn-tbtn').forEach(btn=>{
+            const key=btn.dataset.rnKey;
+            const down=ev=>{
+                ev.preventDefault();
+                if(!running || paused) return;
+                if(ev.isTrusted) inputTrustedCount++; else inputSyntheticCount++;
+                keys[key]=true;
+                if(key==='jump'){ jumpHeld=true; jumpBuf=0.12; }
+            };
+            const up=ev=>{
+                ev.preventDefault();
+                keys[key]=false;
+                if(key==='jump') jumpHeld=false;
+            };
+            btn.addEventListener('pointerdown', down);
+            btn.addEventListener('pointerup', up);
+            btn.addEventListener('pointercancel', up);
+            btn.addEventListener('pointerleave', up);
+        });
+    }
+    function stop(){
+        running=false; paused=false;
+        if(raf) cancelAnimationFrame(raf); raf=0;
+        document.body.classList.remove('dodge-active');
+        removeEventListener('resize', onResize);
+        removeEventListener('keydown', onKeyDown);
+        removeEventListener('keyup', onKeyUp);
+        removeEventListener('blur', onBlur);
+        document.removeEventListener('visibilitychange', onVis);
+        if(overlay) overlay.removeEventListener('click', onOverlay);
+        if(pauseBtn) pauseBtn.removeEventListener('click', onPauseBtn);
+        const clear=document.getElementById('rn-clear');
+        if(clear) clear.removeEventListener('click', onClear);
+        if(countTimer){ clearInterval(countTimer); countTimer=0; }
+        if(ro){ ro.disconnect(); ro=null; }
+        if(pageObs){ pageObs.disconnect(); pageObs=null; }
+        canvas=null; ctx=null; overlay=null; pauseBtn=null; player=null;
+    }
+    function onPauseBtn(){ togglePause(); }
+    function onClear(){
+        if(!confirm('Lokale Pixel-Runner-Bestenliste wirklich zurücksetzen?')) return;
+        try{ localStorage.removeItem(LS_SCORES); }catch(e){}
+        best=null; renderLocal(); updateHud();
+    }
+    function init(){
+        stop();
+        canvas=document.getElementById('rn-canvas');
+        if(!canvas) return;
+        ctx=canvas.getContext('2d');
+        overlay=document.getElementById('rn-overlay');
+        pauseBtn=document.getElementById('rn-pause');
+        if(!ctx || !overlay) return;
+        guardSession=newGuardSession();
+        document.body.classList.add('dodge-active');
+        addEventListener('resize', onResize);
+        addEventListener('keydown', onKeyDown);
+        addEventListener('keyup', onKeyUp);
+        addEventListener('blur', onBlur);
+        document.addEventListener('visibilitychange', onVis);
+        overlay.addEventListener('click', onOverlay);
+        if(pauseBtn) pauseBtn.addEventListener('click', onPauseBtn);
+        const clear=document.getElementById('rn-clear');
+        if(clear) clear.addEventListener('click', onClear);
+        const trapBtn=document.getElementById('rn-trap-btn');
+        if(trapBtn) trapBtn.addEventListener('click', ()=>guardFlag('Honeypot ausgelöst (Automatisierung)'));
+        const trapInp=document.getElementById('rn-trap-input');
+        if(trapInp){ trapInp.addEventListener('focus', ()=>guardFlag('Honeypot ausgelöst (Automatisierung)')); trapInp.addEventListener('input', ()=>guardFlag('Honeypot ausgelöst (Automatisierung)')); }
+        bindTouch();
+        if(window.ResizeObserver){ ro=new ResizeObserver(()=>onResize()); ro.observe(canvas); }
+        const main=document.getElementById('m');
+        if(main && window.MutationObserver){ pageObs=new MutationObserver(()=>{ if(!document.getElementById('rn-canvas')) stop(); }); pageObs.observe(main,{childList:true}); }
+        level=buildLevel();
+        onResize();
+        resetRun();
+        best=loadScores().length?loadScores()[0].time:null;
+        globalErr='';
+        renderLocal(); renderGlobal(); loadGlobal();
+        if(countTimer) clearInterval(countTimer);
+        countTimer=setInterval(updateCountdown, 1000);
+        showStart();
+        draw();
+    }
+    return { init, stop, reload: loadGlobal };
+})();
+
+let runnerReturnHash='#start';
+function runnerLink(){ return location.origin+location.pathname+'#runner'; }
+function copyRunnerLink(btn){
+    const url=runnerLink();
+    const done=()=>{ if(!btn) return; const old=btn.textContent; btn.textContent='Link kopiert!'; setTimeout(()=>{ btn.textContent=old; },1600); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(url).then(done, ()=>{ try{ prompt('Link kopieren:',url); }catch(e){} });
+    }else{ try{ prompt('Link kopieren:',url); }catch(e){} }
+    return false;
+}
+function openRunner(fromHash){
+    if(location.protocol==='file:'){ try{ location.replace('https://the-fallen-zvz.github.io/ZvZ-Guides/#runner'); }catch(e){} return; }
+    if(typeof window.__tfVersionCheck==='function') window.__tfVersionCheck();
+    const modal=document.getElementById('runner-modal');
+    const box=document.getElementById('runner-modal-box');
+    if(!modal || !box) return;
+    if(modal.classList.contains('open')) return;
+    const dm=document.getElementById('dodge-modal');
+    if(dm && dm.classList.contains('open')) closeDodge();
+    if(fromHash===true){
+        if(location.hash === '#runner') runnerReturnHash='#start';
+    }else if(location.hash !== '#runner'){
+        runnerReturnHash=location.hash || '#start';
+        try{ history.replaceState(null,'','#runner'); }catch(e){}
+    }else{
+        runnerReturnHash='#start';
+    }
+    box.innerHTML=runnerGameMarkup();
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden','false');
+    document.body.classList.add('dodge-modal-open');
+    RunnerGame.init();
+}
+function closeRunner(){
+    RunnerGame.stop();
+    const modal=document.getElementById('runner-modal');
+    const box=document.getElementById('runner-modal-box');
+    if(modal){ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); }
+    if(box) box.innerHTML='';
+    document.body.classList.remove('dodge-modal-open');
+    if(location.hash === '#runner'){
+        try{ history.replaceState(null,'', runnerReturnHash || '#start'); }catch(e){}
+    }
+}
+const runnerModal=document.getElementById('runner-modal');
+if(runnerModal) runnerModal.addEventListener('click', e=>{ if(e.target===runnerModal) closeRunner(); });
+addEventListener('hashchange', ()=>{
+    const m=document.getElementById('runner-modal');
+    const isOpen=m && m.classList.contains('open');
+    if(location.hash === '#runner'){ if(!isOpen) openRunner(true); }
+    else if(isOpen){ closeRunner(); }
+});
+
+/* ============================================================
+   MINIGAME-VERWALTUNG (aktuelles Minispiel: Dodge-Training / Pixel Runner)
+   ============================================================ */
+const MG_DEFAULT_STATE = { active:'runner', prev:'dodge', startAt: Date.parse('2026-12-21T12:00:00+01:00'), updatedAt:0, updatedBy:null, history:[] };
+const MG_GAME_INFO = {
+    dodge: { name:'Dodge-Training', desc:'Ausweich-Minigame: Weiche Meteor, Frostnova, Feuerwand und Giftpool aus, überlebe für Punkte – alle 15 s wird es schneller. 3 Treffer, globale Wochen-Bestenliste.' },
+    runner: { name:'Pixel Runner', desc:'Jump & Run: Lauf mit dem Pixel-Charakter von links nach rechts über Gräben, Stacheln und Sägeblätter bis zur Zielflagge – die schnellste Zeit gewinnt. 3 Leben, Checkpoints, globale Wochen-Bestenliste.' }
+};
+let TF_MINIGAME = { active: MG_DEFAULT_STATE.active, prev: MG_DEFAULT_STATE.prev, startAt: MG_DEFAULT_STATE.startAt, source: 'Standard', serverSkew: 0, updated: 0 };
+let mgStartTimer = 0;
+function mgNow(){ return Date.now() + (TF_MINIGAME.serverSkew || 0); }
+function currentMinigame(){ const st = TF_MINIGAME; return (st.startAt && mgNow() < st.startAt) ? (st.prev || 'dodge') : st.active; }
+function updateMinigameFab(){
+    const fab = document.getElementById('dodge-fab');
+    if(!fab) return;
+    const cur = currentMinigame();
+    const info = MG_GAME_INFO[cur] || MG_GAME_INFO.runner;
+    fab.dataset.game = cur;
+    fab.setAttribute('aria-label', info.name + ' öffnen');
+    fab.setAttribute('title', info.name);
+}
+function applyMinigameState(data, source){
+    if(!data) return;
+    TF_MINIGAME.active = data.active === 'dodge' || data.active === 'runner' ? data.active : 'runner';
+    TF_MINIGAME.prev = data.prev === 'dodge' || data.prev === 'runner' ? data.prev : 'dodge';
+    TF_MINIGAME.startAt = Number(data.startAt) || 0;
+    if(typeof data.serverNow === 'number') TF_MINIGAME.serverSkew = data.serverNow - Date.now();
+    TF_MINIGAME.source = source || TF_MINIGAME.source;
+    TF_MINIGAME.updated = Date.now();
+    updateMinigameFab();
+    if(mgStartTimer){ clearTimeout(mgStartTimer); mgStartTimer = 0; }
+    if(TF_MINIGAME.startAt && mgNow() < TF_MINIGAME.startAt){
+        const wait = Math.min(2147483000, Math.max(600, TF_MINIGAME.startAt - mgNow() + 200));
+        mgStartTimer = setTimeout(()=>{ updateMinigameFab(); loadMinigameState(); }, wait);
+    }
+}
+async function loadMinigameState(){
+    if(MINIGAME_ENDPOINT){
+        try{
+            const res = await fetch(MINIGAME_ENDPOINT, { cache:'no-store' });
+            if(res.ok){
+                const data = await res.json();
+                if(data && data.ok){
+                    applyMinigameState({active:data.active, prev:data.prev, startAt:data.startAt, serverNow:data.serverNow}, 'Worker');
+                    return data;
+                }
+            }
+        }catch(e){}
+    }
+    try{
+        const cached = JSON.parse(localStorage.getItem('tf-minigame-state') || 'null');
+        if(cached && (cached.active === 'dodge' || cached.active === 'runner')){ applyMinigameState(cached, 'Lokal'); return cached; }
+    }catch(e){}
+    applyMinigameState(MG_DEFAULT_STATE, 'Standard');
+    return null;
+}
+function openCurrentMinigame(){
+    if(currentMinigame()==='dodge') openDodge(); else openRunner();
+}
+updateMinigameFab();
+loadMinigameState();
+
+/* ============================================================
+   MINIGAME-VERWALTUNG – ADMIN-SEITE (#admin-minigames)
+   ============================================================ */
+const MG = (function(){
+    const S = { loading:true, busy:false, error:'', notice:'', data:null, timeVal:'' };
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const byId = id => document.getElementById(id);
+    const pad2 = n => String(n).padStart(2,'0');
+    function dtLocalValue(ts){
+        try{
+            const d = new Date(Number(ts)||0);
+            if(isNaN(d)) return '';
+            return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes());
+        }catch(e){ return ''; }
+    }
+    function fmtTime(ts){
+        if(!ts) return '–';
+        try{
+            const d = new Date(Number(ts));
+            if(isNaN(d)) return '–';
+            return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+        }catch(e){ return '–'; }
+    }
+    function gameName(id){ return (MG_GAME_INFO[id] || {name:id}).name; }
+    function localState(){
+        try{
+            const st = JSON.parse(localStorage.getItem('tf-minigame-state') || 'null');
+            if(st && (st.active==='dodge' || st.active==='runner')) return st;
+        }catch(e){}
+        return null;
+    }
+    async function call(path, opts){
+        const key = (sessionStorage.getItem('feedbackModKey') || '').trim();
+        if(!key) throw new Error('Nicht als Moderator angemeldet.');
+        const method = (opts && opts.method) || 'GET';
+        const url = FEEDBACK_ENDPOINT + path + (path.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key);
+        const init = Object.assign({ cache:'no-store', method }, opts || {});
+        if(opts && opts.body) init.headers = {'Content-Type':'application/json'};
+        const res = await fetch(url, init);
+        const data = await res.json().catch(() => ({}));
+        if(res.status === 401){
+            sessionStorage.removeItem('feedbackModKey'); sessionStorage.removeItem('isAdmin'); isAdmin = false;
+            throw new Error('Mod-Key ungültig – bitte neu anmelden.');
+        }
+        if(!res.ok) throw new Error(data.hint || data.error || ('HTTP ' + res.status));
+        return data;
+    }
+    function setStatus(msg){ S.notice = msg || ''; const el=byId('mg-status'); if(el) el.textContent = S.notice; }
+    function setTimeVal(v){ S.timeVal = String(v || ''); }
+    function clearTime(){ S.timeVal = ''; render(); }
+    function noonToday(){ const d = new Date(); d.setHours(12,0,0,0); return dtLocalValue(d.getTime()); }
+    function todayNoon(){
+        S.timeVal = noonToday();
+        const el=byId('mg-start'); if(el && S.timeVal) el.value = S.timeVal;
+    }
+    async function load(){
+        S.error=''; S.loading=true; render();
+        try{
+            const data = await call('/minigame');
+            S.data = data; S.loading=false;
+            const st = data.state || {};
+            if(st.startAt && data.serverNow && st.startAt > data.serverNow) S.timeVal = dtLocalValue(st.startAt);
+            applyMinigameState({active:st.active, prev:st.prev, startAt:st.startAt, serverNow:data.serverNow}, 'Worker');
+        }catch(e){
+            S.loading=false; S.error=e.message;
+        }
+        render();
+    }
+    async function set(game){
+        if(S.busy) return;
+        S.busy=true; setStatus('Speichere …'); render();
+        let startAt = 0;
+        const inp = byId('mg-start');
+        if(inp && inp.value){ const t = new Date(inp.value).getTime(); if(isFinite(t)) startAt = t; }
+        try{
+            const data = await call('/minigame', { method:'POST', body: JSON.stringify({ action:'set', game, startAt, by:'Mod' }) });
+            S.data = data; S.busy = false;
+            const st = data.state || {};
+            const msg = gameName(game) + (startAt && startAt > Number(data.serverNow||Date.now()) ? ' startet am ' + fmtTime(startAt) : ' ist jetzt das aktuelle Minispiel.');
+            S.notice = msg;
+            try{ localStorage.setItem('tf-minigame-state', JSON.stringify({active:st.active, prev:st.prev, startAt:st.startAt})); }catch(e){}
+            applyMinigameState({active:st.active, prev:st.prev, startAt:st.startAt, serverNow:data.serverNow}, 'Worker');
+            S.error='';
+        }catch(e){
+            const effectiveStart = startAt > Date.now() ? startAt : 0;
+            const prev = currentMinigame();
+            const local = { active:game, prev: effectiveStart ? prev : game, startAt: effectiveStart, updatedAt:Date.now(), updatedBy:'Mod (lokal)', history:[{game, startAt:effectiveStart, at:Date.now(), by:'Mod (lokal)'}] };
+            try{ localStorage.setItem('tf-minigame-state', JSON.stringify(local)); }catch(_e){}
+            applyMinigameState(local, 'Lokal');
+            S.data = null;
+            S.error = e.message;
+            S.notice = 'Nur lokal gesetzt – Worker nicht erreichbar/aktuell.';
+            S.busy = false;
+        }
+        render();
+    }
+    async function reset(){
+        if(S.busy) return;
+        if(!confirm('Minigame-Verwaltung auf Standard zurücksetzen? (Pixel Runner wird wieder das aktuelle Minispiel.)')) return;
+        S.busy=true; setStatus('Setze zurück …'); render();
+        try{
+            const data = await call('/minigame', { method:'POST', body: JSON.stringify({ action:'reset', by:'Mod' }) });
+            S.data = data; S.error=''; S.notice='Auf Standard zurückgesetzt.';
+            const st = data.state || {};
+            try{ localStorage.setItem('tf-minigame-state', JSON.stringify({active:st.active, prev:st.prev, startAt:st.startAt})); }catch(e){}
+            applyMinigameState({active:st.active, prev:st.prev, startAt:st.startAt, serverNow:data.serverNow}, 'Worker');
+        }catch(e){
+            try{ localStorage.removeItem('tf-minigame-state'); }catch(_e){}
+            applyMinigameState(MG_DEFAULT_STATE, 'Standard');
+            S.error = e.message; S.notice = 'Lokal zurückgesetzt.';
+        }
+        S.busy=false; render();
+    }
+    function open(game){ if(game==='dodge') openDodge(); else openRunner(); }
+    function render(){
+        const body = byId('mg-body'); if(!body) return;
+        const stEl = byId('mg-status'); if(stEl) stEl.textContent = S.notice || '';
+        if(S.loading && !S.data && !S.error){ body.innerHTML = '<p class="rb-msg">Lade Minigame-Verwaltung …</p>'; return; }
+        const data = S.data;
+        const local = localState();
+        const st = data && data.state ? data.state : (local || MG_DEFAULT_STATE);
+        const serverNow = data && data.serverNow ? Number(data.serverNow) : Date.now();
+        const cur = data && data.current ? data.current : ((st.startAt && serverNow < st.startAt) ? (st.prev || 'dodge') : st.active);
+        const plannedAt = (st.startAt && serverNow < st.startAt) ? st.startAt : 0;
+        const src = data ? 'Worker' : (local ? 'Lokal (nur dieser Browser)' : 'Standard');
+        const cards = ['dodge','runner'].map(gid => {
+            const info = MG_GAME_INFO[gid];
+            const isCur = cur === gid;
+            const isPlan = !isCur && plannedAt && st.active === gid;
+            return `<section class="mg-card ${isCur?'on':''}">
+                <h3>${esc(info.name)} ${isCur?'<span class="mg-badge">Aktuell</span>':''} ${isPlan?'<span class="mg-badge plan">Geplant ab '+esc(fmtTime(plannedAt))+'</span>':''}</h3>
+                <div class="mg-meta">${esc(info.desc)}</div>
+                <div class="mg-meta">Status: <b style="color:var(--fg)">${isCur?'aktiv':'nicht aktiv'}</b>${isPlan?' · startet '+esc(fmtTime(plannedAt)):''}</div>
+                <div class="mg-actions">
+                    <button class="b small" type="button" onclick="MG.set('${gid}')" ${S.busy?'disabled':''}>Als aktuelles Minispiel setzen</button>
+                    <button class="b small" type="button" onclick="MG.open('${gid}')">Jetzt spielen</button>
+                </div>
+            </section>`;
+        }).join('');
+        const hist = (st.history || []).slice().reverse();
+        const histHtml = hist.length
+            ? `<div class="mg-hist"><table><thead><tr><th>Wann</th><th>Spiel</th><th>Startzeitpunkt</th><th>Von</th></tr></thead><tbody>${hist.slice(0,10).map(h => `<tr><td>${esc(fmtTime(h.at))}</td><td>${esc(gameName(h.game))}</td><td>${h.startAt ? esc(fmtTime(h.startAt)) : 'sofort'}</td><td>${esc(h.by || '–')}</td></tr>`).join('')}</tbody></table></div>`
+            : '<p class="rb-msg" style="margin:0">Noch keine Änderungen gespeichert.</p>';
+        body.innerHTML = `
+            <div class="rb-panel" style="margin-bottom:12px">
+                <h3>Status <span class="rb-count">Quelle: ${esc(src)}</span></h3>
+                <p class="rb-msg" style="margin:0 0 6px">Aktuelles Minispiel: <b style="color:var(--fg)">${esc(gameName(cur))}</b> · Serverzeit: ${esc(fmtTime(serverNow))}${plannedAt ? ' · geplant: <b style="color:var(--fg)">' + esc(gameName(st.active)) + '</b> ab ' + esc(fmtTime(plannedAt)) : ''}</p>
+                <div class="mg-time">
+                    <span class="mut" style="font-size:.78rem">Startzeitpunkt für „Als aktuelles Minispiel setzen“ (leer = sofort):</span>
+                    <input id="mg-start" type="datetime-local" value="${esc(S.timeVal)}" oninput="MG.setTimeVal(this.value)">
+                    <button class="b small" type="button" onclick="MG.clearTime()">Sofort</button>
+                    <button class="b small" type="button" onclick="MG.todayNoon()">Heute 12:00</button>
+                </div>
+                ${S.notice ? `<p class="rb-msg" style="margin:4px 0 0">${esc(S.notice)}</p>` : ''}
+                ${S.error ? `<p class="rb-msg" style="margin:4px 0 0;color:#ffa94d">Worker-Hinweis: ${esc(S.error)}<br><span class="mut">Für die geräteübergreifende Auswahl muss der Worker auf Version 2026-12-21-1 aktualisiert und deployt sein (Route /minigame). Bis dahin gilt die Auswahl nur lokal in diesem Browser.</span></p>` : ''}
+            </div>
+            <div class="mg-grid">${cards}</div>
+            <section class="rb-panel">
+                <h3>Verlauf <span class="rb-count">${hist.length} Einträge</span></h3>
+                ${histHtml}
+                <div class="mg-actions" style="margin-top:10px">
+                    <button class="b small" type="button" onclick="MG.reset()">Auf Standard zurücksetzen</button>
+                </div>
+            </section>`;
+    }
+    function page(){
+        return `<h1>Minigames</h1>
+        <p class="s">Aktuelles Minigame verwalten und auswählen: <b>Dodge-Training</b> oder <b>Pixel Runner (Jump &amp; Run)</b>. Die Auswahl gilt für alle Besucher (Worker) und lässt sich sofort oder zu einem Startzeitpunkt aktivieren – z. B. heute Mittag.</p>
+        <div class="rb-bar">
+            <button class="b" type="button" onclick="MG.refresh()">Aktualisieren</button>
+            <span id="mg-status" class="mut" style="font-size:.8rem"></span>
+        </div>
+        <div id="mg-body"><p class="rb-msg">Lade Minigame-Verwaltung …</p></div>`;
+    }
+    async function init(){ S.loading=true; S.error=''; S.notice=''; S.data=null; S.timeVal=noonToday(); await load(); }
+    function refresh(){ S.notice=''; load(); }
+    return { page, init, refresh, set, reset, open, setTimeVal, clearTime, todayNoon };
+})();
+P['admin-minigames'] = () => MG.page();
+I['admin-minigames'] = () => MG.init();
 
 /* ============================================================
    PRIO & DISCORD-ANMELDUNG (Admin-Seite #admin-prio)

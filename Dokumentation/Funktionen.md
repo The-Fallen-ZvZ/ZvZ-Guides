@@ -28,7 +28,9 @@
 - **Einstellungen** – gespeichert unter `tf-settings` in `localStorage` (u. a. Theme dunkel/hell/System, Rahmenbreite, Radius, Winterschnee, Schneestärke und Weihnachtsdeko)
 - **Weihnachtsdeko** – dichte Lichterkette, Winterfest-Banner mit Countdown, Weihnachtsbaum mit Albion-Stern und Funkeln, Geschenke und Schneeboden; separat abschaltbar
 - **Silvester-Overlay** – Vollbild-Overlay mit Countdown bis Mitternacht, Canvas-Feuerwerk und Neujahrsgruß ab 00:00; standardmäßig aus. Einschalten in **Einstellungen → Darstellung → „Silvester-Overlay“** (pro Gerät, öffnet sofort, erscheint bei jedem Seitenaufruf) oder für alle Besucher über `SILVESTER_AKTIV = true` im Skriptblock `SILVESTER-OVERLAY` (nur 31.12./01.01.); Vorschau über `?silvester=1` bzw. `?silvester=neu`. Ein- und Ausblenden sind überblendet (`silFadeIn`/`silBoxIn`/`silFadeOut`). Nach dem Schließen laufen die Raketen dezent auf der normalen Seite weiter (Canvas `#sil-fw.page-fw`, `z-index:40`); erst das Ausschalten in den Einstellungen beendet das Feuerwerk ganz (`Silvester.shutdown()`).
-- **Dodge-Training** – Canvas-Minigame mit Meteor, Frostnova, Feuerwand, Giftpool und Powerups, über das Icon im Hauptbereich als Modal erreichbar; **globale Wochen-Bestenliste** über den Worker (`/dodge`) mit 7-Tage-Countdown (Montag 00:00 bis Montag 00:00 Europe/Berlin) und 5.000.000 Silver für Platz 1, lokale Bestenliste als Zweitliste/Absicherung
+- **Dodge-Training** – Canvas-Minigame mit Meteor, Frostnova, Feuerwand, Giftpool und Powerups, früheres Minigame; **globale Wochen-Bestenliste** über den Worker (`/dodge`) mit 7-Tage-Countdown (Montag 00:00 bis Montag 00:00 Europe/Berlin) und 5.000.000 Silver für Platz 1, lokale Bestenliste als Zweitliste/Absicherung
+- **Pixel Runner (Jump & Run)** – neues Canvas-Minigame: Pixel-Art-Charakter läuft von links nach rechts über Gräben, Stacheln, Plattformen und Sägeblätter bis zur Zielflagge; 3 Leben, Checkpoints, schnellste Zeit zählt; **globale Wochen-Bestenliste** über den Worker (`/runner`), lokale Bestenliste; Steuerung A/D ←/→, W/↑/Leertaste, R, Esc + Touch-Buttons. Siehe [[02_Projekte/HTML-App/Dokumentation/Minigames|Minigames]]
+- **Minigame-Launcher** – das runde Icon rechts oben öffnet das **aktuelle Minigame** (Standard: Pixel Runner ab 21.12.2026 12:00); Direktlinks `#dodge`, `#runner`, `#minigame`
 - **Gildenwappen** – Silber-Schild von AlbionZvZ im Header, auf dem Splash, im Winterfest-Banner und auf beiden Geschenkboxen; zusätzlich als Favicon
 - **Feedback** – Feedback-Button mit Modal (Kategorie, Unterkategorie, Nachricht)
 - **Changelog & Ideen** – Versionshistorie mit Download-Buttons je Version, Ideen-Bereich
@@ -39,6 +41,7 @@
 - **Brainstorm (Waffen & BMs)** – Arbeitsfläche, u. a. mit eingebettetem Google Sheet
 - **Changelog & Ideen** – Verwaltung der Einträge
 - **Feedback-Übersicht** – eingegangenes Feedback (Login geschützt)
+- **Minigames** – aktuelles Minigame verwalten/auswählen (Dodge-Training oder Pixel Runner), sofort oder zu einem Startzeitpunkt (z. B. heute 12:00), Verlauf und Reset; Worker-Route `/minigame`, lokaler Fallback. Siehe [[02_Projekte/HTML-App/Dokumentation/Minigames|Minigames]]
 - **Roster-Brain** – Live-Anmeldungen zuweisen, „Build the Group" nach Wunsch und Historie; die finale Zuweisung auf AlbionZvZ wird stündlich in die Discord-Nachricht übernommen. Siehe [[02_Projekte/HTML-App/Dokumentation/Moderator-Roster|Moderator-Roster]]
 - **Statistik** – Übersicht (7/30/90/Alles), Tode der letzten 3 Tage und **Battles** mit Gegner-Filter, Ergebnis und Battleboard-Link. Todeswarnungen im Discord nennen die exakten Tode des jeweiligen Fights. Siehe [[02_Projekte/HTML-App/Dokumentation/Moderator-Roster|Moderator-Roster]]
 
