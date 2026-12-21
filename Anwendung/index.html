@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-21-6">
+<meta name="app-version" content="2026-12-21-7">
 <script>
 (function(){
     try{
@@ -729,6 +729,16 @@ body.dodge-active .xmas-tree,body.dodge-active .xmas-gifts,body.dodge-active .xm
 /* PIXEL RUNNER (Jump & Run, Minigame) */
 #rn-canvas{display:block;width:100%;aspect-ratio:16/9;background:#8fd3ff;touch-action:none;cursor:default}
 #rn-best{color:#ffd166}
+#rn-coins{color:#ffd166}
+#rn-combo{color:var(--mut)}
+#rn-combo.on{color:#ff9f43;text-shadow:0 0 10px #ff9f43aa}
+.rn-medal{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;margin:8px auto 4px;font:800 2.6rem/1 ui-monospace,Consolas,monospace;color:var(--mc,#ffd166);border:3px solid var(--mc,#ffd166);box-shadow:0 0 30px -4px var(--mc,#ffd166),inset 0 0 18px -6px var(--mc,#ffd166);background:radial-gradient(circle at 35% 28%,#ffffff2e,transparent 62%)}
+.rn-rank{text-align:center;color:var(--mc,#ffd166);font-size:.86rem;font-weight:700;letter-spacing:.04em;margin:0 0 4px;text-transform:uppercase}
+.rn-pb{display:inline-flex;align-items:center;gap:6px;margin:2px 0 6px;padding:3px 10px;border-radius:999px;border:1px solid #5fd38a66;background:#5fd38a18;color:#9ff2b8;font-size:.82rem;font-weight:700}
+.rn-pb.slow{border-color:#ffa94d66;background:#ffa94d14;color:#ffcf9a}
+.rn-run-stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px;font-size:.78rem;color:var(--mut)}
+.rn-run-stats span{padding:2px 9px;border:1px solid var(--ln);border-radius:999px;background:#ffffff08}
+.rn-run-stats b{color:var(--fg)}
 .rn-touch{display:none;gap:8px;justify-content:space-between;margin:10px 0 0;user-select:none;-webkit-user-select:none}
 .rn-touch .rn-tbtn{flex:1;min-height:48px;font-size:1.25rem;touch-action:none}
 .rn-touch .rn-tjump{flex:1.35}
@@ -9404,11 +9414,13 @@ addEventListener('hashchange', ()=>{
    ============================================================ */
 function runnerGameMarkup(){
     return `<div class="dg-modal-head"><div><span class="dg-eyebrow">Albion · Minigame</span><h3 id="rn-title">Pixel Runner</h3></div><div class="dg-head-actions"><button type="button" class="b dg-share" onclick="copyRunnerLink(this)" title="Link zum Pixel Runner kopieren">🔗 Link kopieren</button><button type="button" class="dg-close" id="rn-close" aria-label="Schließen" onclick="closeRunner()">×</button></div></div>
-<p class="dg-intro">Lauf von links nach rechts durch den Jump-&-Run-Kurs: Springe über Gräben und Stacheln, weiche den Sägeblättern aus und erreiche die Zielflagge – so schnell wie möglich.</p>
+<p class="dg-intro">Lauf von links nach rechts durch den Jump-&-Run-Kurs: Springe über Gräben und Stacheln, weiche den Sägeblättern aus, sammle Münzen für Combos und schlage deinen Bestzeit-Geist bis zur Zielflagge – so schnell wie möglich.</p>
 <div class="dg-shell">
   <div class="dg-top">
     <div class="dg-stat"><small>Zeit</small><b id="rn-time">0.0s</b></div>
     <div class="dg-stat"><small>Fehler</small><b id="rn-fails">0</b></div>
+    <div class="dg-stat"><small>Münzen</small><b id="rn-coins">0/0</b></div>
+    <div class="dg-stat"><small>Combo</small><b id="rn-combo">–</b></div>
     <div class="dg-stat"><small>Bestzeit</small><b id="rn-best">–</b></div>
     <div class="dg-lives" id="rn-lives" aria-label="Leben"></div>
     <button class="b" id="rn-pause" disabled>Pause</button>
@@ -9425,6 +9437,7 @@ function runnerGameMarkup(){
   </div>
 </div>
 <div class="dg-scores">
+  <div class="rn-run-stats" id="rn-stats"></div>
   <div class="dg-global-head">
     <h3>Globale Bestenliste</h3>
     <span class="dg-prize" id="rn-prize">🏆 Platz 1: <b>5.000.000 Silver</b> pro Woche</span>
@@ -9445,7 +9458,7 @@ function runnerGameMarkup(){
 }
 
 const RunnerGame = (() => {
-    const LS_SCORES='tf-runner-scores', LS_NAME='tf-runner-name';
+    const LS_SCORES='tf-runner-scores', LS_NAME='tf-runner-name', LS_GHOST='tf-runner-ghost', LS_STATS='tf-runner-stats';
     const VH=540, GROUND_Y=460, SPEED=235, JUMP_V=560, G_HOLD=1500, G_FALL=2300, MAX_FALL=950;
     const GUY_PAL={H:'#5b3a1e',S:'#f2c18b',E:'#1b1b1b',T:'#e8563f',P:'#3559c7',B:'#2a1c12'};
     const GUY_FRAMES={
@@ -9475,6 +9488,9 @@ const RunnerGame = (() => {
     let elapsed=0, deaths=0, hp=3, finished=false, best=null, savedLocal=false, savedGlobal=false;
     let player=null, camX=0, keys={}, jumpHeld=false, jumpBuf=0, coyote=0, shake=0, flash=0;
     let level=null, cpIdx=0, particles=[];
+    let coinsGot=0, combo=0, comboTimer=0, comboMax=0, coinPoints=0, popups=[], ghost=null, runSamples=[], sampleNext=0, dustTimer=0;
+    let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null};
+    let lastFinish=null;
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
     let inputTrustedCount=0, inputSyntheticCount=0, inputActive=0, aiReason='';
@@ -9492,23 +9508,59 @@ const RunnerGame = (() => {
             return a.filter(x=>x && isFinite(x.time) && x.time>0).sort((a,b)=>a.time-b.time).slice(0,20);
         }catch(e){ return []; }
     }
-    function saveScore(name, time, score, dn){
+    function saveScore(name, time, score, dn, coins, comboV){
         const list=loadScores();
-        list.push({name:String(name||'Gast').trim().slice(0,16)||'Gast', time:Math.round(time*10)/10, score:Math.floor(score), deaths:dn|0, date:Date.now()});
+        list.push({name:String(name||'Gast').trim().slice(0,16)||'Gast', time:Math.round(time*10)/10, score:Math.floor(score), deaths:dn|0, coins:coins|0, combo:comboV|0, date:Date.now()});
         list.sort((a,b)=>a.time-b.time);
         const top=list.slice(0,20);
         try{ localStorage.setItem(LS_SCORES, JSON.stringify(top)); }catch(e){}
-        best=top.length?top[0].time:null;
-        renderLocal(); updateHud();
+        if(best==null || top.length && top[0].time<best){ best=top[0].time; stats.bestTime=best; saveStats(); }
+        renderLocal(); updateHud(); renderStats();
         return top;
     }
     function fmtT(t){ return Number(t||0).toFixed(1)+' s'; }
     function localTableHtml(){
         const list=loadScores().slice(0,8);
         if(!list.length) return '<p class="mut" style="font-size:.85rem">Noch keine Läufe. Starte oben deinen ersten Pixel-Runner-Lauf.</p>';
-        return '<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Zeit</th><th>Fehler</th></tr></thead><tbody>'+
-            list.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name||'Gast')}</td><td class="n">${fmtT(x.time)}</td><td class="n">${Number(x.deaths||0)}</td></tr>`).join('')+
+        return '<table class="dg-table"><thead><tr><th>#</th><th>Name</th><th>Zeit</th><th>Münzen</th><th>Fehler</th></tr></thead><tbody>'+
+            list.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name||'Gast')}</td><td class="n">${fmtT(x.time)}</td><td class="n">${Number(x.coins||0)}</td><td class="n">${Number(x.deaths||0)}</td></tr>`).join('')+
             '</tbody></table>';
+    }
+    function loadStats(){
+        try{
+            const s=JSON.parse(localStorage.getItem(LS_STATS)||'null');
+            if(s && typeof s==='object') return { runs:Number(s.runs)||0, finishes:Number(s.finishes)||0, totalCoins:Number(s.totalCoins)||0, bestCombo:Number(s.bestCombo)||0, bestTime:(isFinite(s.bestTime)&&Number(s.bestTime)>0)?Number(s.bestTime):null };
+        }catch(e){}
+        return { runs:0, finishes:0, totalCoins:0, bestCombo:0, bestTime:null };
+    }
+    function saveStats(){ try{ localStorage.setItem(LS_STATS, JSON.stringify(stats)); }catch(e){} }
+    function renderStats(){
+        const el=document.getElementById('rn-stats'); if(!el) return;
+        el.innerHTML=`<span>Läufe <b>${stats.runs}</b></span><span>Ziele <b>${stats.finishes}</b></span><span>Bestzeit <b>${stats.bestTime?fmtT(stats.bestTime):'–'}</b></span><span>Beste Combo <b>×${Math.max(1,stats.bestCombo||1)}</b></span><span>Münzen gesamt <b>${stats.totalCoins}</b></span>`;
+    }
+    function loadGhost(){
+        try{ const g=JSON.parse(localStorage.getItem(LS_GHOST)||'null'); if(g && Array.isArray(g.samples) && g.samples.length>2 && isFinite(g.time)) return g; }catch(e){}
+        return null;
+    }
+    function saveGhost(){
+        if(!runSamples.length) return;
+        try{ const g={ time:Math.round(elapsed*10)/10, samples:runSamples.slice(0,4000) }; localStorage.setItem(LS_GHOST, JSON.stringify(g)); ghost=g; }catch(e){}
+    }
+    function ghostAt(t){
+        if(!ghost || !ghost.samples || !ghost.samples.length) return null;
+        const s=ghost.samples; let lo=0, hi=s.length-1;
+        while(lo<hi){ const mid=(lo+hi+1)>>1; if(s[mid][0]<=t) lo=mid; else hi=mid-1; }
+        const a=s[lo], b=s[Math.min(s.length-1,lo+1)];
+        if(!b || b[0]===a[0]) return a;
+        const k=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));
+        return [t, a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k, a[3]];
+    }
+    function medalFor(time, dn, coins){
+        const rank = time<=65?'S':time<=85?'A':time<=110?'B':'C';
+        const total = level && level.coins ? level.coins.length : 1;
+        const perfect = dn===0 && coins >= Math.max(1,Math.round(total*0.8));
+        const info = { S:{color:'#ffd166',label:'Blitzläufer'}, A:{color:'#cbd5e1',label:'Profi-Läufer'}, B:{color:'#d38b5d',label:'Solider Lauf'}, C:{color:'#8ecbff',label:'Angekommen'} }[rank];
+        return { rank, color:info.color, label:info.label, perfect };
     }
     function renderLocal(){
         const el=document.getElementById('rn-local-body');
@@ -9588,6 +9640,8 @@ const RunnerGame = (() => {
         t.textContent=(elapsed||0).toFixed(1)+'s';
         const f=document.getElementById('rn-fails'); if(f) f.textContent=String(deaths|0);
         const be=document.getElementById('rn-best'); if(be) be.textContent=best?fmtT(best):'–';
+        const co=document.getElementById('rn-coins'); if(co) co.textContent=(coinsGot|0)+'/'+(level&&level.coins?level.coins.length:0);
+        const cb=document.getElementById('rn-combo'); if(cb){ cb.textContent=combo>1?('×'+combo):'–'; cb.classList.toggle('on', combo>1); }
         const li=document.getElementById('rn-lives');
         if(li) li.innerHTML=[0,1,2].map(i=>`<span class="dg-heart${i<hp?' on':''}">♥</span>`).join('');
         if(pauseBtn) pauseBtn.disabled=!running;
@@ -9722,19 +9776,31 @@ const RunnerGame = (() => {
         saws.push({x1:3420,x2:3820,y:436,r:18,sp:1.1,ph:0}, {x1:4920,x2:5120,y:436,r:18,sp:1.4,ph:1.3}, {x1:5980,x2:6160,y:436,r:20,sp:1.2,ph:2.1},
             {x1:6620,x2:6820,y:436,r:18,sp:1.3,ph:0.5}, {x1:6950,x2:7160,y:436,r:18,sp:1.5,ph:2.7}, {x1:7900,x2:8180,y:436,r:19,sp:1.1,ph:1.8}, {x1:8800,x2:9000,y:436,r:18,sp:1.3,ph:0.3});
         const checkpoints=[{x:60,y:GROUND_Y},{x:3020,y:GROUND_Y},{x:5500,y:GROUND_Y},{x:6500,y:GROUND_Y},{x:8650,y:GROUND_Y}];
-        return { plats, spikes, saws, checkpoints, finish:{x:9230,y:GROUND_Y}, endX:9480 };
+        const coinCoords=[
+            [360,430],[480,430],[600,430], [1180,405],[1210,385],[1240,405], [1610,395],[1630,370],[1650,395],
+            [2520,380],[2660,335],[2800,290],[2940,405], [3520,395],[3620,360],[3720,395], [4065,395],[4085,370],[4105,395],
+            [4360,380],[4405,380], [4745,395],[4760,365],[4775,395], [5020,380],[5285,372], [5580,430],[5700,430],[5860,430],
+            [6040,385],[6100,360],[6300,375], [6700,385],[6800,360],[7050,385],[7130,360],[7350,375], [7660,395],[7695,365],[7730,395],
+            [8000,380],[8100,360], [8335,395],[8350,365],[8365,395], [8880,385],[8960,360], [9135,395],[9150,365],[9165,395]
+        ];
+        const coins=coinCoords.map(([x,y],i)=>({x,y,phase:i*0.73,taken:false}));
+        return { plats, spikes, saws, checkpoints, coins, finish:{x:9230,y:GROUND_Y}, endX:9480 };
     }
     const sawX=(s,t)=>s.x1+(s.x2-s.x1)*(0.5+0.5*Math.sin(t*s.sp+s.ph));
 
     function resetRun(){
         elapsed=0; deaths=0; hp=3; finished=false; savedLocal=false; savedGlobal=false; aiReason='';
         jumpHeld=false; jumpBuf=0; coyote=0; shake=0; flash=0; particles=[]; keys={};
+        coinsGot=0; combo=0; comboTimer=0; comboMax=0; coinPoints=0; popups=[]; runSamples=[]; sampleNext=0; dustTimer=0; lastFinish=null;
+        if(level && level.coins) for(const c of level.coins) c.taken=false;
+        ghost=loadGhost();
         cpIdx=0; inputTrustedCount=0; inputSyntheticCount=0; inputActive=0;
         guardToken=null; guardBlockedShown=false;
         guardState=newGuardState();
         const cp=level.checkpoints[0];
         player={x:cp.x, y:cp.y, w:20, h:32, vx:0, vy:0, onGround:true, face:1, anim:0, invuln:0};
         camX=0;
+        renderStats();
         updateHud();
     }
     function burst(x,y,color,n){
@@ -9757,7 +9823,7 @@ const RunnerGame = (() => {
     }
     function hitPlayer(cause){
         if(!running || player.invuln>0) return;
-        hp--; deaths++; shake=Math.max(shake,12); flash=1;
+        hp--; deaths++; shake=Math.max(shake,12); flash=1; combo=0; comboTimer=0; jumpHeld=false;
         burst(player.x, player.y-16, '#ff6b5a', 14);
         if(hp<=0){ endRun(false); return; }
         const cp=level.checkpoints[cpIdx];
@@ -9773,10 +9839,13 @@ const RunnerGame = (() => {
         if(!running) return;
         if(flash>0) flash=Math.max(0,flash-dt*2.4);
         if(shake>0) shake=Math.max(0,shake-dt*42);
+        if(comboTimer>0){ comboTimer-=dt; if(comboTimer<=0 && combo>0) combo=0; }
+        for(let i=popups.length-1;i>=0;i--){ const q=popups[i]; q.life-=dt; q.y-=dt*26; if(q.life<=0) popups.splice(i,1); }
         for(const q of particles){ q.x+=q.vx*dt; q.y+=q.vy*dt; q.vy+=700*dt; q.life-=dt; }
         particles=particles.filter(q=>q.life>0);
         const p=player;
         if(p.invuln>0) p.invuln=Math.max(0,p.invuln-dt);
+        const wasGround=p.onGround;
         const L=keys.left||keys.a, R=keys.right||keys.d;
         const dir=(R?1:0)-(L?1:0);
         if(dir) p.face=dir;
@@ -9785,7 +9854,7 @@ const RunnerGame = (() => {
         else { const fr=(p.onGround?2600:520)*dt; if(Math.abs(p.vx)<=fr) p.vx=0; else p.vx-=Math.sign(p.vx)*fr; }
         if(jumpBuf>0) jumpBuf-=dt;
         if(coyote>0) coyote-=dt;
-        if(jumpBuf>0 && coyote>0){ p.vy=-JUMP_V; p.onGround=false; coyote=0; jumpBuf=0; }
+        if(jumpBuf>0 && coyote>0){ p.vy=-JUMP_V; p.onGround=false; coyote=0; jumpBuf=0; burst(p.x,p.y-2,'#e9d6b2',5); }
         const g=(p.vy<0 && jumpHeld) ? G_HOLD : G_FALL;
         p.vy=Math.min(MAX_FALL, p.vy + g*dt);
         p.x+=p.vx*dt;
@@ -9800,8 +9869,13 @@ const RunnerGame = (() => {
                 if(prevY<=pl.y+0.6 && p.y>=pl.y){ p.y=pl.y; p.vy=0; p.onGround=true; break; }
             }
         }
+        if(p.onGround && !wasGround) burst(p.x, p.y-2, '#e9d6b2', 6);
         if(p.onGround) coyote=0.09;
         p.anim+=dt*(p.onGround?(0.5+Math.abs(p.vx)/70):0.35);
+        if(p.onGround && Math.abs(p.vx)>120){
+            dustTimer-=dt;
+            if(dustTimer<=0){ dustTimer=0.055; particles.push({x:p.x-p.face*8, y:p.y-1, vx:-p.face*rand(20,55), vy:rand(-40,-8), life:rand(.22,.42), max:.42, c:'rgba(233,214,178,.65)'}); }
+        }
         if(p.y>660){ hitPlayer('fall'); if(!running) return; }
         if(p.invuln<=0){
             for(const s of level.spikes){
@@ -9817,6 +9891,17 @@ const RunnerGame = (() => {
             }
             if(!running) return;
         }
+        for(const coin of level.coins){
+            if(coin.taken) continue;
+            const ccx=clamp(coin.x, p.x-p.w/2, p.x+p.w/2), ccy=clamp(coin.y, p.y-p.h, p.y);
+            if(Math.hypot(coin.x-ccx, coin.y-ccy) < 18){
+                coin.taken=true; coinsGot++; comboTimer=2.6; combo=Math.min(9, combo+1); comboMax=Math.max(comboMax, combo);
+                const pts=50*combo; coinPoints+=pts;
+                popups.push({x:coin.x,y:coin.y,text:'+'+pts+(combo>1?' ×'+combo:''),life:.85,max:.85,c:combo>=4?'#ff9f43':'#ffd166'});
+                burst(coin.x, coin.y, '#ffd166', 7);
+            }
+        }
+        if(elapsed>=sampleNext && runSamples.length<4000){ runSamples.push([Math.round(elapsed*100)/100, Math.round(p.x), Math.round(p.y), p.face]); sampleNext=elapsed+0.05; }
         for(let i=0;i<level.checkpoints.length;i++){
             const cp=level.checkpoints[i];
             if(i>cpIdx && p.x>=cp.x){ cpIdx=i; flash=Math.max(flash,.45); }
@@ -9869,6 +9954,11 @@ const RunnerGame = (() => {
             if(x<-60 || x>vw+60) continue;
             c.fillRect(x,440,10,40); c.fillRect(x-14,412,38,30); c.fillRect(x-6,396,22,22);
         }
+        c.fillStyle='rgba(40,60,80,.5)';
+        for(let i=0;i<4;i++){
+            const bx=((i*280 + t*(14+i*4))%(vw+120))-60, by=64+((i*53)%84), fl=Math.sin(t*6+i*1.7)*3;
+            c.fillRect(bx-6,by+fl,6,2); c.fillRect(bx,by,6,2);
+        }
     }
     function drawPlayer(c, t){
         const p=player; if(!p) return;
@@ -9895,6 +9985,10 @@ const RunnerGame = (() => {
                 c.fillStyle='#8b603a'; c.fillRect(pl.x,pl.y+5,pl.w,4);
                 c.fillStyle='#63c24c'; c.fillRect(pl.x,pl.y,pl.w,6);
                 c.fillStyle='#8be06a'; c.fillRect(pl.x,pl.y,pl.w,2);
+                for(let x=pl.x+24; x<pl.x+pl.w-10; x+=96){
+                    if(((x/96)|0)%3===0){ c.fillStyle='#ffe066'; c.fillRect(x,pl.y-3,2,3); }
+                    else { c.fillStyle='#3c9f4a'; c.fillRect(x,pl.y-3,2,3); c.fillRect(x+3,pl.y-2,2,2); }
+                }
                 c.fillStyle='rgba(0,0,0,.18)'; c.fillRect(pl.x,pl.y+pl.h-8,pl.w,8);
             } else {
                 c.fillStyle='#8a623d'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
@@ -9902,6 +9996,14 @@ const RunnerGame = (() => {
                 c.fillStyle='#5ec24b'; c.fillRect(pl.x,pl.y-3,pl.w,3);
                 c.fillStyle='rgba(0,0,0,.2)'; c.fillRect(pl.x,pl.y+pl.h-3,pl.w,3);
             }
+        }
+        for(const coin of level.coins){
+            if(coin.taken || coin.x<left-20 || coin.x>right+20) continue;
+            const bob=Math.sin(t*3+coin.phase)*3, wob=Math.abs(Math.cos(t*5+coin.phase))*5;
+            c.fillStyle='rgba(255,209,102,.2)'; c.beginPath(); c.arc(coin.x,coin.y+bob,15,0,Math.PI*2); c.fill();
+            c.beginPath(); c.ellipse(coin.x,coin.y+bob,7+wob,11,0,0,Math.PI*2); c.fillStyle='#ffd166'; c.fill();
+            c.lineWidth=2; c.strokeStyle='#b8860b'; c.stroke();
+            c.fillStyle='#fff3c4'; c.fillRect(coin.x-1.5,coin.y+bob-5,3,10);
         }
         for(const s of level.spikes){
             if(s.x+s.w<left || s.x>right) continue;
@@ -9936,9 +10038,21 @@ const RunnerGame = (() => {
             c.beginPath(); c.arc(0,0,3.5,0,Math.PI*2); c.fillStyle='#ef4444'; c.fill();
             c.restore();
         }
+        if(ghost && !finished && elapsed <= (ghost.time||0)+0.15){
+            const g=ghostAt(elapsed);
+            if(g){
+                c.save(); c.globalAlpha=.3; c.translate(Math.round(g[1]),Math.round(g[2])); c.scale(g[3]||1,1);
+                drawGuy(c, Math.floor(t*9)%2===0?'run1':'run2'); c.restore(); c.globalAlpha=1;
+            }
+        }
         for(const q of particles){ c.globalAlpha=Math.max(0,Math.min(1,q.life/q.max)); c.fillStyle=q.c; c.fillRect(q.x-2,q.y-2,4,4); }
         c.globalAlpha=1;
         if(player) drawPlayer(c,t);
+        if(popups.length){
+            c.font='bold 13px ui-monospace, Consolas, monospace'; c.textAlign='center';
+            for(const q of popups){ const a=Math.max(0,Math.min(1,q.life/q.max)); c.globalAlpha=a; c.fillStyle='rgba(20,14,4,.85)'; c.fillText(q.text,q.x+1,q.y+1); c.fillStyle=q.c||'#ffd166'; c.fillText(q.text,q.x,q.y); }
+            c.globalAlpha=1; c.textAlign='start';
+        }
     }
     function draw(){
         if(!ctx || !canvas) return;
@@ -10017,6 +10131,7 @@ const RunnerGame = (() => {
         if(raf) cancelAnimationFrame(raf); raf=0;
         onResize();
         resetRun();
+        stats.runs=(stats.runs||0)+1; saveStats(); renderStats();
         guardSession=newGuardSession();
         guardTokenPromise=requestGuardToken();
         running=true; paused=false; last=0; finished=false;
@@ -10031,6 +10146,17 @@ const RunnerGame = (() => {
         if(raf) cancelAnimationFrame(raf); raf=0;
         if(pauseBtn){ pauseBtn.disabled=true; pauseBtn.textContent='Pause'; }
         burst(player.x, player.y-16, '#ffd166', 26);
+        burst(player.x, player.y-24, '#5fd38a', 14);
+        const prevBest=best;
+        const newBest=!aiReason && (prevBest==null || elapsed<prevBest);
+        if(!aiReason){
+            stats.finishes=(stats.finishes||0)+1;
+            stats.totalCoins=(stats.totalCoins||0)+coinsGot;
+            stats.bestCombo=Math.max(stats.bestCombo||0, comboMax);
+            if(newBest){ best=Math.round(elapsed*10)/10; stats.bestTime=best; saveGhost(); }
+            saveStats(); renderStats();
+        }
+        lastFinish={ newBest, prevBest, medal:medalFor(elapsed, deaths, coinsGot) };
         updateHud(); draw();
         showFinish();
     }
@@ -10040,10 +10166,15 @@ const RunnerGame = (() => {
         running=false; paused=false;
         if(raf) cancelAnimationFrame(raf); raf=0;
         if(pauseBtn){ pauseBtn.disabled=true; pauseBtn.textContent='Pause'; }
+        if(!aiReason){
+            stats.totalCoins=(stats.totalCoins||0)+coinsGot;
+            stats.bestCombo=Math.max(stats.bestCombo||0, comboMax);
+            saveStats(); renderStats();
+        }
         updateHud(); draw();
         showGameOver();
     }
-    function scoreFor(time, dn){ return Math.max(1, Math.round(100000 - time*100 - dn*250)); }
+    function scoreFor(time, dn){ return Math.min(199999, Math.max(1, Math.round(100000 - time*100 - dn*250 + (coinPoints||0)))); }
     function showStart(){
         if(!overlay) return;
         guardSession=newGuardSession();
@@ -10054,10 +10185,10 @@ const RunnerGame = (() => {
           <span class="dg-eyebrow">Albion · Pixel Runner</span>
           <h3>Der Jump-&-Run-Kurs</h3>
           <p>Lauf von links nach rechts, springe über Gräben und Stacheln, weiche den Sägeblättern aus und erreiche die Zielflagge – so schnell wie möglich.</p>
-          <div class="dg-spells"><span class="dg-spell"><i style="background:#5fd38a"></i>Checkpoints</span><span class="dg-spell"><i style="background:#ff6b5a"></i>3 Leben</span><span class="dg-spell"><i style="background:#ffd166"></i>Bestzeit zählt</span></div>
+          <div class="dg-spells"><span class="dg-spell"><i style="background:#ffd166"></i>Münzen &amp; Combo</span><span class="dg-spell"><i style="background:#5fd38a"></i>Bestzeit-Geist</span><span class="dg-spell"><i style="background:#c4a1ff"></i>Medaillen S–C</span><span class="dg-spell"><i style="background:#ff6b5a"></i>3 Leben</span></div>
           <div class="dg-keys"><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> laufen</span><span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Leertaste</kbd> springen</span><span><kbd>Esc</kbd> Pause</span></div>
           <button class="b" id="rn-start">Kurs starten</button>
-          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Leben · Checkpoints · Globale Wochen-Bestenliste (schnellste Zeit) · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
+          <p class="mut" style="font-size:.78rem;margin:12px 0 0">3 Leben · Checkpoints · Münzen &amp; Combo · Bestzeit-Geist · Medaillen S–C · Globale Wochen-Bestenliste (schnellste Zeit) · Platz 1 gewinnt wöchentlich · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
         overlay.classList.add('on');
         if(pauseBtn) pauseBtn.disabled=true;
@@ -10068,9 +10199,9 @@ const RunnerGame = (() => {
         overlay.innerHTML=`<div class="dg-over dg-over-go">
           <span class="dg-eyebrow">Lauf beendet</span>
           <h3 class="dg-go-title">Game Over</h3>
-          <div class="dg-go-score"><b>${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · Checkpoint ${cpIdx+1}/${level.checkpoints.length}</em></div>
-          <p>Alle Leben verloren. Der Kurs wartet auf den nächsten Versuch.</p>
-          <button class="b" id="rn-restart">Nochmal</button>
+          <div class="dg-go-score"><b>${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · ${coinsGot}/${level.coins.length} Münzen · Checkpoint ${cpIdx+1}/${level.checkpoints.length}</em></div>
+          <p>Alle Leben verloren – dein Bestzeit-Geist wartet schon. Tipp: Mit <b>R</b> startest du sofort neu.</p>
+          <button class="b" id="rn-restart">Nochmal (R)</button>
         </div>`;
         overlay.classList.add('on');
     }
@@ -10078,13 +10209,22 @@ const RunnerGame = (() => {
         if(!overlay) return;
         guardSession=newGuardSession(); guardBlockedShown=false;
         let prev=''; try{ prev=localStorage.getItem(LS_NAME)||''; }catch(e){}
+        const lf=lastFinish || { newBest:false, prevBest:null, medal:medalFor(elapsed, deaths, coinsGot) };
+        const totalCoins=level.coins?level.coins.length:0;
+        const medal=lf.medal || medalFor(elapsed, deaths, coinsGot);
+        const delta=lf.newBest
+            ? (lf.prevBest!=null ? `<div class="rn-pb">🔥 Neue Bestzeit! −${(lf.prevBest-elapsed).toFixed(1)} s</div>` : `<div class="rn-pb">⭐ Erste Bestzeit!</div>`)
+            : `<div class="rn-pb slow">Noch ${Math.max(0, elapsed-(best||elapsed)).toFixed(1)} s bis zur Bestzeit</div>`;
         overlay.innerHTML=`<div class="dg-over dg-over-go">
           <span class="dg-eyebrow">Kurs geschafft</span>
           <h3 class="dg-go-title">Ziel erreicht!</h3>
-          <div class="dg-go-score"><b id="rn-final-time">${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · ${hp} von 3 Leben übrig</em></div>
+          <div class="rn-medal" style="--mc:${medal.color}">${medal.rank}</div>
+          <div class="rn-rank" style="--mc:${medal.color}">${esc(medal.label)}${medal.perfect ? ' · Perfekt 🏅' : ''}</div>
+          <div class="dg-go-score"><b id="rn-final-time">${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · ${coinsGot}/${totalCoins} Münzen · Combo max ×${Math.max(1,comboMax)}</em></div>
+          ${delta}
           ${aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
             : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">Speichern</button></div><p class="dg-msg mut" id="rn-msg">Trag deine Bestzeit in die globale Wochen-Bestenliste ein.</p>`}
-          <button class="b" id="rn-restart">Nochmal</button>
+          <button class="b" id="rn-restart">Nochmal (R)</button>
         </div>`;
         overlay.classList.add('on');
         const inp=overlay.querySelector('#rn-name');
@@ -10098,7 +10238,7 @@ const RunnerGame = (() => {
         if(!savedLocal){
             try{ localStorage.setItem(LS_NAME,name); }catch(e){}
             savedLocal=true;
-            saveScore(name, elapsed, sc, deaths);
+            saveScore(name, elapsed, sc, deaths, coinsGot, comboMax);
             updateHud();
         }
         await submitGlobal(name, sc);
@@ -10223,9 +10363,10 @@ const RunnerGame = (() => {
     }
     function onPauseBtn(){ togglePause(); }
     function onClear(){
-        if(!confirm('Lokale Pixel-Runner-Bestenliste wirklich zurücksetzen?')) return;
-        try{ localStorage.removeItem(LS_SCORES); }catch(e){}
-        best=null; renderLocal(); updateHud();
+        if(!confirm('Lokale Pixel-Runner-Bestenliste inklusive Bestzeit-Geist und Statistik wirklich zurücksetzen?')) return;
+        try{ localStorage.removeItem(LS_SCORES); localStorage.removeItem(LS_GHOST); localStorage.removeItem(LS_STATS); }catch(e){}
+        stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null};
+        best=null; ghost=null; renderLocal(); renderStats(); updateHud();
     }
     function init(){
         stop();
@@ -10255,9 +10396,10 @@ const RunnerGame = (() => {
         const main=document.getElementById('m');
         if(main && window.MutationObserver){ pageObs=new MutationObserver(()=>{ if(!document.getElementById('rn-canvas')) stop(); }); pageObs.observe(main,{childList:true}); }
         level=buildLevel();
+        stats=loadStats();
+        best=stats.bestTime || (loadScores().length?loadScores()[0].time:null);
         onResize();
         resetRun();
-        best=loadScores().length?loadScores()[0].time:null;
         globalErr='';
         renderLocal(); renderGlobal(); loadGlobal();
         if(countTimer) clearInterval(countTimer);
@@ -10285,6 +10427,13 @@ function openRunner(fromHash){
     const box=document.getElementById('runner-modal-box');
     if(!modal || !box) return;
     if(modal.classList.contains('open')) return;
+    if(!canPlayRunner()){
+        const rel = TF_MINIGAME.startAt || MG_DEFAULT_STATE.startAt;
+        const when = rel ? mgFmtDateTime(rel) : 'bald';
+        if(typeof tfToast === 'function') tfToast('Pixel Runner startet am ' + when + ' Uhr – bis dahin läuft Dodge-Training.');
+        if(location.hash === '#runner'){ try{ history.replaceState(null,'','#start'); }catch(e){} }
+        return;
+    }
     const dm=document.getElementById('dodge-modal');
     if(dm && dm.classList.contains('open')) closeDodge();
     if(fromHash===true){
@@ -10324,7 +10473,7 @@ addEventListener('hashchange', ()=>{
 /* ============================================================
    MINIGAME-VERWALTUNG (aktuelles Minispiel: Dodge-Training / Pixel Runner)
    ============================================================ */
-const MG_DEFAULT_STATE = { active:'runner', prev:'dodge', startAt: Date.parse('2026-12-21T12:00:00+01:00'), updatedAt:0, updatedBy:null, history:[] };
+const MG_DEFAULT_STATE = { active:'runner', prev:'dodge', startAt: Date.parse('2026-12-22T12:00:00+01:00'), updatedAt:0, updatedBy:null, history:[] };
 const MG_GAME_INFO = {
     dodge: { name:'Dodge-Training', desc:'Ausweich-Minigame: Weiche Meteor, Frostnova, Feuerwand und Giftpool aus, überlebe für Punkte – alle 15 s wird es schneller. 3 Treffer, globale Wochen-Bestenliste.' },
     runner: { name:'Pixel Runner', desc:'Jump & Run: Lauf mit dem Pixel-Charakter von links nach rechts über Gräben, Stacheln und Sägeblätter bis zur Zielflagge – die schnellste Zeit gewinnt. 3 Leben, Checkpoints, globale Wochen-Bestenliste.' }
@@ -10333,6 +10482,12 @@ let TF_MINIGAME = { active: MG_DEFAULT_STATE.active, prev: MG_DEFAULT_STATE.prev
 let mgStartTimer = 0;
 function mgNow(){ return Date.now() + (TF_MINIGAME.serverSkew || 0); }
 function currentMinigame(){ const st = TF_MINIGAME; return (st.startAt && mgNow() < st.startAt) ? (st.prev || 'dodge') : st.active; }
+function isAdminUser(){ return !!isAdmin || sessionStorage.getItem('isAdmin') === 'true'; }
+function canPlayRunner(){ return currentMinigame() === 'runner' || isAdminUser(); }
+function mgFmtDateTime(ts){
+    try{ return new Intl.DateTimeFormat('de-DE',{ timeZone:'Europe/Berlin', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }).format(new Date(Number(ts))); }
+    catch(e){ return '22.12.2026, 12:00'; }
+}
 function updateMinigameFab(){
     const fab = document.getElementById('dodge-fab');
     if(!fab) return;
@@ -10433,9 +10588,14 @@ const MG = (function(){
     function setStatus(msg){ S.notice = msg || ''; const el=byId('mg-status'); if(el) el.textContent = S.notice; }
     function setTimeVal(v){ S.timeVal = String(v || ''); }
     function clearTime(){ S.timeVal = ''; render(); }
-    function noonToday(){ const d = new Date(); d.setHours(12,0,0,0); return dtLocalValue(d.getTime()); }
+    function nextNoon(){
+        const d = new Date();
+        d.setHours(12,0,0,0);
+        if(Date.now() >= d.getTime()) d.setDate(d.getDate()+1);
+        return dtLocalValue(d.getTime());
+    }
     function todayNoon(){
-        S.timeVal = noonToday();
+        S.timeVal = nextNoon();
         const el=byId('mg-start'); if(el && S.timeVal) el.value = S.timeVal;
     }
     async function load(){
@@ -10534,7 +10694,7 @@ const MG = (function(){
                     <span class="mut" style="font-size:.78rem">Startzeitpunkt für „Als aktuelles Minispiel setzen“ (leer = sofort):</span>
                     <input id="mg-start" type="datetime-local" value="${esc(S.timeVal)}" oninput="MG.setTimeVal(this.value)">
                     <button class="b small" type="button" onclick="MG.clearTime()">Sofort</button>
-                    <button class="b small" type="button" onclick="MG.todayNoon()">Heute 12:00</button>
+                    <button class="b small" type="button" onclick="MG.todayNoon()">Nächste 12:00</button>
                 </div>
                 ${S.notice ? `<p class="rb-msg" style="margin:4px 0 0">${esc(S.notice)}</p>` : ''}
                 ${S.error ? `<p class="rb-msg" style="margin:4px 0 0;color:#ffa94d">Worker-Hinweis: ${esc(S.error)}<br><span class="mut">Für die geräteübergreifende Auswahl muss der Worker auf Version 2026-12-21-1 aktualisiert und deployt sein (Route /minigame). Bis dahin gilt die Auswahl nur lokal in diesem Browser.</span></p>` : ''}
@@ -10550,14 +10710,14 @@ const MG = (function(){
     }
     function page(){
         return `<h1>Minigames</h1>
-        <p class="s">Aktuelles Minigame verwalten und auswählen: <b>Dodge-Training</b> oder <b>Pixel Runner (Jump &amp; Run)</b>. Die Auswahl gilt für alle Besucher (Worker) und lässt sich sofort oder zu einem Startzeitpunkt aktivieren – z. B. heute Mittag.</p>
+        <p class="s">Aktuelles Minigame verwalten und auswählen: <b>Dodge-Training</b> oder <b>Pixel Runner (Jump &amp; Run)</b>. Standard: <b>Pixel Runner startet am 22.12.2026 um 12:00 Uhr</b> – bis dahin ist Dodge-Training für alle Besucher aktiv und Pixel Runner nur hier im Admin-Panel über „Jetzt spielen“ testbar. Die Auswahl gilt für alle Besucher (Worker) und lässt sich sofort oder zu einem Startzeitpunkt aktivieren.</p>
         <div class="rb-bar">
             <button class="b" type="button" onclick="MG.refresh()">Aktualisieren</button>
             <span id="mg-status" class="mut" style="font-size:.8rem"></span>
         </div>
         <div id="mg-body"><p class="rb-msg">Lade Minigame-Verwaltung …</p></div>`;
     }
-    async function init(){ S.loading=true; S.error=''; S.notice=''; S.data=null; S.timeVal=noonToday(); await load(); }
+    async function init(){ S.loading=true; S.error=''; S.notice=''; S.data=null; S.timeVal=nextNoon(); await load(); }
     function refresh(){ S.notice=''; load(); }
     return { page, init, refresh, set, reset, open, setTimeVal, clearTime, todayNoon };
 })();

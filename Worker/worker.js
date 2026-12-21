@@ -533,7 +533,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-21-1';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-21-2';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -3162,7 +3162,8 @@ const MG_GAMES = [
 ];
 
 function mgDefaultState() {
-  return { version: 1, active: 'runner', prev: 'dodge', startAt: 0, updatedAt: 0, updatedBy: null, history: [] };
+  // Pixel Runner ist erst ab 22.12.2026 12:00 (Europe/Berlin) öffentlich spielbar; bis dahin bleibt Dodge-Training aktiv.
+  return { version: 1, active: 'runner', prev: 'dodge', startAt: Date.parse('2026-12-22T12:00:00+01:00'), updatedAt: 0, updatedBy: null, history: [] };
 }
 
 function mgValidGame(id) {
