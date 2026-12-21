@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-22-6">
+<meta name="app-version" content="2026-12-22-7">
 <script>
 (function(){
     try{
@@ -738,6 +738,7 @@ body.dodge-active .dg-modal-overlay{backdrop-filter:none;background:rgba(2,5,10,
 .rn-medal{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;margin:8px auto 4px;font:800 2.6rem/1 ui-monospace,Consolas,monospace;color:var(--mc,#ffd166);border:3px solid var(--mc,#ffd166);box-shadow:0 0 30px -4px var(--mc,#ffd166),inset 0 0 18px -6px var(--mc,#ffd166);background:radial-gradient(circle at 35% 28%,#ffffff2e,transparent 62%)}
 .rn-rank{text-align:center;color:var(--mc,#ffd166);font-size:.86rem;font-weight:700;letter-spacing:.04em;margin:0 0 4px;text-transform:uppercase}
 .rn-pb{display:inline-flex;align-items:center;gap:6px;margin:2px 0 6px;padding:3px 10px;border-radius:999px;border:1px solid #5fd38a66;background:#5fd38a18;color:#9ff2b8;font-size:.82rem;font-weight:700}
+.rn-creative-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
 .rn-pb.slow{border-color:#ffa94d66;background:#ffa94d14;color:#ffcf9a}
 .rn-run-stats{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px;font-size:.78rem;color:var(--mut)}
 .rn-run-stats span{padding:2px 9px;border:1px solid var(--ln);border-radius:999px;background:#ffffff08}
@@ -9504,6 +9505,12 @@ const RunnerGame = (() => {
     let lastFinish=null, lastEndlessBreakdown=null;
     let gameMode='course', endlessNewBest=false, endlessMaxDist=0, bannerText='', bannerLife=0, _lastTier=0;
     let globalGhost=null;
+    /* Kreativ-Modus (nur Admin): unverwundbar, keine Wertung/Speicherung */
+    const CREATIVE_KEY='tf-runner-creative';
+    let creative=false;
+    function creativeAllowed(){ try{ return typeof isAdminUser==='function' && isAdminUser(); }catch(e){ return false; } }
+    function creativePref(){ try{ return creativeAllowed() && localStorage.getItem(CREATIVE_KEY)==='1'; }catch(e){ return false; } }
+    function setCreativePref(on){ try{ if(on) localStorage.setItem(CREATIVE_KEY,'1'); else localStorage.removeItem(CREATIVE_KEY); }catch(e){} creative=creativePref(); }
     let ro=null, pageObs=null;
     let globalBoard=null, globalAt=0, globalSkew=0, globalErr='', countTimer=0, reloadAt=0;
     let skyGrad=null, stars=[], flakes=[], groundPat=null, icePat=null, _hud={time:'',fails:'',coins:'',combo:'',best:'',bestLbl:'',hp:-1,grinch:'',tier:''};
@@ -10289,6 +10296,7 @@ const RunnerGame = (() => {
 
     function resetRun(){
         level=(gameMode==='endless') ? buildEndlessLevel() : buildLevel();
+        creative=creativePref();
         elapsed=0; deaths=0; hp=3; finished=false; savedLocal=false; savedGlobal=false; aiReason='';
         endlessNewBest=false; endlessMaxDist=0; lastEndlessBreakdown=null;
         jumpHeld=false; jumpBuf=0; coyote=0; shake=0; flash=0; particles=[]; keys={};
@@ -10336,6 +10344,18 @@ const RunnerGame = (() => {
     }
     function hitPlayer(cause){
         if(!running || player.invuln>0) return;
+        if(creative){
+            /* Kreativ-Modus (nur Admin): kein Schaden, keine Fehler, keine Leben weniger */
+            if(cause==='fall'){
+                const cpv=level.checkpoints[cpIdx];
+                player.x=cpv.x; player.y=cpv.y; player.vx=0; player.vy=0; player.onGround=true; player.invuln=0.6;
+                grinchX=cpv.x-GRINCH_GAP; backTime=0; jumpHeld=false; jumpBuf=0; coyote=0; keys={};
+                camX=clamp(player.x - viewW*.48, 0, Math.max(0, level.endX - viewW));
+                return;
+            }
+            flash=Math.max(flash,.35); shake=Math.max(shake,5); player.invuln=0.45;
+            return;
+        }
         hp--; deaths++; shake=Math.max(shake,12); flash=1; combo=0; comboTimer=0; jumpHeld=false; backTime=0;
         burst(player.x, player.y-16, '#ff6b5a', 14);
         if(hp<=0){ endRun(false); return; }
@@ -10849,6 +10869,16 @@ const RunnerGame = (() => {
             c.fillStyle=`rgba(255,255,255,${(0.35+f.layer*0.45).toFixed(2)})`;
             c.fillRect(x,y,f.r+1,f.r+1);
         }
+        if(creative){
+            c.save();
+            c.font='700 11px ui-monospace, Consolas, monospace'; c.textAlign='left';
+            const lbl='🧪 KREATIV · UNVERWUNDBAR';
+            const lw=c.measureText(lbl).width;
+            c.fillStyle='rgba(20,16,4,.72)'; c.fillRect(10,10,lw+18,22);
+            c.strokeStyle='rgba(255,209,102,.75)'; c.lineWidth=1; c.strokeRect(10.5,10.5,lw+17,21);
+            c.fillStyle='#ffd166'; c.fillText(lbl,19,25);
+            c.restore();
+        }
         if(bannerLife>0 && bannerText){
             const a=Math.min(1,bannerLife*1.5);
             c.save(); c.globalAlpha=a; c.textAlign='center';
@@ -10933,7 +10963,7 @@ const RunnerGame = (() => {
         if(raf) cancelAnimationFrame(raf); raf=0;
         onResize();
         resetRun();
-        stats.runs=(stats.runs||0)+1; saveStats(); renderStats();
+        if(!creative){ stats.runs=(stats.runs||0)+1; saveStats(); renderStats(); }
         guardSession=newGuardSession();
         guardToken=null;
         guardTokenPromise=gameMode==='endless' ? requestGuardToken() : Promise.resolve(null);
@@ -10951,15 +10981,15 @@ const RunnerGame = (() => {
         burst(player.x, player.y-16, '#ffd166', 26);
         burst(player.x, player.y-24, '#5fd38a', 14);
         const prevBest=best;
-        const newBest=!aiReason && (prevBest==null || elapsed<prevBest);
-        if(!aiReason){
+        const newBest=!aiReason && !creative && (prevBest==null || elapsed<prevBest);
+        if(!aiReason && !creative){
             stats.finishes=(stats.finishes||0)+1;
             stats.totalCoins=(stats.totalCoins||0)+coinsGot;
             stats.bestCombo=Math.max(stats.bestCombo||0, comboMax);
             if(newBest){ best=Math.round(elapsed*10)/10; stats.bestTime=best; saveGhost(); }
             saveStats(); renderStats();
         }
-        lastFinish={ newBest, prevBest, medal:medalFor(elapsed, deaths, coinsGot) };
+        lastFinish={ newBest, prevBest, creative, medal:medalFor(elapsed, deaths, coinsGot) };
         updateHud(); draw();
         showFinish();
     }
@@ -10969,7 +10999,7 @@ const RunnerGame = (() => {
         running=false; paused=false;
         if(raf) cancelAnimationFrame(raf); raf=0;
         if(pauseBtn){ pauseBtn.disabled=true; pauseBtn.textContent='Pause'; }
-        if(!aiReason){
+        if(!aiReason && !creative){
             stats.totalCoins=(stats.totalCoins||0)+coinsGot;
             stats.bestCombo=Math.max(stats.bestCombo||0, comboMax);
             if(gameMode==='endless'){
@@ -11008,6 +11038,7 @@ const RunnerGame = (() => {
           <p>Lauf von links nach rechts, springe über Gräben und Eiszapfen, weiche den Schneeflocken-Sägeblättern und bröckelndem Eis aus und erreiche die Zielflagge – so schnell wie möglich. <b>Achtung:</b> Ein Grinch jagt dich von links mit <b>konstanter Geschwindigkeit</b> (auch in der Luft und beim Rückwärtslaufen) – rückwärts laufen ist nur <b>max. 2 Sekunden</b> möglich, dann erwischt er dich!</p>
           <div class="dg-spells"><span class="dg-spell"><i style="background:#ffd166"></i>Münzen &amp; Combo</span><span class="dg-spell"><i style="background:#5fd38a"></i>Bestzeit-Geist</span><span class="dg-spell"><i style="background:#c4a1ff"></i>Medaillen S–C</span><span class="dg-spell"><i style="background:#2f7d32"></i>Grinch-Verfolger</span><span class="dg-spell"><i style="background:#ff6b5a"></i>3 Leben</span></div>
           <div class="dg-keys"><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> laufen</span><span><kbd>W</kbd> / <kbd>↑</kbd> / <kbd>Leertaste</kbd> springen</span><span><kbd>Esc</kbd> Pause</span></div>
+          ${creativeAllowed() ? `<div class="rn-creative-row"><button class="b" id="rn-creative-toggle" type="button" style="${creative?'border-color:#ffd166;color:#ffd166':''}">🧪 Kreativ-Modus: ${creative?'AN':'AUS'}</button><span class="mut" style="font-size:.74rem">Admin-Test: kein Schaden, kein Leben-Verlust, keine Wertung/Speicherung</span></div>` : ''}
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
             <button class="b" id="rn-start">🏁 Kurs starten</button>
             <button class="b" id="rn-endless">♾️ Endlosmodus</button>
@@ -11028,7 +11059,7 @@ const RunnerGame = (() => {
         const info=endless
             ? `· ${deaths} Fehler · ${coinsGot} Kugeln · ${bd.distM} m`
             : `· ${deaths} Fehler · ${coinsGot}/${level.coins.length} Münzen · Checkpoint ${cpIdx+1}/${level.checkpoints.length}`;
-        const newBest=endless && endlessNewBest ? '<div class="rn-pb">🏆 Neue Endlos-Bestleistung!</div>' : '';
+        const newBest=endless && endlessNewBest && !creative ? '<div class="rn-pb">🏆 Neue Endlos-Bestleistung!</div>' : '';
         const brk=endless ? `<div class="rn-run-stats">
             <span>Punkte <b>${fmtPts(bd.score)}</b></span>
             <span>Distanz <b>${bd.distM} m (+${fmtPts(bd.distPts)})</b></span>
@@ -11037,7 +11068,10 @@ const RunnerGame = (() => {
             <span>Passagen <b>${bd.passages} (+${fmtPts(bd.passPts)})</b></span>
             <span>Fehler <b>${bd.deaths} (−${fmtPts(bd.failPen)})</b></span>
           </div>` : '';
-        const saveBlock=endless
+        const creativeBlock=`<div class="dg-ai-badge" style="background:rgba(255,209,102,.18);border-color:rgba(255,209,102,.55);color:#ffd166">🧪 Kreativ-Modus (Admin)</div><p class="dg-msg mut" id="rn-msg">Kein Schaden, keine Wertung: Statistik, Bestzeiten, Geister und Bestenliste bleiben unverändert.</p>`;
+        const saveBlock=creative
+            ? creativeBlock
+            : endless
             ? (aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
               : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">In Bestenliste speichern</button></div><p class="dg-msg mut" id="rn-msg">Punkte = Distanz×10 + Kugeln×75 + Combo×200 + Passagen×300 − Fehler×150. Speichere deinen Lauf in der globalen Endlos-Bestenliste.</p>`)
             : '';
@@ -11048,7 +11082,7 @@ const RunnerGame = (() => {
           ${newBest}
           ${brk}
           ${saveBlock}
-          <p>${endless?'Der Endlos-Kurs bleibt konstant hart – wie weit kommst du beim nächsten Mal?':'Alle Leben verloren – dein Bestzeit-Geist wartet schon.'} Tipp: Mit <b>R</b> startest du sofort neu.</p>
+          <p>${creative?'🧪 Kreativ-Modus: kein Schaden – gut zum Testen von Timing, Sprüngen und Spielgefühl.':(endless?'Der Endlos-Kurs bleibt konstant hart – wie weit kommst du beim nächsten Mal?':'Alle Leben verloren – dein Bestzeit-Geist wartet schon.')} Tipp: Mit <b>R</b> startest du sofort neu.</p>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
             <button class="b" id="rn-restart">Nochmal (R)</button>
             ${endless?'<button class="b" id="rn-switch-course">🏁 Kursmodus</button>':'<button class="b" id="rn-switch-endless">♾️ Endlosmodus</button>'}
@@ -11065,7 +11099,10 @@ const RunnerGame = (() => {
         const lf=lastFinish || { newBest:false, prevBest:null, medal:medalFor(elapsed, deaths, coinsGot) };
         const totalCoins=level.coins?level.coins.length:0;
         const medal=lf.medal || medalFor(elapsed, deaths, coinsGot);
-        const delta=lf.newBest
+        const cr=!!(lf.creative || creative);
+        const delta=cr
+            ? `<div class="rn-pb">🧪 Kreativ-Modus – Lauf wird nicht gespeichert</div>`
+            : lf.newBest
             ? (lf.prevBest!=null ? `<div class="rn-pb">🔥 Neue Bestzeit! −${(lf.prevBest-elapsed).toFixed(1)} s</div>` : `<div class="rn-pb">⭐ Erste Bestzeit!</div>`)
             : `<div class="rn-pb slow">Noch ${Math.max(0, elapsed-(best||elapsed)).toFixed(1)} s bis zur Bestzeit</div>`;
         overlay.innerHTML=`<div class="dg-over dg-over-go">
@@ -11075,7 +11112,8 @@ const RunnerGame = (() => {
           <div class="rn-rank" style="--mc:${medal.color}">${esc(medal.label)}${medal.perfect ? ' · Perfekt 🏅' : ''}</div>
           <div class="dg-go-score"><b id="rn-final-time">${elapsed.toFixed(1)}</b><span>s</span><em>· ${deaths} Fehler · ${coinsGot}/${totalCoins} Münzen · Combo max ×${Math.max(1,comboMax)}</em></div>
           ${delta}
-          ${aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
+          ${cr ? `<div class="dg-ai-badge" style="background:rgba(255,209,102,.18);border-color:rgba(255,209,102,.55);color:#ffd166">🧪 Kreativ-Modus (Admin)</div><p class="dg-msg mut" id="rn-msg">Kein Schaden, keine Wertung: Bestzeit, Bestzeit-Geist, Statistik und Bestenliste bleiben unverändert.</p>`
+            : aiReason ? `<div class="dg-ai-badge">🤖 Automatisierter Lauf erkannt</div><p class="dg-msg mut" id="rn-msg">Nicht gespeichert – ${esc(aiReason)}.</p>`
             : `<div class="dg-save"><input id="rn-name" maxlength="16" placeholder="Dein Name" value="${esc(prev)}"><button class="b" id="rn-save">Kurs-Bestzeit speichern</button></div><p class="dg-msg mut" id="rn-msg">Speichert deine Bestzeit lokal und aktualisiert deinen Bestzeit-Geist. Die globale Bestenliste läuft im Endlosmodus.</p>`}
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
             <button class="b" id="rn-restart">Nochmal (R)</button>
@@ -11087,7 +11125,7 @@ const RunnerGame = (() => {
         if(inp) inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); saveRun(); } });
     }
     async function saveRun(){
-        if(aiReason || !overlay) return;
+        if(aiReason || creative || !overlay) return;
         const inp=overlay.querySelector('#rn-name');
         const name=(inp?inp.value:'').trim()||'Gast';
         const msg=overlay.querySelector('#rn-msg');
@@ -11108,7 +11146,7 @@ const RunnerGame = (() => {
         await submitGlobal(name);
     }
     async function submitGlobal(name){
-        if(aiReason || savedGlobal) return;
+        if(aiReason || creative || savedGlobal) return;
         const msg=overlay?overlay.querySelector('#rn-msg'):null;
         const btn=overlay?overlay.querySelector('#rn-save'):null;
         const inp=overlay?overlay.querySelector('#rn-name'):null;
@@ -11190,6 +11228,7 @@ const RunnerGame = (() => {
             startRun();
         } else if(b.id==='rn-resume') resume();
         else if(b.id==='rn-save') saveRun();
+        else if(b.id==='rn-creative-toggle' && creativeAllowed()){ setCreativePref(!creative); showStart(); }
     }
     function bindTouch(){
         document.querySelectorAll('#rn-touch .rn-tbtn').forEach(btn=>{
@@ -11526,6 +11565,13 @@ const MG = (function(){
         }
         S.busy=false; render();
     }
+    const RUNNER_CREATIVE_KEY = 'tf-runner-creative';
+    function creativeOn(){ try{ return localStorage.getItem(RUNNER_CREATIVE_KEY) === '1'; }catch(e){ return false; } }
+    function setCreative(on){
+        try{ if(on) localStorage.setItem(RUNNER_CREATIVE_KEY,'1'); else localStorage.removeItem(RUNNER_CREATIVE_KEY); }catch(e){}
+        S.notice = on ? 'Kreativ-Modus AN (nur Admin-Test): Pixel Runner nimmt keinen Schaden und speichert keine Wertung.' : 'Kreativ-Modus AUS: Pixel Runner zählt wieder normal (3 Leben, Wertung).';
+        render();
+    }
     function open(game){ if(game==='dodge') openDodge(); else openRunner(); }
     function render(){
         const body = byId('mg-body'); if(!body) return;
@@ -11550,6 +11596,7 @@ const MG = (function(){
                     <button class="b small" type="button" onclick="MG.set('${gid}')" ${S.busy?'disabled':''}>Als aktuelles Minispiel setzen</button>
                     <button class="b small" type="button" onclick="MG.open('${gid}')">Jetzt spielen</button>
                 </div>
+                ${gid==='runner' ? `<label class="mg-meta" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer"><input type="checkbox" id="mg-creative" onchange="MG.setCreative(this.checked)" ${creativeOn()?'checked':''}> <span>🧪 <b style="color:var(--fg)">Kreativ-Modus (Admin-Test)</b>: kein Schaden, kein Leben-Verlust, keine Wertung/Speicherung – zum Testen von Timing, Passagen und Spielgefühl.</span></label>` : ''}
             </section>`;
         }).join('');
         const hist = (st.history || []).slice().reverse();
@@ -11589,7 +11636,7 @@ const MG = (function(){
     }
     async function init(){ S.loading=true; S.error=''; S.notice=''; S.data=null; S.timeVal=nextNoon(); await load(); }
     function refresh(){ S.notice=''; load(); }
-    return { page, init, refresh, set, reset, open, setTimeVal, clearTime, todayNoon };
+    return { page, init, refresh, set, reset, open, setTimeVal, clearTime, todayNoon, setCreative, creativeOn };
 })();
 P['admin-minigames'] = () => MG.page();
 I['admin-minigames'] = () => MG.init();

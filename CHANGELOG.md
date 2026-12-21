@@ -12,6 +12,15 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-22 - Pixel Runner: Kreativ-Modus für Admins (App `2026-12-22-7`, Worker unverändert `2026-12-22-1`)
+
+- **Kreativ-Modus (nur Admin):** In `#admin-minigames` gibt es auf der Pixel-Runner-Karte die Checkbox **„🧪 Kreativ-Modus (Admin-Test)“** (`MG.setCreative()` / `MG.creativeOn()`, localStorage `tf-runner-creative`). Zusätzlich erscheint im Start-Overlay für Admins der Umschalter **„🧪 Kreativ-Modus: AN/AUS“** (`#rn-creative-toggle`). Der Schalter wirkt nur für eingeloggte Admins (`creativeAllowed()` prüft `isAdminUser()`); für normale Besucher wird das Flag ignoriert.
+- **Wirkung im Spiel:** `hitPlayer()` bricht im Kreativ-Modus vor dem Schaden ab – **keine Herzen weniger, keine Fehler, kein Game Over**; bei Fall ins Aus wird man am letzten Checkpoint neu gesetzt (Grinch wieder `GRINCH_GAP` dahinter), Kontakt mit Eiszapfen/Säge/Grinch gibt nur kurzes Feedback (Flash/Shake, 0,45 s Invuln). Sichtbares Canvas-Badge **„🧪 KREATIV · UNVERWUNDBAR“** oben links; HUD zeigt weiter 3 Herzen.
+- **Keine Wertung/Speicherung:** Kreativ-Läufe erhöhen `stats.runs`/`finishes`/`totalCoins`/`bestCombo`/`bestTime`/`endlessBest` nicht, speichern keinen Bestzeit-Geist (`saveGhost()` nur bei normalem Lauf), und `saveRun()`/`submitGlobal()` brechen sofort ab. Ziel- und Game-Over-Overlay zeigen stattdessen den Hinweis „🧪 Kreativ-Modus (Admin) – kein Schaden, keine Wertung“ ohne Namensfeld/Speichern-Button.
+- **Version:** `app-version` + `version.json` = `2026-12-22-7`; Worker unverändert `2026-12-22-1`.
+- **Sicherungen:** `Backups/THE-FALLEN_2026-12-22_vor-creative_index.html` (+ `_version.json`), `Backups/THE-FALLEN_2026-12-22_creative_index.html` (+ `_version.json`).
+- **Tests:** Inline-JS OK; Headless-Chrome (Admin): Checkbox in `#admin-minigames` setzt `tf-runner-creative=1` + Hinweis, Overlay-Toggle AN/AUS schaltet korrekt, Endlos-Lauf 12,5 s mit Grinch-Kontakt/Stürzen → **0 Fehler, 3 Herzen, kein Game Over, keine Stats (`tf-runner-stats` bleibt leer), kein POST**; danach Kreativ-Modus aus → normaler Lauf wieder mit 3 Fehlern, Game Over, Breakdown, Speichern und `POST /endless` mit Ghost.
+
 ### 2026-12-22 - Pixel Runner: Eis-/Luftpassagen im Kurs, Endlos konstant, neue Mehr-Mechaniken-Bestenliste mit globalem Platz-1-Geist (App `2026-12-22-6`, Worker `2026-12-22-1`)
 
 - **Kurs erweitert (Eis-Block-Passage + Geometry-Dash-Luftparcours):** Der frühere Endboden `ground(18340,19600)` wurde geteilt in `ground(18340,19280)` + `ground(20860,21560)`; dazwischen liegen 14 neue Plattformen (kein Boden): reine Eis-Block-Passage E1–E8 (19340→20230, y 410/360/405/345/395/330/385/320, w 70/70/60/60/55/55/50/50) und GD-Luftparcours GD1–GD6 (20320/380/50, 20445/330/48, 20365/290/48, 20485/240/46, 20600/285/48, 20720/350/55). Lücken ≤72 px, Höhenstufen ≤90 px (Sprung schafft ~104 px). Ziel auf `21440` verschoben (`endX 21600`), neue Checkpoints `19150` & `20920`, neues Sägeblatt `21020–21260`, Eiszapfen `21330`, neue Kugeln auf allen Plattformen; alte Eiszapfen `19220` entfernt. Medaillen angepasst: **S ≤125 s, A ≤160 s, B ≤200 s**.
