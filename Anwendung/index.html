@@ -16,7 +16,7 @@
 <meta name="twitter:title" content="The-Fallen · ZvZ-Guide">
 <meta name="twitter:description" content="Rollen, Comps, Meta-Vergleich (Archetypen, Waffenhäufigkeit, Sets), Buffs, Regear, Castles, Territories und VODs – der ZvZ-Guide von The-Fallen für Albion Online.">
 <meta name="twitter:image" content="https://the-fallen-zvz.github.io/ZvZ-Guides/assets/guide-preview.png">
-<meta name="app-version" content="2026-12-22-9">
+<meta name="app-version" content="2026-12-22-10">
 <script>
 (function(){
     try{
@@ -9506,6 +9506,9 @@ const RunnerGame = (() => {
     let coinsGot=0, combo=0, comboTimer=0, comboMax=0, coinPoints=0, popups=[], ghost=null, runSamples=[], sampleNext=0, dustTimer=0;
     let grinchX=0, backTime=0, grinchY=460, grinchVy=0, grinchAir=false, grinchJumpCd=0;
     let shieldOn=false, magnetT=0, santaSxPrev=null, santaDropCd=0;
+    /* Höllenweihnacht-Theme: schaltet im Endlosmodus nach 100 s um */
+    const HELL_AT=100;
+    let hellTheme=false, hellIntro=0, hellT=0, hellGrad=null, hellGroundPat=null, hellIcePat=null;
     let stats={runs:0,finishes:0,totalCoins:0,bestCombo:0,bestTime:null,endlessBest:null};
     let lastFinish=null, lastEndlessBreakdown=null;
     let gameMode='course', endlessNewBest=false, endlessMaxDist=0, bannerText='', bannerLife=0, _lastTier=0;
@@ -9985,7 +9988,7 @@ const RunnerGame = (() => {
         const cursor=level.nextX;
         const tier=ENDLESS_FIXED_TIER;   // konstante Schwierigkeit (Kurs-Endniveau)
         if(!level.bag || !level.bag.length){
-            const bag=['ground','crumble','gd','wall','corridor','long','ice'];
+            const bag=Object.keys(ENDLESS_MODS);   // alle 33 Module gemischt, ohne direkte Wiederholung
             for(let i=bag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=bag[i]; bag[i]=bag[j]; bag[j]=t; }
             if(bag[0]===level.lastType){ const k=bag.findIndex((t,i)=>i>0&&t!==level.lastType); if(k>0){ const t=bag[0]; bag[0]=bag[k]; bag[k]=t; } }
             level.bag=bag;
@@ -9994,24 +9997,34 @@ const RunnerGame = (() => {
         if(type===level.lastType && level.bag.length){ level.bag.push(type); type=level.bag.shift(); }
         level.lastType=type;
         level._spots=[];
-        if(type==='crumble') addCrumbleChunk(level,cursor,tier);
-        else if(type==='ice') addIceChunk(level,cursor,tier);
-        else if(type==='gd') addGdChunk(level,cursor,tier);
-        else if(type==='wall') addWallChunk(level,cursor,tier);
-        else if(type==='corridor') addCorridorChunk(level,cursor,tier);
-        else if(type==='long') addLongChunk(level,cursor,tier);
-        else addGroundChunk(level,cursor,tier);
+        (ENDLESS_MODS[type]||addGroundChunk)(level,cursor,tier);
+        /* Höllenweihnacht: zusätzliche Gefahr auf dem Landeboden */
+        if(level.hell && Math.random()<0.62){
+            const hx=Math.max(cursor+180, level.nextX-rand(140,190));
+            addSawSeg(level,{axis:'y',x:hx,y1:rand(226,262),y2:428,r:18,sp:rand(2.0,2.5),ph:rand(0,6.28)});
+            addCoinSeg(level,hx,322);
+        }
         level.chunk++;
     }
+    function hardMul(level,tier){ return (1+Math.min(1.15,(tier-1)*0.13))*1.14*((level&&level.hell)?1.16:1); }
+    function landGround(level,gx,len,tier){
+        pushGroundSeg(level,gx,gx+len);
+        level.checkpoints.push({x:gx+26,y:GROUND_Y});
+        for(let cx=gx+72; cx<gx+len-65; cx+=150) if(Math.random()<0.55) addCoinSeg(level,cx,422);
+        return gx+len;
+    }
+    function platC(level,x,y,w,kind){ addPlatSeg(level,x,y,w,kind||'plat'); addCoinSeg(level,x+w/2,y-36); level._spots.push([x+w/2,y-38]); }
+    function sawH(level,cx,range,sp,y){ addSawSeg(level,{x1:cx-range/2,x2:cx+range/2,y:y||436,r:18,sp:sp,ph:rand(0,6.28)}); }
+    function sawV(level,x,y1,y2,sp){ addSawSeg(level,{axis:'y',x:x,y1:y1||rand(240,286),y2:y2||428,r:18,sp:sp,ph:rand(0,6.28)}); }
     function addGroundChunk(level,x0,tier){
-        const gap=rand(112,140);
-        const hazards=clamp(2+Math.floor(tier*0.85),2,8);
-        const len=Math.max(760, hazards*170+420+rand(0,160));
+        const gap=rand(122,150);
+        const hazards=clamp(3+Math.floor(tier*1.0),3,9);
+        const len=Math.max(820, hazards*170+460+rand(0,150));
         const gx=x0+gap, ge=gx+len;
         pushGroundSeg(level,gx,ge);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
         const left=gx+180, right=ge-240, span=Math.max(140,right-left);
-        const speedMul=1+Math.min(1.05,(tier-1)*0.12);
+        const speedMul=hardMul(level,tier);
         for(let i=0;i<hazards;i++){
             const hx=clamp(left+span*((i+0.5)/hazards)+rand(-26,26), left, right);
             const r=Math.random();
@@ -10039,15 +10052,15 @@ const RunnerGame = (() => {
         level.nextX=ge; return ge;
     }
     function addCrumbleChunk(level,x0,tier){
-        const gx=x0+rand(108,134);
-        const len=rand(300,400);
+        const gx=x0+rand(112,136);
+        const len=rand(260,340);
         pushGroundSeg(level,gx,gx+len);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        const count=clamp(2+Math.floor(tier/2),2,6);
-        const pw=clamp(84-Math.floor(tier*2),60,84);
+        const count=clamp(3+Math.floor(tier/2),3,6);
+        const pw=clamp(78-Math.floor(tier*2),54,78);
         let prevRight=gx+len, prevY=GROUND_Y;
         for(let i=0;i<count;i++){
-            const gap=rand(88,108);
+            const gap=rand(94,114);
             const px=prevRight+gap;
             const py=i===0?405:Math.max(352,Math.min(416, prevY-rand(8,22)));
             addPlatSeg(level,px,py,pw,'crumble');
@@ -10056,11 +10069,11 @@ const RunnerGame = (() => {
             level._spots.push([px+pw/2,py-40]);
             prevRight=px+pw; prevY=py;
         }
-        const gx2=prevRight+rand(86,108);
-        const len2=rand(360,480)+Math.min(180,tier*18);
+        const gx2=prevRight+rand(92,112);
+        const len2=rand(320,420)+Math.min(180,tier*18);
         pushGroundSeg(level,gx2,gx2+len2);
         level.checkpoints.push({x:gx2+26,y:GROUND_Y});
-        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        const speedMul=hardMul(level,tier);
         if(tier>=2 && Math.random()<0.8){
             const range=Math.min(180,len2*0.45);
             const hx=gx2+len2*0.62;
@@ -10073,11 +10086,11 @@ const RunnerGame = (() => {
     }
     function addIceChunk(level,x0,tier){
         /* Reine Eis-Block-Passage: nur Plattformen in der Luft, kein Boden */
-        const n=clamp(6+Math.floor(tier*0.5),6,9);
-        const w=clamp(68-Math.floor(tier*1.8),54,68);
+        const n=clamp(6+Math.floor(tier*0.6),6,9);
+        const w=clamp(60-Math.floor(tier*1.8),46,60);
         let prevRight=x0, prevY=GROUND_Y, up=true;
         for(let i=0;i<n;i++){
-            const gap=rand(52,68);
+            const gap=rand(56,72);
             const px=prevRight+gap;
             let py;
             if(i===0) py=410;
@@ -10095,11 +10108,11 @@ const RunnerGame = (() => {
             level._spots.push([px+w/2,py-38]);
             prevRight=px+w; prevY=py;
         }
-        const gx=prevRight+rand(64,88);
-        const gLen=rand(380,500)+Math.min(140,tier*14);
+        const gx=prevRight+rand(70,94);
+        const gLen=rand(340,440)+Math.min(140,tier*14);
         pushGroundSeg(level,gx,gx+gLen);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        const speedMul=hardMul(level,tier);
         if(tier>=2 && Math.random()<0.7){
             const range=Math.min(150,gLen*0.36);
             const hx=gx+gLen*0.62;
@@ -10112,7 +10125,7 @@ const RunnerGame = (() => {
     function addGdChunk(level,x0,tier){
         const n=clamp(7+Math.floor(tier*0.7),7,9);
         const dy=Math.min(46, Math.max(24, Math.floor((405-76)/Math.max(1,n-1))));
-        const w=clamp(52-Math.floor(tier*1.7),40,52);
+        const w=clamp(46-Math.floor(tier*1.4),36,46);
         const step=26, amp=50;
         const centers=[]; let c=x0+90; centers.push(c);
         for(let i=1;i<n;i++){ if(i%2===1) c-=(2*amp-step); else c+=(step+2*amp); centers.push(c); }
@@ -10126,11 +10139,11 @@ const RunnerGame = (() => {
             if(i===Math.floor(n/2)) level._spots.push([centers[i],y-36]);
             lastX=centers[i];
         }
-        const gx=lastX+150;
-        const gLen=rand(420,560)+Math.min(200,tier*16);
+        const gx=lastX+132;
+        const gLen=rand(380,500)+Math.min(200,tier*16);
         pushGroundSeg(level,gx,gx+gLen);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        const speedMul=hardMul(level,tier);
         if(tier>=2){
             const range=Math.min(170,gLen*0.4);
             const hx=gx+gLen*0.6;
@@ -10160,7 +10173,7 @@ const RunnerGame = (() => {
         const gLen=rand(340,460)+Math.min(180,tier*18);
         pushGroundSeg(level,gx,gx+gLen);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        const speedMul=hardMul(level,tier);
         if(tier>=2){
             const r=Math.random();
             if(r<0.58){
@@ -10183,7 +10196,7 @@ const RunnerGame = (() => {
         const ge=gx+len;
         pushGroundSeg(level,gx,ge);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
-        const speedMul=1+Math.min(.9,(tier-1)*0.1);
+        const speedMul=hardMul(level,tier);
         if(len>540){
             const hx=gx+len*0.48;
             if(Math.random()<0.5){ addSpikeSeg(level,hx,56); addCoinSeg(level,hx,366); }
@@ -10197,13 +10210,13 @@ const RunnerGame = (() => {
     }
     function addCorridorChunk(level,x0,tier){
         const gap=rand(112,138);
-        const waves=clamp(2+Math.floor(tier*0.75),2,6);
-        const len=Math.max(780,waves*195+360);
+        const waves=clamp(3+Math.floor(tier*0.8),3,7);
+        const len=Math.max(820,waves*195+360);
         const gx=x0+gap, ge=gx+len;
         pushGroundSeg(level,gx,ge);
         level.checkpoints.push({x:gx+26,y:GROUND_Y});
         const left=gx+185, right=ge-235, span=Math.max(140,right-left);
-        const speedMul=1+Math.min(1.05,(tier-1)*0.12);
+        const speedMul=hardMul(level,tier);
         for(let i=0;i<waves;i++){
             const hx=clamp(left+span*((i+0.5)/waves)+rand(-20,20), left, right);
             if(i%2===0){
@@ -10227,8 +10240,8 @@ const RunnerGame = (() => {
         const gx1=x0+gap, ge1=gx1+len1;
         pushGroundSeg(level,gx1,ge1);
         level.checkpoints.push({x:gx1+26,y:GROUND_Y});
-        const speedMul=1+Math.min(1.0,(tier-1)*0.11);
-        const hcount=clamp(2+Math.floor(tier*0.55),2,5);
+        const speedMul=hardMul(level,tier);
+        const hcount=clamp(3+Math.floor(tier*0.55),3,5);
         const left=gx1+180, right=ge1-230, span=Math.max(120,right-left);
         for(let i=0;i<hcount;i++){
             const hx=clamp(left+span*((i+0.5)/hcount)+rand(-22,22), left, right);
@@ -10278,6 +10291,301 @@ const RunnerGame = (() => {
         level._spots.push([gx2+Math.min(len2-70,190),404]);
         level.nextX=ge2; return ge2;
     }
+    /* ============================================================
+       NEUE ENDLOS-MODULE (22.12.2026) – 26 zusätzliche Passagen-Typen
+       Alle enden auf sicherem Landeboden mit Checkpoint; schwerer als die Basis.
+       ============================================================ */
+    function modStairs(level,x0,tier){
+        let cur=x0+rand(104,128), y=412, m=hardMul(level,tier);
+        const w=clamp(70-Math.floor(tier*1.5),54,70), up=clamp(4+Math.floor(tier*0.5),4,6), down=clamp(4+Math.floor(tier*0.5),4,6);
+        for(let i=0;i<up;i++){ platC(level,cur,y,w,'plat'); cur+=w+rand(34,46); y=Math.max(292,y-rand(26,34)); }
+        for(let i=0;i<down;i++){ platC(level,cur,y,w,(tier>=4&&i>0&&Math.random()<0.3)?'crumble':'plat'); cur+=w+rand(40,54); y=Math.min(414,y+rand(24,36)); }
+        const gx=cur+rand(68,90), gl=rand(320,440)+tier*14, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.6,Math.min(160,gl*0.4),rand(1.5,1.9)*m,436);
+        level._spots.push([gx+Math.min(gl-70,170),404]);
+        level.nextX=ge; return ge;
+    }
+    function modStepping(level,x0,tier){
+        let cur=x0+rand(98,122), y=405, m=hardMul(level,tier);
+        const n=clamp(7+Math.floor(tier*0.6),7,10);
+        for(let i=0;i<n;i++){
+            const w=clamp(50-Math.floor(tier*1.5),38,50);
+            platC(level,cur,y,w,(tier>=4&&i%4===3)?'crumble':'plat');
+            cur+=w+rand(64,82); y=clamp(y+rand(-54,48),318,412);
+            if(i>0 && i%3===1) sawV(level,cur-rand(30,46),rand(250,286),424,rand(1.8,2.3)*m);
+        }
+        const gx=cur+rand(70,94), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        addSpikeSeg(level,gx+gl*0.55,58); addCoinSeg(level,gx+gl*0.55,366);
+        level.nextX=ge; return ge;
+    }
+    function modZigzag(level,x0,tier){
+        const n=clamp(8+Math.floor(tier*0.6),8,10), w=clamp(52-Math.floor(tier*1.5),40,52), m=hardMul(level,tier);
+        const step=30, amp=54; let c=x0+150; const cs=[c];
+        for(let i=1;i<n;i++){ if(i%2===1) c-=(2*amp-step); else c+=(step+2*amp); cs.push(c); }
+        const dy=Math.min(36,Math.floor((408-132)/Math.max(1,n-1)));
+        for(let i=0;i<n;i++){ platC(level,cs[i]-w/2,408-i*dy,w,(tier>=4&&i===n-1)?'crumble':'plat'); if(i===Math.floor(n/2)) level._spots.push([cs[i],408-i*dy-38]); }
+        const gx=cs[n-1]+132, gl=rand(360,480)+tier*16, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.6,Math.min(170,gl*0.4),rand(1.5,1.9)*m,436);
+        level.nextX=ge; return ge;
+    }
+    function modWindow(level,x0,tier){
+        const gx=x0+rand(110,134), gl=rand(780,940)+tier*26, ge=landGround(level,gx,gl,tier);
+        const n=clamp(3+Math.floor(tier*0.55),3,6), left=gx+180, right=ge-220, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n), ph=rand(0,6.28), sp=rand(1.8,2.3)*m;
+            addSawSeg(level,{axis:'y',x:hx-34,y1:246,y2:428,r:17,sp,ph});
+            addSawSeg(level,{axis:'y',x:hx+34,y1:246,y2:428,r:17,sp,ph:ph+Math.PI});
+            addCoinSeg(level,hx,336);
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modTwinSaw(level,x0,tier){
+        const gx=x0+rand(110,134), gl=rand(820,980)+tier*28, ge=landGround(level,gx,gl,tier);
+        const n=clamp(3+Math.floor(tier*0.55),3,5), left=gx+175, right=ge-220, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n), range=Math.min(140,span/n*0.7), sp=rand(1.35,1.75)*m;
+            sawH(level,hx,range,sp,436);
+            addSawSeg(level,{x1:hx+range/2,x2:hx+range*2.2,y:352,r:16,sp:sp*0.9,ph:rand(0,6.28)});
+            addCoinSeg(level,hx,300);
+            if(i%2===0) addSpikeSeg(level,hx+range*1.6,52);
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modBrokenBridge(level,x0,tier){
+        let cur=x0+rand(106,128), y=406; const n=clamp(4+Math.floor(tier*0.5),4,6), w=clamp(72-Math.floor(tier*1.8),52,72);
+        for(let i=0;i<n;i++){ platC(level,cur,y,w,'crumble'); if(i===Math.floor(n/2)) level._spots.push([cur+w/2,y-40]); cur+=w+rand(74,92); y=clamp(y+rand(-32,26),342,410); }
+        const gx=cur+rand(58,76), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        addSpikeSeg(level,gx+gl*0.5,56); addCoinSeg(level,gx+gl*0.5,366);
+        level.nextX=ge; return ge;
+    }
+    function modIceGarden(level,x0,tier){
+        let cur=x0+rand(102,126), y=408, m=hardMul(level,tier);
+        const n=clamp(6+Math.floor(tier*0.5),6,8), w=clamp(58-Math.floor(tier*1.6),44,58);
+        for(let i=0;i<n;i++){ platC(level,cur,y,w,(i===3)?'crumble':'plat'); cur+=w+rand(56,74); y=clamp(y+(i%2===0?-rand(34,48):rand(30,46)),316,414); }
+        const gx=cur+rand(66,88), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.58,Math.min(150,gl*0.38),rand(1.6,2.0)*m,436);
+        addSpikeSeg(level,gx+gl*0.86,50);
+        level.nextX=ge; return ge;
+    }
+    function modSpikeBridge(level,x0,tier){
+        const gx=x0+rand(108,132), gl=rand(760,900)+tier*24, ge=landGround(level,gx,gl,tier), m=hardMul(level,tier);
+        const sw=clamp(110+tier*18,140,220), sx=gx+gl*0.42;
+        addSpikeSeg(level,sx,sw);
+        platC(level,sx-24,372,54,'plat');
+        platC(level,sx+sw/2-25,344,50,(tier>=4)?'crumble':'plat');
+        platC(level,sx+sw-30,372,54,'plat');
+        addCoinSeg(level,sx+sw/2-25,306);
+        sawH(level,sx+sw+120,120,rand(1.5,1.9)*m,436);
+        level._spots.push([gx+Math.min(gl-70,170),404]);
+        level.nextX=ge; return ge;
+    }
+    function modPendulum(level,x0,tier){
+        const gx=x0+rand(108,132), gl=rand(800,960)+tier*26, ge=landGround(level,gx,gl,tier);
+        const n=clamp(3+Math.floor(tier*0.5),3,5), left=gx+190, right=ge-230, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n);
+            sawH(level,hx,Math.min(180,span/n*0.9),rand(1.35,1.75)*m,436);
+            sawH(level,hx-30,Math.min(150,span/n*0.7),rand(1.2,1.6)*m,390);
+            if(i<n-1) addSpikeSeg(level,(hx+left+span*(i+1.5)/n)/2+rand(-20,20),46);
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modIslands(level,x0,tier){
+        let cur=x0+rand(104,128), y=404, m=hardMul(level,tier);
+        const n=clamp(5+Math.floor(tier*0.4),5,7), w=clamp(84-Math.floor(tier*2),66,84);
+        for(let i=0;i<n;i++){
+            platC(level,cur,y,w,(tier>=4&&i===n-1)?'crumble':'plat');
+            const gap=rand(88,108);
+            if(i<n-1) sawV(level,cur+w+gap*0.5,rand(260,296),424,rand(1.9,2.4)*m);
+            cur+=w+gap; y=clamp(y+rand(-56,44),320,414);
+        }
+        const gx=cur+rand(58,76), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        addSpikeSeg(level,gx+gl*0.55,60);
+        level.nextX=ge; return ge;
+    }
+    function modClimb(level,x0,tier){
+        const gx=x0+rand(114,138), gl=rand(360,460), ge=landGround(level,gx,gl,tier);
+        addSpikeSeg(level,gx+gl*0.58,56);
+        const cursor=placeWallPuzzle(level, ge, tier);
+        level.nextX=cursor; return cursor;
+    }
+    function modDropDown(level,x0,tier){
+        let cur=x0+rand(104,128), y=396, m=hardMul(level,tier);
+        const n=clamp(6+Math.floor(tier*0.5),6,8), w=clamp(62-Math.floor(tier*1.5),46,62);
+        for(let i=0;i<n;i++){
+            platC(level,cur,y,w,(tier>=4&&i%3===1)?'crumble':'plat');
+            if(i===Math.floor(n/2)) sawV(level, cur+w+36, rand(250,286), 424, rand(1.9,2.4)*m);
+            cur+=w+(i===Math.floor(n/2)?rand(70,86):rand(52,66));
+            if(i<2) y=clamp(y-rand(36,46),300,412);
+            else if(i<n-1) y=clamp(y+rand(20,32),300,412);
+        }
+        const gx=cur+rand(70,92), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.6,Math.min(150,gl*0.36),rand(1.5,1.9)*m,436);
+        level.nextX=ge; return ge;
+    }
+    function modSlalom(level,x0,tier){
+        const gx=x0+rand(110,134), gl=rand(860,1020)+tier*28, ge=landGround(level,gx,gl,tier);
+        const n=clamp(4+Math.floor(tier*0.6),4,7), left=gx+180, right=ge-220, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n), hi=(i%2===0);
+            sawH(level,hx,Math.min(150,span/n*0.8),rand(1.5,1.9)*m, hi?356:436);
+            if(!hi){ addSpikeSeg(level,hx,52); addCoinSeg(level,hx,366); } else addCoinSeg(level,hx,424);
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modSpikeField(level,x0,tier){
+        const gx=x0+rand(110,134), gl=rand(820,980)+tier*26, ge=landGround(level,gx,gl,tier);
+        const strips=clamp(3+Math.floor(tier*0.45),3,5), left=gx+170, right=ge-200, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<strips;i++){
+            const sx=left+span*((i+0.35)/strips), sw=clamp(44+tier*8,48,86);
+            addSpikeSeg(level,sx,sw);
+            platC(level,sx-26,384,52,'plat');
+            addCoinSeg(level,sx+sw/2,330);
+            if(i%2===0) sawH(level,sx+sw+44,90,rand(1.6,2.0)*m,436);
+        }
+        level._spots.push([gx+Math.min(gl-70,170),404]);
+        level.nextX=ge; return ge;
+    }
+    function modTunnel(level,x0,tier){
+        const gx=x0+rand(110,134), gl=rand(900,1060)+tier*30, ge=landGround(level,gx,gl,tier);
+        const n=clamp(5+Math.floor(tier*0.6),5,8), left=gx+175, right=ge-215, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n);
+            sawV(level,hx,rand(232,262),428,rand(1.9,2.4)*m);
+            if(i%2===0) sawH(level,hx+span/n*0.5,Math.min(110,span/n*0.6),rand(1.5,1.9)*m,436);
+            addCoinSeg(level,hx+span/n*0.5,330);
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modCrumbleStairs(level,x0,tier){
+        let cur=x0+rand(106,128), y=408;
+        const n=clamp(4+Math.floor(tier*0.4),4,6), w=clamp(56-Math.floor(tier*1.2),44,56);
+        for(let i=0;i<n;i++){ platC(level,cur,y,w,'crumble'); cur+=w+rand(46,62); y=clamp(y-rand(26,34),300,410); }
+        platC(level,cur,y,64,'plat'); cur+=64;
+        const gx=cur+rand(70,94), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        addSpikeSeg(level,gx+gl*0.5,58);
+        level.nextX=ge; return ge;
+    }
+    function modGapChain(level,x0,tier){
+        let cur=x0+rand(102,122), m=hardMul(level,tier);
+        const n=clamp(4+Math.floor(tier*0.35),4,5);
+        for(let i=0;i<n;i++){
+            const gl=rand(140,190), gx=cur, ge=gx+gl;
+            pushGroundSeg(level,gx,ge); level.checkpoints.push({x:gx+24,y:GROUND_Y});
+            if(i<n-1){ if(Math.random()<0.7) addSpikeSeg(level,gx+gl*0.55,44); addCoinSeg(level,gx+gl*0.55,366); }
+            cur=ge+rand(94,116);
+        }
+        const gx=cur, gl=rand(340,440)+tier*14, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.58,Math.min(160,gl*0.4),rand(1.5,1.9)*m,436);
+        level.nextX=ge; return ge;
+    }
+    function modTowerShort(level,x0,tier){
+        const n=clamp(5+Math.floor(tier*0.4),5,7), w=clamp(46-Math.floor(tier*1.4),36,46), step=22, amp=54, m=hardMul(level,tier);
+        let c=x0+110; const cs=[c];
+        for(let i=1;i<n;i++){ if(i%2===1) c-=(2*amp-step); else c+=(step+2*amp); cs.push(c); }
+        const dy=Math.min(44,Math.floor((402-140)/Math.max(1,n-1)));
+        for(let i=0;i<n;i++){ platC(level,cs[i]-w/2,402-i*dy,w,(tier>=4&&i===n-1)?'crumble':'plat'); if(i===Math.floor(n/2)) level._spots.push([cs[i],402-i*dy-38]); }
+        const gx=cs[n-1]+136, gl=rand(360,480)+tier*16, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.6,Math.min(150,gl*0.38),rand(1.6,2.0)*m,436);
+        level.nextX=ge; return ge;
+    }
+    function modIceCorridor(level,x0,tier){
+        const gx=x0+rand(108,132), gl=rand(820,960)+tier*26, ge=landGround(level,gx,gl,tier), m=hardMul(level,tier);
+        const sx=gx+gl*0.36, sw=clamp(120+tier*14,140,210);
+        addSpikeSeg(level,sx,sw);
+        platC(level,sx-20,396,58,'plat'); platC(level,sx+sw/2-26,372,56,'plat'); platC(level,sx+sw-34,400,58,'plat');
+        sawV(level,sx+sw+110,rand(250,290),428,rand(1.9,2.4)*m);
+        sawV(level,sx+sw+260,rand(250,290),428,rand(1.9,2.4)*m);
+        addCoinSeg(level,sx+sw/2-26,336);
+        level._spots.push([gx+Math.min(gl-70,170),404]);
+        level.nextX=ge; return ge;
+    }
+    function modSawSnake(level,x0,tier){
+        const gx=x0+rand(110,134), gl=rand(900,1060)+tier*30, ge=landGround(level,gx,gl,tier);
+        const n=clamp(4+Math.floor(tier*0.5),4,6), left=gx+180, right=ge-215, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n), range=Math.min(170,span/n*0.95);
+            sawH(level,hx,range,rand(1.55,2.0)*m, (i%2===0)?436:426);
+            if(i%2===1) addSpikeSeg(level,hx-range*0.5-18,44);
+            addCoinSeg(level,hx,372);
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modPrecision(level,x0,tier){
+        let cur=x0+rand(106,128), y=404, m=hardMul(level,tier);
+        const seq=['plat','crumble','plat','crumble','plat'], w=clamp(50-Math.floor(tier*1.2),36,50);
+        for(let i=0;i<seq.length;i++){
+            platC(level,cur,y,w,seq[i]);
+            if(i%2===1) sawH(level,cur-rand(34,48),Math.min(100,112),rand(1.7,2.1)*m,430);
+            cur+=w+rand(58,74); y=clamp(y+(i%2===0?-rand(24,34):rand(20,30)),350,410);
+        }
+        const gx=cur+rand(68,90), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.56,Math.min(150,gl*0.38),rand(1.6,2.0)*m,436);
+        level.nextX=ge; return ge;
+    }
+    function modDoubleWall(level,x0,tier){
+        const gx=x0+rand(112,136), gl=rand(300,380), ge=landGround(level,gx,gl,tier);
+        let cursor=placeWallPuzzle(level,ge,tier);
+        cursor=placeWallPuzzle(level,cursor,tier);
+        level.nextX=cursor; return cursor;
+    }
+    function modSprint(level,x0,tier){
+        const gx=x0+rand(108,132), gl=rand(1000,1180)+tier*30, ge=landGround(level,gx,gl,tier);
+        const n=clamp(5+Math.floor(tier*0.55),5,8), left=gx+185, right=ge-220, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n);
+            if(i%2===0){ addSpikeSeg(level,hx,clamp(46+tier*7,50,84)); addCoinSeg(level,hx,366); }
+            else { sawH(level,hx,Math.min(150,span/n*0.8),rand(1.7,2.2)*m,436); addCoinSeg(level,hx,372); }
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modSkyBridge(level,x0,tier){
+        let cur=x0+rand(106,128), y=400;
+        const n=clamp(5+Math.floor(tier*0.45),5,7), w=clamp(64-Math.floor(tier*1.5),48,64);
+        for(let i=0;i<n;i++){ platC(level,cur,y,w,(i===2&&tier>=4)?'crumble':'plat'); cur+=w+rand(66,84); y=clamp(y+rand(-44,40),322,412); }
+        const gx=cur+rand(60,78), gl=rand(320,440)+tier*14, ge=landGround(level,gx,gl,tier);
+        addSpikeSeg(level,gx+gl*0.5,56); addCoinSeg(level,gx+gl*0.5,366);
+        level.nextX=ge; return ge;
+    }
+    function modHurdles(level,x0,tier){
+        const gx=x0+rand(110,134), gl=rand(820,980)+tier*26, ge=landGround(level,gx,gl,tier);
+        const n=clamp(4+Math.floor(tier*0.5),4,6), left=gx+170, right=ge-200, span=right-left, m=hardMul(level,tier);
+        for(let i=0;i<n;i++){
+            const hx=left+span*((i+0.5)/n), wy=clamp(404+tier*3,404,420);
+            level.plats.push({x:hx,y:wy,w:24,h:GROUND_Y+24-wy,kind:'wall',timer:0.55,gone:false});
+            addCoinSeg(level,hx+12,wy-42);
+            if(i%2===0) sawV(level,hx+span/n*0.5,rand(240,280),424,rand(1.8,2.3)*m);
+        }
+        level._spots.push([rand(gx+120,ge-120),404]);
+        level.nextX=ge; return ge;
+    }
+    function modPitHops(level,x0,tier){
+        let cur=x0+rand(106,128), m=hardMul(level,tier);
+        const n=clamp(3+Math.floor(tier*0.4),3,5);
+        for(let i=0;i<n;i++){
+            const w=rand(88,108), gap=rand(72,92);
+            platC(level,cur,408,w,(tier>=4&&i===n-1)?'crumble':'plat');
+            if(i<n-1) sawV(level,cur+w+gap*0.5,rand(260,300),430,rand(2.0,2.5)*m);
+            cur+=w+gap;
+        }
+        const gx=cur+rand(54,70), gl=rand(340,460)+tier*16, ge=landGround(level,gx,gl,tier);
+        sawH(level,gx+gl*0.6,Math.min(140,gl*0.34),rand(1.6,2.0)*m,436);
+        level.nextX=ge; return ge;
+    }
+    const ENDLESS_MODS={
+        ground:addGroundChunk, crumble:addCrumbleChunk, ice:addIceChunk, gd:addGdChunk, wall:addWallChunk, corridor:addCorridorChunk, long:addLongChunk,
+        stairs:modStairs, stepping:modStepping, zigzag:modZigzag, window:modWindow, twinsaw:modTwinSaw, broken:modBrokenBridge, icegarden:modIceGarden,
+        spikebridge:modSpikeBridge, pendulum:modPendulum, islands:modIslands, climb:modClimb, dropdown:modDropDown, slalom:modSlalom, spikefield:modSpikeField,
+        tunnel:modTunnel, crumbstairs:modCrumbleStairs, gapchain:modGapChain, towershort:modTowerShort, icecorridor:modIceCorridor, sawsnake:modSawSnake,
+        precision:modPrecision, doublewall:modDoubleWall, sprint:modSprint, skybridge:modSkyBridge, hurdles:modHurdles, pithops:modPitHops
+    };
     function pruneEndless(level){
         const cpX=level.checkpoints[cpIdx]?level.checkpoints[cpIdx].x:0;
         const cut=Math.min(camX-1200, cpX-700);
@@ -10298,6 +10606,7 @@ const RunnerGame = (() => {
     function resetRun(){
         level=(gameMode==='endless') ? buildEndlessLevel() : buildLevel();
         creative=creativePref();
+        hellTheme=false; hellIntro=0; hellT=0; if(level) level.hell=false;
         elapsed=0; deaths=0; hp=3; finished=false; savedLocal=false; savedGlobal=false; aiReason='';
         endlessNewBest=false; endlessMaxDist=0; lastEndlessBreakdown=null;
         jumpHeld=false; jumpBuf=0; coyote=0; shake=0; flash=0; particles=[]; keys={};
@@ -10449,6 +10758,14 @@ const RunnerGame = (() => {
         }
         if(bannerLife>0) bannerLife=Math.max(0, bannerLife-dt);
         if(magnetT>0) magnetT=Math.max(0, magnetT-dt);
+        if(hellIntro>0) hellIntro=Math.max(0, hellIntro-dt);
+        if(hellTheme) hellT+=dt;
+        if(gameMode==='endless' && !hellTheme && elapsed>=HELL_AT){
+            hellTheme=true; hellT=0; hellIntro=3.6; level.hell=true;
+            shake=Math.max(shake,18); flash=1;
+            bannerText='🔥 HÖLLENWEIHNACHT 🔥'; bannerLife=3.2;
+            burst(player.x,player.y-16,'#ff7a1a',34); burst(player.x,player.y-26,'#ffd166',18);
+        }
         if(flash>0) flash=Math.max(0,flash-dt*2.4);
         if(shake>0) shake=Math.max(0,shake-dt*42);
         if(comboTimer>0){ comboTimer-=dt; if(comboTimer<=0 && combo>0) combo=0; }
@@ -10622,6 +10939,18 @@ const RunnerGame = (() => {
             x.fillStyle='#8cb7e2'; for(let i=0;i<5;i++) x.fillRect((i*15+2)%26,(i*9+10)%24,7,2);
             x.fillStyle='rgba(255,255,255,.55)'; x.fillRect(2,2,12,2); x.fillRect(20,4,8,2);
         });
+        hellGroundPat=mk(x=>{
+            x.fillStyle='#200b0d'; x.fillRect(0,0,32,32);
+            x.fillStyle='#3a1012'; for(let i=0;i<8;i++) x.fillRect((i*13+3)%29,(i*17+5)%29,5,3);
+            x.fillStyle='#ff5a1a'; for(let i=0;i<4;i++) x.fillRect((i*17+5)%29,(i*13+7)%29,6,2);
+            x.fillStyle='rgba(255,120,40,.35)'; for(let i=0;i<4;i++) x.fillRect((i*9+2)%29,(i*23+4)%29,3,2);
+        });
+        hellIcePat=mk(x=>{
+            x.fillStyle='#2a1216'; x.fillRect(0,0,32,32);
+            x.fillStyle='#41181b'; x.fillRect(0,0,32,7);
+            x.fillStyle='#ff7a1a'; for(let i=0;i<4;i++) x.fillRect((i*15+2)%26,(i*9+10)%24,7,2);
+            x.fillStyle='rgba(255,180,90,.5)'; x.fillRect(2,2,12,2); x.fillRect(20,4,8,2);
+        });
     }
     function drawSantaSleigh(c, t, vw){
         const span=vw+520;
@@ -10651,8 +10980,147 @@ const RunnerGame = (() => {
             c.fillStyle='#f2c18b'; c.fillRect(rx+18,ry-5,2,1);
         }
     }
+    /* ---------- Höllenweihnacht-Theme (Endlos ab 100 s) ---------- */
+    function drawHellSanta(c,t,vw){
+        const span=vw+520;
+        const sx=((t*SANTA_SPEED)%span)-260;
+        const sy=64+Math.sin(t*1.8)*7;
+        const x=Math.round(sx), y=Math.round(sy);
+        for(let i=0;i<8;i++){
+            const k=i/8; c.globalAlpha=1-k;
+            c.fillStyle=i%2?'#ffb347':'#ff5a1a';
+            c.fillRect(x-10-i*12, y+16+((i*5)%7)+Math.sin(t*8+i)*2, 3, 3);
+        }
+        c.globalAlpha=1;
+        c.fillStyle='#1a0a0a'; c.fillRect(x-6,y+26,44,3); c.fillRect(x-6,y+20,3,8); c.fillRect(x+33,y+18,3,10);
+        c.fillStyle='#5a0d0d'; c.fillRect(x,y+12,36,12); c.fillRect(x+4,y+8,26,5);
+        c.fillStyle='#ff7a1a'; c.fillRect(x+2,y+14,32,3);
+        c.fillStyle='#3a0a0a'; c.fillRect(x+2,y+6,8,7); c.fillStyle='#ffd166'; c.fillRect(x+5,y+6,2,7); c.fillRect(x+2,y+8,8,2);
+        c.fillStyle='#2a0808'; c.fillRect(x+12,y+4,7,8); c.fillStyle='#ff9f43'; c.fillRect(x+15,y+4,2,8);
+        c.fillStyle='#5a0d0d'; c.fillRect(x+22,y+2,10,12);
+        c.fillStyle='#ffb347'; c.fillRect(x+22,y+12,10,3);
+        c.fillStyle='#7a1f1f'; c.fillRect(x+24,y-4,6,7);
+        c.fillStyle='#ffd166'; c.fillRect(x+25,y-1,2,2); c.fillRect(x+28,y-1,2,2);
+        c.fillStyle='#2a0606'; c.fillRect(x+23,y-9,9,5); c.fillRect(x+29,y-8,6,3); c.fillRect(x+22,y-11,3,3); c.fillRect(x+30,y-12,3,4);
+        c.fillStyle='#ff7a1a'; c.fillRect(x+22,y-5,11,2);
+        c.strokeStyle='#5a1a0a'; c.lineWidth=1; c.beginPath(); c.moveTo(x+36,y+18); c.lineTo(x+58,y+18); c.stroke();
+        for(let k=0;k<2;k++){
+            const rx=x+60+k*30, ry=y+12+Math.sin(t*6+k)*2;
+            c.fillStyle='#2a1410'; c.fillRect(rx,ry,18,10); c.fillRect(rx+12,ry-8,7,9);
+            c.fillStyle='#1a0c08'; c.fillRect(rx+2,ry+10,3,10+(k===0?Math.sin(t*10)*4:0)); c.fillRect(rx+12,ry+10,3,10-(k===0?Math.sin(t*10)*4:0));
+            c.fillStyle='#3b1a10'; c.fillRect(rx+15,ry-16,2,8); c.fillRect(rx+11,ry-14,2,7); c.fillRect(rx+19,ry-14,2,7);
+            c.fillStyle='#ff3b1f'; c.fillRect(rx+18,ry-5,3,3); c.fillRect(rx+10,ry-5,3,3);
+        }
+    }
+    function drawHellSky(c, cx, t){
+        const vw=viewW;
+        if(!hellGrad){
+            hellGrad=c.createLinearGradient(0,0,0,VH);
+            hellGrad.addColorStop(0,'#070103'); hellGrad.addColorStop(.3,'#27040a'); hellGrad.addColorStop(.58,'#6d0c0a');
+            hellGrad.addColorStop(.8,'#c2390d'); hellGrad.addColorStop(1,'#ffb03a');
+        }
+        c.fillStyle=hellGrad; c.fillRect(0,0,vw+2,VH);
+        for(const s of stars){
+            const a=0.25+0.45*Math.sin(t*s.sp*1.7+s.tw);
+            c.fillStyle=`rgba(255,${150+((s.s*40)|0)},60,${a.toFixed(2)})`;
+            c.fillRect(s.x,s.y,s.s,s.s);
+        }
+        /* Blutsonne mit Feuer-Korona */
+        const mx=vw-118, my=86, pulse=0.5+0.5*Math.sin(t*2.2);
+        const g=c.createRadialGradient(mx,my,18,mx,my,130);
+        g.addColorStop(0,'rgba(255,170,60,.55)'); g.addColorStop(.4,'rgba(255,80,20,.28)'); g.addColorStop(1,'rgba(120,10,4,0)');
+        c.fillStyle=g; c.beginPath(); c.arc(mx,my,130,0,Math.PI*2); c.fill();
+        c.fillStyle='#ff3b1f'; c.beginPath(); c.arc(mx,my,34+pulse*2,0,Math.PI*2); c.fill();
+        c.fillStyle='#ff7a1a'; c.beginPath(); c.arc(mx-6,my-6,20,0,Math.PI*2); c.fill();
+        c.fillStyle='#160204'; c.beginPath(); c.arc(mx-9,my-8,7,0,Math.PI*2); c.fill(); c.beginPath(); c.arc(mx+11,my+9,9,0,Math.PI*2); c.fill(); c.beginPath(); c.arc(mx+4,my-15,4,0,Math.PI*2); c.fill();
+        for(let k=0;k<10;k++){
+            const a=k/10*Math.PI*2+t*0.7, r1=38+pulse*5, r2=r1+10+Math.sin(t*7+k)*7;
+            c.strokeStyle='rgba(255,150,50,.55)'; c.lineWidth=2;
+            c.beginPath(); c.moveTo(mx+Math.cos(a)*r1,my+Math.sin(a)*r1*.9); c.lineTo(mx+Math.cos(a)*r2,my+Math.sin(a)*r2*.9); c.stroke();
+        }
+        /* Blitze */
+        const lf=Math.pow(Math.max(0,Math.sin(t*0.83+1.7)),22);
+        if(lf>0.08){
+            c.fillStyle=`rgba(255,220,180,${(lf*0.22).toFixed(3)})`; c.fillRect(0,0,vw,VH);
+            const bx=(Math.floor(t*0.83+1.7)%2===0)? vw*0.24 : vw*0.72;
+            c.strokeStyle=`rgba(255,236,200,${(0.55+lf*0.45).toFixed(2)})`; c.lineWidth=3; c.beginPath();
+            let px=bx, py=0; c.moveTo(px,py);
+            for(let k=0;k<8;k++){ px+=Math.sin(k*2.3+t*9)*26; py+=26; c.lineTo(px,py); }
+            c.stroke();
+        }
+        /* Feuerwand am Horizont */
+        const fw=(speed,amp,col,base,alpha)=>{
+            c.save(); c.globalAlpha=alpha; c.fillStyle=col; c.beginPath(); c.moveTo(0,VH);
+            for(let x=0;x<=vw;x+=22){ const y=base+Math.sin(x*.03+t*speed)*amp+Math.sin(x*.071-t*speed*1.7)*amp*.6; c.lineTo(x,y); }
+            c.lineTo(vw,VH); c.closePath(); c.fill(); c.restore();
+        };
+        fw(1.4,10,'#5a0a08',255,0.85); fw(2.1,14,'#8a120a',290,0.85); fw(3.0,18,'#c23a0d',340,0.75); fw(4.2,16,'#ff7a1a',392,0.55);
+        /* Glut-Sprudeln über der Feuerlinie */
+        for(let i=0;i<42;i++){
+            const seed=i*137.5, sp=26+((i*29)%38);
+            const y=VH-((t*sp+seed)%(VH+60));
+            const x=((seed*3.7 + Math.sin(t*(1+i%3)+i)*16 - cx*.12)%(vw+30)+(vw+30))%(vw+30)-15;
+            const a=0.35+0.45*Math.sin(t*6+i);
+            c.fillStyle=`rgba(255,${120+(i%4)*30},40,${Math.max(0.1,a).toFixed(2)})`;
+            const sz=(i%5===0)?3:2; c.fillRect(x,y,sz,sz);
+        }
+        /* Zerrissene schwarze Berge mit Lavaadern */
+        for(let i=-1;i<4;i++){
+            const bx=i*420-((cx*.18)%420);
+            c.fillStyle='#160406';
+            c.beginPath(); c.moveTo(bx-40,470); c.lineTo(bx+80,306); c.lineTo(bx+200,470); c.closePath(); c.fill();
+            c.strokeStyle='rgba(255,110,30,.8)'; c.lineWidth=2;
+            c.beginPath(); c.moveTo(bx+80,306); c.lineTo(bx+70,352); c.lineTo(bx+92,392); c.lineTo(bx+78,444); c.stroke();
+        }
+        for(let i=-1;i<5;i++){
+            const bx=i*360-((cx*.34)%360);
+            c.fillStyle='#240709';
+            c.beginPath(); c.moveTo(bx-60,485); c.lineTo(bx+60,372); c.lineTo(bx+180,485); c.closePath(); c.fill();
+            c.strokeStyle='rgba(255,90,24,.65)'; c.lineWidth=2; c.beginPath(); c.moveTo(bx+60,372); c.lineTo(bx+54,410); c.lineTo(bx+72,440); c.stroke();
+        }
+        /* Glühende Lava am Bodenrand */
+        c.fillStyle='rgba(255,90,20,.35)'; c.fillRect(0,VH-30,vw+2,30);
+        c.fillStyle='rgba(255,200,80,.25)';
+        for(let x=0;x<vw;x+=60){ const h=6+Math.sin(x*.05+t*3)*4; c.fillRect(x,VH-30,34,h); }
+        drawHellSanta(c, t, vw);
+        /* Verkohlte Tannen mit Glut */
+        for(let i=0;i<16;i++){
+            const x=(i*230+50)-cx*.5;
+            if(x<-70 || x>vw+70) continue;
+            const base=470;
+            c.fillStyle='#120808'; c.fillRect(x-4,base-18,8,22);
+            for(let k=0;k<3;k++){
+                const yT=base-18-k*24, wT=44-k*10, hT=36;
+                c.fillStyle=k===0?'#170a0b':k===1?'#1e0c0d':'#261011';
+                c.beginPath(); c.moveTo(x,yT-hT); c.lineTo(x+wT,yT); c.lineTo(x-wT,yT); c.closePath(); c.fill();
+            }
+            c.fillStyle='#ff7a1a'; c.fillRect(x-2,base-106,4,4);
+            c.fillStyle='rgba(255,90,20,.75)';
+            for(let k=0;k<5;k++){ const lx=x+Math.sin(i*1.7+k*2.1)*(22-k*2), ly=base-28-k*13; c.fillRect(lx,ly,3,3); }
+        }
+        /* Feuer-Meteore */
+        for(let i=0;i<3;i++){
+            const p=((t*0.19 + i*0.37)%1);
+            const mxp=vw*1.1 - p*vw*1.45, myp=20+i*52+p*250;
+            for(let k=0;k<6;k++){
+                c.globalAlpha=(1-k/6)*0.8*(1-p*0.6);
+                c.fillStyle=k<2?'#ffd166':'#ff5a1a';
+                c.beginPath(); c.arc(mxp+k*13, myp-k*6, 5-k*0.6, 0, Math.PI*2); c.fill();
+            }
+            c.globalAlpha=1;
+        }
+        /* Aschenflug */
+        for(const f of flakes){
+            if(f.layer>=.65) continue;
+            const x=((f.x + t*f.vx*0.6 - cx*.08)%(vw+20)+(vw+20))%(vw+20)-10;
+            const y=((f.y + t*f.vy*0.55)%(VH+20))-10;
+            c.fillStyle=`rgba(255,${150+(f.layer*60)|0},70,${(0.2+f.layer*0.4).toFixed(2)})`;
+            c.fillRect(x,y,f.r-1,f.r-1);
+        }
+    }
     function drawSky(c, cx, t){
         const vw=viewW;
+        if(hellTheme){ drawHellSky(c, cx, t); return; }
         if(!skyGrad){
             skyGrad=c.createLinearGradient(0,0,0,VH);
             skyGrad.addColorStop(0,'#07112b'); skyGrad.addColorStop(.45,'#142b5e'); skyGrad.addColorStop(.78,'#3b5f9e'); skyGrad.addColorStop(1,'#a8c2e8');
@@ -10825,44 +11293,46 @@ const RunnerGame = (() => {
         // Beine mit Laufanimation (in der Luft angezogen)
         const air=baseY<GROUND_Y-2;
         const legA=air?3:Math.sin(t*10)*5;
-        c.fillStyle='#1f5e28'; c.fillRect(x-18,baseY-24+legA,14,24); c.fillRect(x+4,baseY-24-legA,14,24);
-        c.fillStyle='#163b1d'; c.fillRect(x-23,baseY-6+legA,20,6); c.fillRect(x+3,baseY-6-legA,20,6);
-        // Großer grüner Körper (gestapelte Fell-Rechtecke)
-        const bodyCols=['#2f7d32','#2f7d32','#358a38','#358a38','#2f7d32','#2a6e2d','#245f28'];
+        const HL=hellTheme;
+        c.fillStyle=HL?'#4a1414':'#1f5e28'; c.fillRect(x-18,baseY-24+legA,14,24); c.fillRect(x+4,baseY-24-legA,14,24);
+        c.fillStyle=HL?'#2a0a0a':'#163b1d'; c.fillRect(x-23,baseY-6+legA,20,6); c.fillRect(x+3,baseY-6-legA,20,6);
+        // Großer Körper (gestapelte Fell-Rechtecke; in der Hölle verkohlt mit Glutadern)
+        const bodyCols=HL?['#5a1414','#6b1717','#8a1f14','#7a1a13','#6b1717','#571212','#451010']:['#2f7d32','#2f7d32','#358a38','#358a38','#2f7d32','#2a6e2d','#245f28'];
         const widths=[30,38,46,52,54,50,42];
         for(let i=0;i<widths.length;i++){
             const y=baseY-22-i*11+bob*0.3;
             c.fillStyle=bodyCols[i]; c.fillRect(x-widths[i]/2, y-11, widths[i], 12);
+            if(HL && i%2===0){ c.fillStyle='rgba(255,120,40,.55)'; c.fillRect(x-widths[i]/2+5, y-5, widths[i]-10, 2); }
         }
-        c.fillStyle='#4c9b4b'; c.beginPath(); c.ellipse(x-2,baseY-48+bob*.3,17,22,0,0,Math.PI*2); c.fill();
+        c.fillStyle=HL?'#7a1a14':'#4c9b4b'; c.beginPath(); c.ellipse(x-2,baseY-48+bob*.3,17,22,0,0,Math.PI*2); c.fill();
         // Greifende Arme nach rechts
         const reach=Math.sin(t*8)*4;
-        c.fillStyle='#2a6e2d';
+        c.fillStyle=HL?'#4a1111':'#2a6e2d';
         c.fillRect(x+16, baseY-62+bob*.3, 30+reach, 12);
         c.fillRect(x+16, baseY-44+bob*.3, 24-reach*.5, 10);
-        c.fillStyle='#e8f0d8';
+        c.fillStyle=HL?'#ffb347':'#e8f0d8';
         for(let k=0;k<3;k++){ c.fillRect(x+44+reach+k*5, baseY-64+bob*.3, 3, 7); c.fillRect(x+40-reach*.5+k*5, baseY-46+bob*.3, 3, 6); }
         // Kopf
         const hx=x+10, hy=baseY-96+bob*.5;
-        c.fillStyle='#2f7d32'; c.beginPath(); c.ellipse(hx,hy,25,22,0,0,Math.PI*2); c.fill();
+        c.fillStyle=HL?'#6b1717':'#2f7d32'; c.beginPath(); c.ellipse(hx,hy,25,22,0,0,Math.PI*2); c.fill();
         c.beginPath(); c.moveTo(hx-22,hy-8); c.lineTo(hx-32,hy-26); c.lineTo(hx-10,hy-18); c.closePath(); c.fill();
         c.beginPath(); c.moveTo(hx+18,hy-12); c.lineTo(hx+30,hy-28); c.lineTo(hx+8,hy-20); c.closePath(); c.fill();
-        c.fillStyle='#4c9b4b'; c.beginPath(); c.ellipse(hx+6,hy+2,16,14,0,0,Math.PI*2); c.fill();
-        // Leuchtende Augen (gelb, bei Nähe rot)
-        const eyeCol=close?'#ff4d4d':'#ffe066';
+        c.fillStyle=HL?'#8a2418':'#4c9b4b'; c.beginPath(); c.ellipse(hx+6,hy+2,16,14,0,0,Math.PI*2); c.fill();
+        // Leuchtende Augen (gelb, bei Nähe rot; in der Hölle glühend orange)
+        const eyeCol=HL?'#ffb347':(close?'#ff4d4d':'#ffe066');
         c.fillStyle=eyeCol; c.fillRect(hx+2,hy-6,8,7); c.fillRect(hx+16,hy-6,8,7);
         c.fillStyle='#1a1a1a'; c.fillRect(hx+6,hy-4,3,4); c.fillRect(hx+20,hy-4,3,4);
         // Grinsen mit Zähnen
         c.fillStyle='#0e2a14'; c.beginPath(); c.ellipse(hx+12,hy+8,12,5,0,0,Math.PI); c.fill();
         c.fillStyle='#f8fafc'; for(let k=0;k<4;k++) c.fillRect(hx+3+k*6,hy+8,4,4);
-        // Weihnachtsmütze schief
-        c.fillStyle='#e03131';
+        // Weihnachtsmütze schief (in der Hölle dunkel mit Glutbommel)
+        c.fillStyle=HL?'#3a0d0d':'#e03131';
         c.beginPath(); c.moveTo(hx-18,hy-16); c.lineTo(hx+6,hy-38); c.lineTo(hx+22,hy-22); c.lineTo(hx+8,hy-16); c.closePath(); c.fill();
-        c.fillStyle='#f8fafc'; c.fillRect(hx-20,hy-22,34,7); c.beginPath(); c.arc(hx+6,hy-40,5,0,Math.PI*2); c.fill();
+        c.fillStyle=HL?'#ffb347':'#f8fafc'; c.fillRect(hx-20,hy-22,34,7); c.beginPath(); c.arc(hx+6,hy-40,5,0,Math.PI*2); c.fill();
         // Roter Schal
-        c.fillStyle='#c92a2a'; c.fillRect(x-18, baseY-72+bob*.3, 38, 8); c.fillRect(x-22, baseY-70+bob*.3, 8, 24);
+        c.fillStyle=HL?'#241010':'#c92a2a'; c.fillRect(x-18, baseY-72+bob*.3, 38, 8); c.fillRect(x-22, baseY-70+bob*.3, 8, 24);
         if(close){
-            c.fillStyle='rgba(255,70,70,'+(0.10+0.06*Math.sin(t*9)).toFixed(2)+')';
+            c.fillStyle=HL?('rgba(255,90,20,'+(0.14+0.08*Math.sin(t*9)).toFixed(2)+')'):('rgba(255,70,70,'+(0.10+0.06*Math.sin(t*9)).toFixed(2)+')');
             c.beginPath(); c.arc(hx+4,hy,54,0,Math.PI*2); c.fill();
         }
     }
@@ -10871,83 +11341,94 @@ const RunnerGame = (() => {
         const left=camX-80, right=camX+viewW+80;
         for(const d of level.decor){
             if(d.x<left-60 || d.x>right+60) continue;
+            const H=hellTheme;
             if(d.type==='tree'){
-                c.fillStyle='#3b2a20'; c.fillRect(d.x-3,d.y-24,6,24);
-                c.fillStyle='#14532d';
+                c.fillStyle=H?'#120808':'#3b2a20'; c.fillRect(d.x-3,d.y-24,6,24);
+                c.fillStyle=H?'#1e0c0d':'#14532d';
                 c.beginPath(); c.moveTo(d.x,d.y-64); c.lineTo(d.x+22,d.y-28); c.lineTo(d.x-22,d.y-28); c.closePath(); c.fill();
                 c.beginPath(); c.moveTo(d.x,d.y-52); c.lineTo(d.x+17,d.y-36); c.lineTo(d.x-17,d.y-36); c.closePath(); c.fill();
-                c.fillStyle='#eaf4ff';
+                c.fillStyle=H?'#ff8a3a':'#eaf4ff';
                 c.beginPath(); c.moveTo(d.x,d.y-64); c.lineTo(d.x+12,d.y-44); c.lineTo(d.x+4,d.y-47); c.lineTo(d.x-5,d.y-44); c.lineTo(d.x-12,d.y-44); c.closePath(); c.fill();
-                c.fillStyle='#ffd166'; c.fillRect(d.x-2,d.y-69,4,4);
-                c.fillStyle='#ff5a5a'; c.fillRect(d.x-12,d.y-40,3,3); c.fillStyle='#7fd4ff'; c.fillRect(d.x+9,d.y-36,3,3);
+                c.fillStyle=H?'#ff5a1a':'#ffd166'; c.fillRect(d.x-2,d.y-69,4,4);
+                c.fillStyle='#ff5a5a'; c.fillRect(d.x-12,d.y-40,3,3); c.fillStyle=H?'#ffb347':'#7fd4ff'; c.fillRect(d.x+9,d.y-36,3,3);
             } else if(d.type==='gift'){
-                const col=((d.x/190)|0)%3===0?'#c92a2a':((d.x/190)|0)%3===1?'#2f9e44':'#1971c2';
+                const col=H?'#3a0d0d':(((d.x/190)|0)%3===0?'#c92a2a':((d.x/190)|0)%3===1?'#2f9e44':'#1971c2');
                 c.fillStyle=col; c.fillRect(d.x-11,d.y-18,22,18);
-                c.fillStyle='#ffd166'; c.fillRect(d.x-2,d.y-18,4,18); c.fillRect(d.x-11,d.y-11,22,3);
-                c.fillStyle='#ffe08a'; c.fillRect(d.x-5,d.y-24,10,6);
-                c.fillStyle='#eaf4ff'; c.fillRect(d.x-12,d.y-20,24,3);
+                c.fillStyle=H?'#ff7a1a':'#ffd166'; c.fillRect(d.x-2,d.y-18,4,18); c.fillRect(d.x-11,d.y-11,22,3);
+                c.fillStyle=H?'#ffb347':'#ffe08a'; c.fillRect(d.x-5,d.y-24,10,6);
+                c.fillStyle=H?'#5a1c1c':'#eaf4ff'; c.fillRect(d.x-12,d.y-20,24,3);
             } else if(d.type==='snow'){
-                c.fillStyle='#e8f2ff'; c.beginPath(); c.ellipse(d.x,d.y,26,9,0,Math.PI,0); c.fill();
-                c.fillStyle='#ffffff'; c.beginPath(); c.ellipse(d.x-3,d.y,20,6,0,Math.PI,0); c.fill();
+                c.fillStyle=H?'#3a2426':'#e8f2ff'; c.beginPath(); c.ellipse(d.x,d.y,26,9,0,Math.PI,0); c.fill();
+                c.fillStyle=H?'#4a2c2c':'#ffffff'; c.beginPath(); c.ellipse(d.x-3,d.y,20,6,0,Math.PI,0); c.fill();
             } else if(d.type==='lamp'){
-                c.fillStyle='#2b2f3a'; c.fillRect(d.x-1,d.y-58,3,58);
-                c.fillStyle='rgba(255,225,150,.16)'; c.beginPath(); c.arc(d.x+1,d.y-61,24,0,Math.PI*2); c.fill();
-                c.fillStyle='#ffe6a3'; c.fillRect(d.x-6,d.y-66,14,10);
-                c.fillStyle='#eaf4ff'; c.fillRect(d.x-7,d.y-68,16,3);
+                if(H){
+                    c.fillStyle='#1a0c0a'; c.fillRect(d.x-1,d.y-58,3,58);
+                    c.fillStyle='rgba(255,120,40,.22)'; c.beginPath(); c.arc(d.x+1,d.y-64,28,0,Math.PI*2); c.fill();
+                    const fl=Math.sin(t*12+d.x)*3;
+                    c.fillStyle='#ff5a1a'; c.beginPath(); c.moveTo(d.x-8,d.y-58); c.lineTo(d.x+1,d.y-82+fl); c.lineTo(d.x+10,d.y-58); c.closePath(); c.fill();
+                    c.fillStyle='#ffd166'; c.beginPath(); c.moveTo(d.x-4,d.y-58); c.lineTo(d.x+1,d.y-72+fl*.5); c.lineTo(d.x+6,d.y-58); c.closePath(); c.fill();
+                    c.fillStyle='#2a0d0b'; c.fillRect(d.x-9,d.y-58,20,4);
+                } else {
+                    c.fillStyle='#2b2f3a'; c.fillRect(d.x-1,d.y-58,3,58);
+                    c.fillStyle='rgba(255,225,150,.16)'; c.beginPath(); c.arc(d.x+1,d.y-61,24,0,Math.PI*2); c.fill();
+                    c.fillStyle='#ffe6a3'; c.fillRect(d.x-6,d.y-66,14,10);
+                    c.fillStyle='#eaf4ff'; c.fillRect(d.x-7,d.y-68,16,3);
+                }
             }
         }
         for(const pl of level.plats){
             if(pl.x+pl.w<left || pl.x>right) continue;
+            const H=hellTheme;
             if(pl.kind==='ground'){
-                c.fillStyle=groundPat||'#22314d'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
-                c.fillStyle='#eaf4ff'; c.fillRect(pl.x,pl.y,pl.w,9);
-                c.fillStyle='#ffffff'; c.fillRect(pl.x,pl.y,pl.w,3);
-                c.fillStyle='#bcd7f5'; c.fillRect(pl.x,pl.y+9,pl.w,3);
-                c.fillStyle='rgba(8,16,32,.28)'; c.fillRect(pl.x,pl.y+pl.h-10,pl.w,10);
+                c.fillStyle=(H?(hellGroundPat||'#200b0d'):(groundPat||'#22314d')); c.fillRect(pl.x,pl.y,pl.w,pl.h);
+                c.fillStyle=H?'#3a1214':'#eaf4ff'; c.fillRect(pl.x,pl.y,pl.w,9);
+                c.fillStyle=H?'#ff7a1a':'#ffffff'; c.fillRect(pl.x,pl.y,pl.w,3);
+                c.fillStyle=H?'#ffb347':'#bcd7f5'; c.fillRect(pl.x,pl.y+9,pl.w,3);
+                c.fillStyle=H?'rgba(255,90,20,.20)':'rgba(8,16,32,.28)'; c.fillRect(pl.x,pl.y+pl.h-10,pl.w,10);
                 for(let x=pl.x+40; x<pl.x+pl.w-30; x+=150){
-                    c.fillStyle='#ffffff'; c.beginPath(); c.ellipse(x,pl.y-1,18,5,0,Math.PI,0); c.fill();
+                    c.fillStyle=H?'#4a1818':'#ffffff'; c.beginPath(); c.ellipse(x,pl.y-1,18,5,0,Math.PI,0); c.fill();
                 }
             } else if(pl.kind==='crumble'){
                 if(pl.gone) continue;
                 const shaky=(pl.timer!=null && pl.timer<0.32 && pl.timer>0)?Math.sin(t*55)*1.6:0;
                 c.save(); c.translate(shaky,0);
-                c.fillStyle='#cfe8ff'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
-                c.fillStyle='#ffffff'; c.fillRect(pl.x,pl.y,pl.w,4);
-                c.fillStyle='#7fa8d9'; c.fillRect(pl.x+pl.w*.28,pl.y+4,4,8); c.fillRect(pl.x+pl.w*.62,pl.y+3,4,9);
-                c.fillStyle='#9cc9f0';
+                c.fillStyle=H?'#2f1418':'#cfe8ff'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
+                c.fillStyle=H?'#ff7a1a':'#ffffff'; c.fillRect(pl.x,pl.y,pl.w,4);
+                c.fillStyle=H?'#ffb347':'#7fa8d9'; c.fillRect(pl.x+pl.w*.28,pl.y+4,4,8); c.fillRect(pl.x+pl.w*.62,pl.y+3,4,9);
+                c.fillStyle=H?'#ff5a1a':'#9cc9f0';
                 for(let x=pl.x+8;x<pl.x+pl.w-4;x+=18){ c.beginPath(); c.moveTo(x,pl.y+pl.h); c.lineTo(x+5,pl.y+pl.h); c.lineTo(x+2.5,pl.y+pl.h+8); c.closePath(); c.fill(); }
                 c.restore();
             } else if(pl.kind==='wall'){
-                c.fillStyle='#566174'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
+                c.fillStyle=H?'#2a1114':'#566174'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
                 for(let j=0;j<Math.ceil(pl.h/16);j++){
                     const yy=pl.y+j*16;
-                    c.fillStyle=j%2===0?'#6b768a':'#626d81'; c.fillRect(pl.x+1,yy+1,pl.w-2,14);
-                    c.fillStyle='rgba(16,24,40,.45)'; c.fillRect(pl.x,yy+14,pl.w,2);
+                    c.fillStyle=H?(j%2===0?'#3a171a':'#301316'):(j%2===0?'#6b768a':'#626d81'); c.fillRect(pl.x+1,yy+1,pl.w-2,14);
+                    c.fillStyle=H?'rgba(255,110,30,.35)':'rgba(16,24,40,.45)'; c.fillRect(pl.x,yy+14,pl.w,2);
                     if(j%2===0) c.fillRect(pl.x+pl.w/2-1,yy+1,2,14);
                 }
-                c.fillStyle='#eaf4ff'; c.fillRect(pl.x-2,pl.y-4,pl.w+4,7);
-                c.fillStyle='#ffffff'; c.fillRect(pl.x-2,pl.y-4,pl.w+4,2);
+                c.fillStyle=H?'#ff7a1a':'#eaf4ff'; c.fillRect(pl.x-2,pl.y-4,pl.w+4,7);
+                c.fillStyle=H?'#ffd166':'#ffffff'; c.fillRect(pl.x-2,pl.y-4,pl.w+4,2);
                 const wcx=pl.x+pl.w/2, wcy=pl.y+44;
-                c.strokeStyle='#14532d'; c.lineWidth=6; c.beginPath(); c.arc(wcx,wcy,12,0,Math.PI*2); c.stroke();
-                c.fillStyle='#ff5a5a'; c.fillRect(wcx-12,wcy-10,4,4); c.fillRect(wcx+8,wcy-8,4,4); c.fillRect(wcx-2,wcy+10,4,4);
-                c.fillStyle='#c92a2a'; c.fillRect(wcx-3,wcy+13,6,6);
+                c.strokeStyle=H?'#3a0d0d':'#14532d'; c.lineWidth=6; c.beginPath(); c.arc(wcx,wcy,12,0,Math.PI*2); c.stroke();
+                c.fillStyle=H?'#ffd166':'#ff5a5a'; c.fillRect(wcx-12,wcy-10,4,4); c.fillRect(wcx+8,wcy-8,4,4); c.fillRect(wcx-2,wcy+10,4,4);
+                c.fillStyle=H?'#ff5a1a':'#c92a2a'; c.fillRect(wcx-3,wcy+13,6,6);
                 c.lineWidth=1;
             } else {
-                c.fillStyle=icePat||'#a9cdef'; c.fillRect(pl.x,pl.y,pl.w,pl.h);
-                c.fillStyle='#ffffff'; c.fillRect(pl.x,pl.y-2,pl.w,4);
-                c.fillStyle='#9cc9f0';
+                c.fillStyle=(H?(hellIcePat||'#2a1216'):(icePat||'#a9cdef')); c.fillRect(pl.x,pl.y,pl.w,pl.h);
+                c.fillStyle=H?'#ff7a1a':'#ffffff'; c.fillRect(pl.x,pl.y-2,pl.w,4);
+                c.fillStyle=H?'#ff5a1a':'#9cc9f0';
                 for(let x=pl.x+8;x<pl.x+pl.w-4;x+=20){ c.beginPath(); c.moveTo(x,pl.y+pl.h); c.lineTo(x+5,pl.y+pl.h); c.lineTo(x+2.5,pl.y+pl.h+7); c.closePath(); c.fill(); }
             }
         }
         for(const coin of level.coins){
             if(coin.taken || coin.x<left-20 || coin.x>right+20) continue;
             const bob=Math.sin(t*3+coin.phase)*3, wob=Math.abs(Math.cos(t*4+coin.phase));
-            c.fillStyle='rgba(255,224,130,.22)'; c.beginPath(); c.arc(coin.x,coin.y+bob,15,0,Math.PI*2); c.fill();
+            c.fillStyle=hellTheme?'rgba(255,120,40,.30)':'rgba(255,224,130,.22)'; c.beginPath(); c.arc(coin.x,coin.y+bob,15,0,Math.PI*2); c.fill();
             c.beginPath(); c.arc(coin.x,coin.y+bob,8+wob*2,0,Math.PI*2);
-            c.fillStyle='#ffd166'; c.fill();
-            c.lineWidth=2; c.strokeStyle='#b8860b'; c.stroke();
-            c.fillStyle='#fff3c4'; c.fillRect(coin.x-3,coin.y+bob-4,3,3);
-            c.fillStyle='#e03131'; c.fillRect(coin.x-2,coin.y+bob-11,4,3);
+            c.fillStyle=hellTheme?'#ffb347':'#ffd166'; c.fill();
+            c.lineWidth=2; c.strokeStyle=hellTheme?'#7a1f0a':'#b8860b'; c.stroke();
+            c.fillStyle=hellTheme?'#ffe6a3':'#fff3c4'; c.fillRect(coin.x-3,coin.y+bob-4,3,3);
+            c.fillStyle=hellTheme?'#ff4d1a':'#e03131'; c.fillRect(coin.x-2,coin.y+bob-11,4,3);
         }
         for(const it of (level.powerups||[])){
             if(it.taken || it.x<left-30 || it.x>right+30) continue;
@@ -10956,9 +11437,9 @@ const RunnerGame = (() => {
         for(const s of level.spikes){
             if(s.x+s.w<left || s.x>right) continue;
             for(let x=s.x; x<s.x+s.w; x+=15){
-                c.fillStyle='#bfe0ff'; c.beginPath(); c.moveTo(x,s.y); c.lineTo(x+7.5,s.y-20); c.lineTo(x+15,s.y); c.closePath(); c.fill();
-                c.fillStyle='#ffffff'; c.beginPath(); c.moveTo(x+6,s.y-2); c.lineTo(x+7.5,s.y-20); c.lineTo(x+9,s.y-2); c.closePath(); c.fill();
-                c.fillStyle='#8fc0ea'; c.beginPath(); c.moveTo(x+10,s.y); c.lineTo(x+12,s.y-9); c.lineTo(x+14,s.y); c.closePath(); c.fill();
+                c.fillStyle=hellTheme?'#3a1418':'#bfe0ff'; c.beginPath(); c.moveTo(x,s.y); c.lineTo(x+7.5,s.y-20); c.lineTo(x+15,s.y); c.closePath(); c.fill();
+                c.fillStyle=hellTheme?'#ff7a1a':'#ffffff'; c.beginPath(); c.moveTo(x+6,s.y-2); c.lineTo(x+7.5,s.y-20); c.lineTo(x+9,s.y-2); c.closePath(); c.fill();
+                c.fillStyle=hellTheme?'#1c0c0e':'#8fc0ea'; c.beginPath(); c.moveTo(x+10,s.y); c.lineTo(x+12,s.y-9); c.lineTo(x+14,s.y); c.closePath(); c.fill();
             }
         }
         for(let i=0;i<level.checkpoints.length;i++){
@@ -10981,17 +11462,22 @@ const RunnerGame = (() => {
         for(const s of level.saws){
             const sp=sawPos(s,t); const sx=sp.x, sy=sp.y;
             if(sx+s.r+8<left || sx-s.r-8>right) continue;
-            c.fillStyle='rgba(150,220,255,.16)'; c.beginPath(); c.arc(sx,sy,s.r+8,0,Math.PI*2); c.fill();
-            c.save(); c.translate(sx,sy); c.rotate(t*3.2);
-            c.strokeStyle='#eaf7ff'; c.lineWidth=4; c.lineCap='round';
+            if(hellTheme){
+                const fg=c.createRadialGradient(sx,sy,s.r*0.4,sx,sy,s.r+16);
+                fg.addColorStop(0,'rgba(255,120,40,.42)'); fg.addColorStop(1,'rgba(255,60,10,0)');
+                c.fillStyle=fg; c.beginPath(); c.arc(sx,sy,s.r+16,0,Math.PI*2); c.fill();
+            }
+            c.fillStyle=hellTheme?'rgba(255,110,30,.24)':'rgba(150,220,255,.16)'; c.beginPath(); c.arc(sx,sy,s.r+8,0,Math.PI*2); c.fill();
+            c.save(); c.translate(sx,sy); c.rotate(t*(hellTheme?5.2:3.2));
+            c.strokeStyle=hellTheme?'#ffb347':'#eaf7ff'; c.lineWidth=4; c.lineCap='round';
             for(let i=0;i<6;i++){
                 c.save(); c.rotate(i*Math.PI/3);
                 c.beginPath(); c.moveTo(0,0); c.lineTo(0,-(s.r+3)); c.stroke();
                 c.beginPath(); c.moveTo(0,-(s.r-2)); c.lineTo(-5,-(s.r+4)); c.moveTo(0,-(s.r-2)); c.lineTo(5,-(s.r+4)); c.stroke();
                 c.restore();
             }
-            c.beginPath(); c.arc(0,0,s.r*.5,0,Math.PI*2); c.fillStyle='#bfe3ff'; c.fill();
-            c.beginPath(); c.arc(0,0,4,0,Math.PI*2); c.fillStyle='#ff5a5a'; c.fill();
+            c.beginPath(); c.arc(0,0,s.r*.5,0,Math.PI*2); c.fillStyle=hellTheme?'#3a0d0d':'#bfe3ff'; c.fill();
+            c.beginPath(); c.arc(0,0,4,0,Math.PI*2); c.fillStyle=hellTheme?'#ffd166':'#ff5a5a'; c.fill();
             c.restore();
         }
         if(grinchX+70>left && grinchX-70<right) drawGrinch(c, grinchX, grinchY, t, (player?player.x-grinchX:999)<190);
@@ -11044,7 +11530,7 @@ const RunnerGame = (() => {
             if(f.layer<.65) continue;
             const x=((f.x + elapsed*f.vx*1.4)%(viewW+20)+(viewW+20))%(viewW+20)-10;
             const y=((f.y + elapsed*f.vy*1.2)%(VH+20))-10;
-            c.fillStyle=`rgba(255,255,255,${(0.35+f.layer*0.45).toFixed(2)})`;
+            c.fillStyle=hellTheme?`rgba(255,150,60,${(0.3+f.layer*0.4).toFixed(2)})`:`rgba(255,255,255,${(0.35+f.layer*0.45).toFixed(2)})`;
             c.fillRect(x,y,f.r+1,f.r+1);
         }
         if(creative){
@@ -11066,15 +11552,16 @@ const RunnerGame = (() => {
             c.restore();
         }
         if(bannerLife>0 && bannerText){
+            const hellBanner=bannerText.indexOf('HÖLLEN')>=0;
             const a=Math.min(1,bannerLife*1.5);
             c.save(); c.globalAlpha=a; c.textAlign='center';
             c.font='800 20px ui-monospace, Consolas, monospace';
             const tw=c.measureText(bannerText).width;
-            c.fillStyle='rgba(8,14,30,.8)'; c.fillRect(viewW/2-tw/2-18, 40, tw+36, 38);
-            c.strokeStyle='#ffd166'; c.lineWidth=2; c.strokeRect(viewW/2-tw/2-18, 40, tw+36, 38);
-            c.fillStyle='#ffd166'; c.fillText(bannerText, viewW/2, 57);
-            c.font='600 11px ui-monospace, Consolas, monospace'; c.fillStyle='#eaf4ff';
-            c.fillText('KONSTANTE SCHWIERIGKEIT · NEUE PASSAGEN', viewW/2, 72);
+            c.fillStyle=hellBanner?'rgba(34,4,2,.88)':'rgba(8,14,30,.8)'; c.fillRect(viewW/2-tw/2-18, 40, tw+36, 38);
+            c.strokeStyle=hellBanner?'#ff7a1a':'#ffd166'; c.lineWidth=2; c.strokeRect(viewW/2-tw/2-18, 40, tw+36, 38);
+            c.fillStyle=hellBanner?'#ffb347':'#ffd166'; c.fillText(bannerText, viewW/2, 57);
+            c.font='600 11px ui-monospace, Consolas, monospace'; c.fillStyle=hellBanner?'#ffd8a8':'#eaf4ff';
+            c.fillText(hellBanner?'DIE HÖLLE BRICHT LOS · KEIN ENTKOMMEN':'KONSTANTE SCHWIERIGKEIT · NEUE PASSAGEN', viewW/2, 72);
             c.restore();
         }
         if(player){
@@ -11093,6 +11580,36 @@ const RunnerGame = (() => {
             }
         }
         if(flash>0){ c.fillStyle=`rgba(255,90,74,${(flash*.22).toFixed(3)})`; c.fillRect(0,0,viewW,VH); }
+        if(hellTheme){
+            /* Feuer am unteren Bildschirmrand */
+            for(let layer=0;layer<2;layer++){
+                c.beginPath(); c.moveTo(0,VH);
+                for(let x=0;x<=viewW;x+=16){
+                    const y=VH-(26+layer*18)-(Math.sin(x*.045+elapsed*(5.5+layer*2.2))*10+Math.sin(x*.11-elapsed*7)*6)+4;
+                    c.lineTo(x,y);
+                }
+                c.lineTo(viewW,VH); c.closePath();
+                c.fillStyle=layer===0?'rgba(255,90,20,.22)':'rgba(255,170,50,.14)';
+                c.fill();
+            }
+            /* Glut-Vignette */
+            const va=0.10+0.05*Math.sin(elapsed*2.6);
+            c.fillStyle=`rgba(255,60,16,${va.toFixed(3)})`;
+            c.fillRect(0,0,viewW,26); c.fillRect(0,VH-26,viewW,26); c.fillRect(0,0,22,VH); c.fillRect(viewW-22,0,22,VH);
+            /* Intro-Titel */
+            if(hellIntro>0){
+                const a=Math.min(1,hellIntro*1.4), pop=1+0.12*Math.min(1,(3.6-hellIntro)*3);
+                c.save(); c.globalAlpha=a; c.textAlign='center'; c.translate(viewW/2, VH*0.42); c.scale(pop,pop);
+                c.shadowColor='#ff4d1a'; c.shadowBlur=26;
+                c.font='900 34px ui-monospace, Consolas, monospace';
+                c.fillStyle='#200402'; c.fillText('HÖLLENWEIHNACHT', 3, 3);
+                c.fillStyle='#ffd166'; c.fillText('HÖLLENWEIHNACHT', 0, 0);
+                c.shadowBlur=12;
+                c.font='700 13px ui-monospace, Consolas, monospace';
+                c.fillStyle='#ffb347'; c.fillText('100 SEKUNDEN GESCHAFFT · DIE HÖLLE BRICHT LOS', 0, 26);
+                c.restore();
+            }
+        }
     }
     function onKeyDown(e){
         const k=keyName(e);
@@ -11229,7 +11746,7 @@ const RunnerGame = (() => {
             <button class="b" id="rn-start">🏁 Kurs starten</button>
             <button class="b" id="rn-endless">♾️ Endlosmodus</button>
           </div>
-          <p class="mut" style="font-size:.78rem;margin:10px 0 0"><b>Kursmodus:</b> Festes Ziel – hier lernst du das Spiel, trainierst deinen Bestzeit-Geist und holst Medaillen (lokal). <b>Endlosmodus:</b> Kein Ziel, <b>konstante Schwierigkeit auf Kurs-Endniveau</b>, endlose neue &amp; lange Passagen inklusive reiner Eis-Block- und Geometry-Dash-Luftparcours. Dort läuft die <b>globale Wochen-Bestenliste</b>: Punkte aus Distanz, Kugeln, Combo und Passagen – Preise Platz 1 3 Mio., Platz 2 2 Mio., Platz 3 1 Mio. Silver. Der <b>globale Platz-1-Geist</b> läuft als Geist mit (täglich aktualisiert).</p>
+          <p class="mut" style="font-size:.78rem;margin:10px 0 0"><b>Kursmodus:</b> Festes Ziel – hier lernst du das Spiel, trainierst deinen Bestzeit-Geist und holst Medaillen (lokal). <b>Endlosmodus:</b> Kein Ziel, <b>konstante Schwierigkeit auf Kurs-Endniveau</b>, endlose Passagen aus <b>33 Modulen</b> (Boden, Crumble, Eis, Geometry-Dash-Türme, Mauern, Korridore, Treppen, Stepping-Stones, Zickzack, Doppel-Säulen, Sprungbretter, Inseln, Hürden, Slalom, Tunnel, Präzision, Sprints u. v. m.). <b>Ab 100 Sekunden Überlebenszeit bricht im Endlosmodus die HÖLLENWEIHNACHT los:</b> komplett neues Inferno-Theme (Blutsonne, Feuerwand, Lava, Glut, Blitze, Krampus-Santa) und noch dichtere Gefahren. Dort läuft die <b>globale Wochen-Bestenliste</b>: Punkte aus Distanz, Kugeln, Combo und Passagen – Preise Platz 1 3 Mio., Platz 2 2 Mio., Platz 3 1 Mio. Silver. Der <b>globale Platz-1-Geist</b> läuft als Geist mit (täglich aktualisiert).</p>
           <p class="mut" style="font-size:.78rem;margin:8px 0 0"><b>Powerups wirft der Pixel-Santa beim Vorbeiflug ab:</b> Sie fallen mit Schwerkraft, prallen an Plattformen und Mauern ab und müssen eingesammelt werden. <b>❤️ Leben</b> (+1 Herz bis max. 5), <b>🛡️ Schutzschild</b> (fängt den nächsten Schaden durch Eiszapfen/Säge ab – <b>nicht</b> bei Fall ins Aus und <b>nicht</b> beim Grinch: der kostet immer ein Leben und setzt an den letzten Checkpoint zurück), <b>🧲 Magnet</b> (zieht 10 s lang Kugeln in der Nähe an).</p>
           <p class="mut" style="font-size:.78rem;margin:8px 0 0">3 Leben (max. 5 mit Leben-Powerups) · Checkpoints · Kugeln &amp; Combo · Grinch mit konstanter Geschwindigkeit (max. 2 s rückwärts, springt hoch wenn du über ihm bist) · KI-/Bot-Läufe werden nicht gespeichert</p>
         </div>`;
