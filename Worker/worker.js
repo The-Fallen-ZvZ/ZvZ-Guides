@@ -26,8 +26,12 @@
              POST /manual?key=<mod-key> { action:"save"|"clear"|"syncDiscord", eventKey, items? }
              (Discord-Befehle stehen im Kanal mit "zuordnung" im Namen, z. B. "Relgok = 1H Mace")
         - Discord-Interaktionen (Comp-Nachricht mit Rollen-Dropdown, Anmeldung direkt auf der Comp):
-             POST /discord/interactions      (Ed25519-Signatur, DISCORD_PUBLIC_KEY; PING + Select-Menue "tf_signup")
-             GET/POST /roles?key=<mod-key>   (Rollen per Reaktion: status | sync | enable | disable; KV rb:roleroles:v1)
+             POST /discord/interactions      (Ed25519-Signatur, DISCORD_PUBLIC_KEY; PING, Slash-Befehl /lfg,
+                                              Select "tf_signup" (ZvZ-Anmeldung), "tf_ping" (Rolle/Ping sofort an/aus))
+             GET/POST /roles?key=<mod-key>   (Rollen & Content-Pings per Reaktion: status | sync | enable | disable; KV rb:roleroles:v1)
+        - Auto-Gast (neue Mitglieder ohne Rolle bekommen automatisch die Gast-Rolle):
+             GET/POST /autorole?key=<mod-key> (Status | sync | enable | disable; KV rb:autorole:v1)
+             braucht das Privileged Intent SERVER MEMBERS INTENT (Developer Portal) und einen Cron-Trigger.
         - Regear-Lager (oeffentlich lesbar):
              GET  /regear                      (ohne Key)
              POST /regear                      (X-Lead-Name, X-Lead-Code; ohne LEAD_*: ?key=<mod-key>)
@@ -52,9 +56,12 @@
              GET  /minigame                    (öffentlich: aktuelles/geplantes Minispiel)
              GET  /minigame?key=<mod-key>      (Verwaltung: Zustand, Spiele, Verlauf)
              POST /minigame?key=<mod-key>      { action:"set", game:"dodge"|"runner", startAt?, by? } | { action:"reset" }
-       - Cron (scheduled), hoechstens 1x pro Stunde:
-           1. letzte 3 Battles auf Mehrfach-Tode pruefen
-           2. finale Zuweisung von AlbionZvZ in die Comp-Nachricht uebernehmen
+       - Cron (scheduled), hoechstens 1x pro Stunde (Rollen/Auto-Gast laufen
+         bei jedem Trigger, mindestens 2 Minuten Abstand):
+           1. Rollen/Pings per Reaktion abgleichen (nur wenn in /roles aktiv)
+           2. Auto-Gast: neue Mitglieder ohne Rolle bekommen "Gast"
+           3. letzte 3 Battles auf Mehrfach-Tode pruefen
+           4. finale Zuweisung von AlbionZvZ in die Comp-Nachricht uebernehmen
               (ueberschreibt dabei den Vorschlag der Seite)
 
    Bindings:
@@ -64,6 +71,8 @@
      DISCORD_EXTRA_CHANNELS wird NICHT mehr verwendet (alte Extra-/Fallback-Kanäle werden nicht
                             mehr bespielt; Variable in Cloudflare bei Bedarf leeren/löschen).
      DISCORD_USER_ID    (optional, nur Fallback-DM wenn keine Kanal-ID gesetzt ist)
+     DISCORD_GUILD_ID   (optional, Server-ID; sonst aus DISCORD_CHANNEL_ID abgeleitet)
+     DISCORD_GAST_ROLE_ID (optional, feste Rollen-ID fuer Auto-Gast; sonst Rolle "Gast" per Name)
      ALERT_GUILD        (optional, Gilden-ID für den Cron; Standard ist The-Fallen)
      FEEDBACK_TF        (Pflicht, KV; dient auch als Cache für Tode)
      LEAD_RELGOK        (optional, SHA-256-Hex des Leitungscodes)
@@ -539,7 +548,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-22-1';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-29-1';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -1832,6 +1841,18 @@ async function handleHealth(request, env, url) {
       syncedAt: pst.signup.syncedAt || null
     };
   } catch (e) { out.prio = { error: String(e && e.message || e) }; }
+
+  try {
+    const ast = await autoroleGetState(env);
+    out.autorole = {
+      enabled: ast.enabled !== false,
+      roleId: ast.roleId || null,
+      cursor: ast.cursor || null,
+      lastRun: ast.lastRun || null,
+      assignedTotal: Array.isArray(ast.lastAssigned) ? ast.lastAssigned.length : 0,
+      lastError: ast.lastError || null
+    };
+  } catch (e) { out.autorole = { error: String(e && e.message || e) }; }
 
   return rosterJson(out);
 }
@@ -4228,6 +4249,144 @@ async function handleSignupComponent(body, env, ctx) {
   scheduleCompRefresh(env, scope, map.token, ctx);
   return reply('✅ ' + (prev ? 'Geändert' : 'Angemeldet') + ': **' + display + '** · Rolle/Waffe: **' + value + '**\nDeine Auswahl steht jetzt in der Comp-Nachricht. Ändern: einfach neu wählen · Abmelden: „❌ Abmelden / Eintrag entfernen“.');
 }
+/* Rollen-/Ping-Menue (Select "tf_ping" in 🎭・rollen): Auswahl = Rolle sofort an/aus. */
+async function handlePingSelect(body, env) {
+  const data = body.data || {};
+  const reply = content => interactionJson({ type: 4, data: { content: String(content).slice(0, 1900), flags: 64 } });
+  const code = String((data.values && data.values[0]) || '');
+  const user = (body.member && body.member.user) || body.user || {};
+  const userId = String(user.id || '');
+  const guildId = String(body.guild_id || '');
+  const memberRoles = (body.member && Array.isArray(body.member.roles)) ? body.member.roles.map(String) : [];
+  if (!userId || !guildId) return reply('Das funktioniert nur auf dem Server.');
+  if (!code) return reply('Keine Auswahl erkannt – bitte nochmal wählen.');
+  if (!env.DISCORD_TOKEN) return reply('Bot ist gerade nicht mit Discord verbunden – bitte später nochmal.');
+  let state = await kvGet(env, ROLE_ROLE_KEY);
+  let map = state && Array.isArray(state.mapping) ? state.mapping.find(m => m.code === code) : null;
+  if (!map) {
+    try { state = await roleFindSetup(env, true); map = (state.mapping || []).find(m => m.code === code); }
+    catch (e) { return reply('Rollen sind noch nicht eingerichtet – bitte die Leitung ansprechen.'); }
+  }
+  if (!map || !map.roleId) return reply('Diese Rolle gibt es gerade nicht – bitte die Leitung ansprechen.');
+  const isOwner = state && state.ownerId && String(state.ownerId) === userId;
+  if (map.group !== 'ping' && !isOwner) {
+    const allowIds = new Set(((state && state.allow) || []).map(a => String(a.id)));
+    if (!memberRoles.some(rid => allowIds.has(rid))) {
+      return reply('Rollen-Tags (DPS, Tank, Heal, Support, Fill) gibt es ab Rekrut oder Mitglied – hol dir zuerst deine Mitgliedsrolle.\nDie Content-Pings (ZvZ, Faction, Mists, Dungeons, Smallscale, Events) kannst du schon jetzt wählen.');
+    }
+  }
+  const has = memberRoles.includes(String(map.roleId));
+  try {
+    if (has) await prioDiscord(env, 'DELETE', '/guilds/' + guildId + '/members/' + userId + '/roles/' + map.roleId);
+    else await prioDiscord(env, 'PUT', '/guilds/' + guildId + '/members/' + userId + '/roles/' + map.roleId);
+  } catch (e) {
+    return reply('Rolle konnte nicht geändert werden: ' + String(e && e.message || e).slice(0, 180)
+      + '\n(Falls es weiter scheitert: Bot-Rolle muss in Discord über der Rolle liegen.)');
+  }
+  if (has) return reply('➖ **' + map.label + '** entfernt – du wirst dafür nicht mehr gepingt.');
+  if (map.group === 'ping') return reply('➕ **' + map.label + '** aktiviert – du wirst ab jetzt bei diesem Content gepingt.\nAbmelden: im Menü nochmal auswählen.');
+  return reply('➕ **' + map.label + '** aktiviert – dein Rollen-Tag ist gesetzt.\nEntfernen: im Menü nochmal auswählen.');
+}
+
+/* Slash-Befehl /lfg -> Modal -> Post im Forum 🏰・content-suche (mit Tag). */
+const LFG_TAGS = [
+  { key: 'mists', label: 'Mists', emoji: '🌫️' },
+  { key: 'dungeons', label: 'Dungeons', emoji: '🕳️' },
+  { key: 'faction', label: 'Faction', emoji: '🏰' },
+  { key: 'smallscale', label: 'Smallscale', emoji: '🗡️' },
+  { key: 'zvz', label: 'ZvZ', emoji: '📣' },
+  { key: 'sonstiges', label: 'Sonstiges', emoji: '✨' }
+];
+const LFG_CHANNEL_CACHE = 'tf:lfgchannel';
+const LFG_COOLDOWN_MS = 60 * 1000;
+
+function lfgModal() {
+  return {
+    type: 9,
+    data: {
+      custom_id: 'tf_lfg_modal',
+      title: 'Gruppe suchen · /lfg',
+      components: [
+        {
+          type: 1,
+          components: [{
+            type: 3, custom_id: 'kind', placeholder: 'Content-Typ (Pflicht)',
+            min_values: 1, max_values: 1,
+            options: LFG_TAGS.map(t => ({ label: t.emoji + ' ' + t.label, value: t.key }))
+          }]
+        },
+        {
+          type: 1,
+          components: [{
+            type: 4, custom_id: 'title', label: 'Titel', style: 1, required: true, max_length: 100,
+            placeholder: 'z. B. T8 Mists – suche Heal'
+          }]
+        },
+        {
+          type: 1,
+          components: [{
+            type: 4, custom_id: 'desc', label: 'Beschreibung', style: 2, required: true, max_length: 1000,
+            placeholder: 'Was, wann, wie viele, mit Voice?'
+          }]
+        }
+      ]
+    }
+  };
+}
+
+function lfgReply(content) {
+  return interactionJson({ type: 4, data: { content: String(content).slice(0, 1900), flags: 64 } });
+}
+
+async function lfgResolveChannel(env, guildId) {
+  const cached = await kvGet(env, LFG_CHANNEL_CACHE);
+  if (cached && cached.id && Date.now() - (cached.at || 0) < 86400000) return cached.id;
+  if (!guildId) return null;
+  const channels = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/channels');
+  const found = (Array.isArray(channels) ? channels : []).find(c => c.type === 15 && /contentsuche|contentfinden|lfg/.test(roleSlug(c.name)));
+  if (!found) return null;
+  await kvPut(env, LFG_CHANNEL_CACHE, { id: found.id, at: Date.now() }, 86400);
+  return found.id;
+}
+
+async function handleLfgModal(body, env) {
+  const rows = (body.data && Array.isArray(body.data.components)) ? body.data.components : [];
+  const vals = {};
+  rows.forEach(row => (row.components || []).forEach(c => { if (c && c.custom_id) vals[c.custom_id] = String(c.value || ''); }));
+  const user = (body.member && body.member.user) || body.user || {};
+  const userId = String(user.id || '');
+  const guildId = String(body.guild_id || '');
+  const tag = LFG_TAGS.find(t => t.key === vals.kind);
+  const title = String(vals.title || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const desc = String(vals.desc || '').trim().slice(0, 1000);
+  if (!tag) return lfgReply('Bitte einen Content-Typ wählen.');
+  if (!title || !desc) return lfgReply('Titel und Beschreibung fehlen.');
+  if (!env.DISCORD_TOKEN) return lfgReply('Bot ist gerade nicht mit Discord verbunden – bitte später nochmal.');
+  const cool = userId ? await kvGet(env, 'tf:lfg:cool:' + userId) : null;
+  if (cool && cool.at && Date.now() - cool.at < LFG_COOLDOWN_MS) return lfgReply('Kurz warten – du hast gerade erst einen Post erstellt (1 Minute Abstand).');
+  let channelId = null;
+  try { channelId = await lfgResolveChannel(env, guildId); } catch (e) { channelId = null; }
+  if (!channelId) return lfgReply('Kein Forum „content-suche“ gefunden – bitte die Leitung ansprechen.');
+  let tagId = null;
+  try {
+    const ch = await prioDiscord(env, 'GET', '/channels/' + channelId);
+    const tags = Array.isArray(ch && ch.available_tags) ? ch.available_tags : [];
+    const match = tags.find(t => roleSlug(t.name) === roleSlug(tag.label) || roleSlug(t.name) === roleSlug(tag.key));
+    if (match) tagId = match.id;
+  } catch (e) { tagId = null; }
+  const nick = (body.member && body.member.nick) || user.global_name || user.username || '';
+  const content = desc + (nick ? '\n\n— gesucht von **' + String(nick).replace(/[*_`~|>]/g, '').slice(0, 40) + '** · /lfg' : '\n\n— /lfg');
+  const payload = { name: title, message: { content: content.slice(0, 1900) }, auto_archive_duration: 10080 };
+  if (tagId) payload.applied_tags = [tagId];
+  try {
+    const thread = await prioDiscord(env, 'POST', '/channels/' + channelId + '/threads', payload);
+    if (userId) await kvPut(env, 'tf:lfg:cool:' + userId, { at: Date.now() }, 300);
+    return lfgReply('✅ Dein Post ist online: <#' + thread.id + '>' + (tagId ? ' · Tag: ' + tag.emoji + ' ' + tag.label : ''));
+  } catch (e) {
+    return lfgReply('Post konnte nicht erstellt werden: ' + String(e && e.message || e).slice(0, 180));
+  }
+}
+
 async function handleDiscordInteractions(request, env, ctx) {
   if (request.method !== 'POST') return interactionJson({ error: 'method_not_allowed' }, 405);
   const raw = await request.text();
@@ -4239,31 +4398,59 @@ async function handleDiscordInteractions(request, env, ctx) {
   let body = null;
   try { body = JSON.parse(raw); } catch (e) { return interactionJson({ error: 'bad_json' }, 400); }
   if (body.type === 1) return interactionJson({ type: 1 });
+  if (body.type === 2) {
+    try {
+      const name = String((body.data && body.data.name) || '');
+      if (name === 'lfg') return interactionJson(lfgModal());
+      return lfgReply('Diesen Befehl kennt der Worker nicht.');
+    } catch (e) { return lfgReply('Befehl fehlgeschlagen – bitte erneut versuchen.'); }
+  }
+  if (body.type === 5) {
+    try {
+      const cid = String((body.data && body.data.custom_id) || '');
+      if (cid === 'tf_lfg_modal') return await handleLfgModal(body, env);
+      return lfgReply('Unbekanntes Formular.');
+    } catch (e) { return lfgReply('Fehler beim Erstellen – bitte erneut versuchen.'); }
+  }
   if (body.type === 3) {
-    try { return await handleSignupComponent(body, env, ctx); }
-    catch (e) { return interactionJson({ type: 4, data: { content: 'Fehler beim Speichern – bitte erneut versuchen.', flags: 64 } }); }
+    const cid = String((body.data && body.data.custom_id) || '');
+    try {
+      if (cid === 'tf_ping') return await handlePingSelect(body, env);
+      return await handleSignupComponent(body, env, ctx);
+    } catch (e) { return lfgReply('Fehler beim Speichern – bitte erneut versuchen.'); }
   }
   return interactionJson({ type: 4, data: { content: 'Diese Aktion wird nicht unterstützt.', flags: 64 } });
 }
 
 /* ============================================================
-   ROLLEN PER REAKTION (Kanal 🎭・rollen)
+   ROLLEN & CONTENT-PINGS (Kanal 🎭・rollen)
    ----------------------------------------------------------------------------
-   Nachricht mit Setup-Marke "rollen" (Footer) und Reaktionen:
-     ⚔️ DPS · 🛡️ Tank · ❤️ Heal · 🔮 Support · 🧩 Fill
-   Rollen gibt es NUR fuer Mitglieder mit Rekrut, Gefallener (alt: Veteran)
-   oder Gildenleitung. Entzogen werden nur Rollen, die per Reaktion vergeben
-   wurden (KV granted) - manuell vergebene Rollen bleiben unberuehrt.
-   Kein Auto-Polling: Cron nur, wenn enabled (KV rb:roleroles:v1), sonst 0 Aufrufe.
+   Nachricht mit Setup-Marke "rollen" (Footer), Reaktionen und Select-Menue
+   "tf_ping":
+     Rollen-Tags:  ⚔️ DPS · 🛡️ Tank · ❤️ Heal · 🔮 Support · 🧩 Fill
+     Content-Pings: 📣 ZvZ · 🏰 Faction · 🌫️ Mists · 🕳️ Dungeons · 🗡️ Smallscale · 🎉 Events
+   Rollen-Tags gibt es NUR fuer Mitglieder mit Rekrut, Mitglied, Gefallener
+   (alt: Veteran) oder Gildenleitung; Content-Pings darf jedes Mitglied waehlen.
+   - Menue (tf_ping): sofort an/aus direkt in der Interaktion (kein Cron).
+   - Reaktionen: Abgleich ueber Cron (nur wenn enabled) oder Knopf "sync".
+   Entzogen werden nur Rollen, die per Reaktion vergeben wurden (KV granted) -
+   manuell oder per Menue vergebene Rollen bleiben unberuehrt.
    Admin: GET/POST /roles?key=<mod-key>  { action:"sync"|"enable"|"disable" }
    ============================================================ */
 const ROLE_ROLE_KEY = 'rb:roleroles:v1';
+const ROLE_DEFS_VERSION = 2;   // erhoehen, wenn sich ROLE_ASSIGN_DEFS aendert -> Mapping wird neu gebaut
 const ROLE_ASSIGN_DEFS = [
-  { emoji: '⚔️', keys: ['dps', 'rolledps'], label: 'DPS' },
-  { emoji: '🛡️', keys: ['tank'], label: 'Tank' },
-  { emoji: '❤️', keys: ['heal', 'healer'], label: 'Heal' },
-  { emoji: '🔮', keys: ['support'], label: 'Support' },
-  { emoji: '🧩', keys: ['fill', 'flex'], label: 'Fill' }
+  { code: 'dps', emoji: '⚔️', keys: ['dps', 'rolledps'], label: 'DPS', group: 'role' },
+  { code: 'tank', emoji: '🛡️', keys: ['tank'], label: 'Tank', group: 'role' },
+  { code: 'heal', emoji: '❤️', keys: ['heal', 'healer'], label: 'Heal', group: 'role' },
+  { code: 'support', emoji: '🔮', keys: ['support'], label: 'Support', group: 'role' },
+  { code: 'fill', emoji: '🧩', keys: ['fill', 'flex'], label: 'Fill', group: 'role' },
+  { code: 'zvz', emoji: '📣', keys: ['zvzping'], label: 'ZvZ-Ping', group: 'ping' },
+  { code: 'faction', emoji: '🏰', keys: ['factionping'], label: 'Faction-Ping', group: 'ping' },
+  { code: 'mists', emoji: '🌫️', keys: ['mistsping'], label: 'Mists-Ping', group: 'ping' },
+  { code: 'dungeons', emoji: '🕳️', keys: ['dungeonping'], label: 'Dungeon-Ping', group: 'ping' },
+  { code: 'smallscale', emoji: '🗡️', keys: ['smallscaleping'], label: 'Smallscale-Ping', group: 'ping' },
+  { code: 'events', emoji: '🎉', keys: ['eventping'], label: 'Event-Ping', group: 'ping' }
 ];
 const ROLE_ALLOW_KEYS = ['rekrut', 'mitglied', 'gefallener', 'veteran', 'gildenleitung'];
 
@@ -4295,7 +4482,9 @@ async function roleReactionUsers(env, channelId, messageId, emoji) {
 
 async function roleFindSetup(env, force) {
   const cached = await kvGet(env, ROLE_ROLE_KEY);
-  if (!force && cached && cached.guildId && cached.channelId && cached.messageId && Array.isArray(cached.mapping) && cached.mapping.length) return cached;
+  if (!force && cached && cached.guildId && cached.channelId && cached.messageId
+      && Array.isArray(cached.mapping) && cached.mapping.length
+      && cached.defsVersion === ROLE_DEFS_VERSION) return cached;
   let guildId = (cached && cached.guildId) || null;
   guildId = guildId || await prioDiscordGuildId(env);
   if (!guildId) throw new Error('Discord-Server nicht gefunden.');
@@ -4305,11 +4494,11 @@ async function roleFindSetup(env, force) {
   ROLE_ASSIGN_DEFS.forEach(def => {
     let role = null;
     for (const k of def.keys) { if (bySlug.has(k)) { role = bySlug.get(k); break; } }
-    if (role) mapping.push({ emoji: def.emoji, label: def.label, roleId: role.id, roleName: role.name });
+    if (role) mapping.push({ code: def.code, emoji: def.emoji, label: def.label, group: def.group || 'role', roleId: role.id, roleName: role.name });
   });
   if (!mapping.length) throw new Error('Keine Selbst-Rollen (DPS/Tank/Heal/Support/Fill) gefunden – Discord-Setup ausführen.');
   const allow = (roles || []).filter(r => ROLE_ALLOW_KEYS.includes(roleSlug(r.name))).map(r => ({ id: r.id, name: r.name }));
-  if (!allow.length) throw new Error('Keine Freigabe-Rollen (Rekrut, Gefallener, Gildenleitung) gefunden – Discord-Setup ausführen.');
+  if (!allow.length) throw new Error('Keine Freigabe-Rollen (Rekrut, Mitglied, Gefallener, Gildenleitung) gefunden – Discord-Setup ausführen.');
   let channelId = (cached && cached.channelId) || env.DISCORD_ROLE_CHANNEL_ID || null;
   if (!channelId) {
     const channels = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/channels');
@@ -4330,6 +4519,7 @@ async function roleFindSetup(env, force) {
   const prev = cached || {};
   const state = Object.assign({}, prev, {
     guildId, channelId, messageId, mapping, allow, ownerId,
+    defsVersion: ROLE_DEFS_VERSION,
     enabled: prev.enabled !== false
   });
   await kvPut(env, ROLE_ROLE_KEY, state, 30 * 86400);
@@ -4371,12 +4561,13 @@ async function syncReactionRoles(env, opts) {
     try { users = await roleReactionUsers(env, state.channelId, state.messageId, map.emoji); }
     catch (e) { users = []; }
     const wanted = new Set(users.map(u => String(u.id)));
-    const det = { emoji: map.emoji, label: map.label, roleName: map.roleName, reacted: wanted.size, granted: 0, removed: 0, skippedNoAllow: 0, skippedNotMember: 0, errors: 0 };
+    const openAll = map.group === 'ping';   // Content-Pings: jedes Mitglied (auch Gaeste)
+    const det = { group: map.group || 'role', emoji: map.emoji, label: map.label, roleName: map.roleName, reacted: wanted.size, granted: 0, removed: 0, skippedNoAllow: 0, skippedNotMember: 0, errors: 0 };
     for (const uid of wanted) {
       const member = await roleGetMember(env, guildId, members, uid);
       if (!member) { det.skippedNotMember++; continue; }
       const isOwner = state.ownerId && String(uid) === String(state.ownerId);
-      const hasAllow = isOwner || (member.roles || []).some(rid => allowIds.has(rid));
+      const hasAllow = openAll || isOwner || (member.roles || []).some(rid => allowIds.has(rid));
       if (!hasAllow) { det.skippedNoAllow++; continue; }
       if ((member.roles || []).includes(map.roleId)) continue;
       try {
@@ -4470,6 +4661,197 @@ async function handleRoles(request, env, url) {
   return rosterJson({ error: 'unknown_action' }, 400);
 }
 
+/* ============================================================
+   AUTO-GAST (neue Mitglieder bekommen automatisch die Rolle "Gast")
+   ----------------------------------------------------------------------------
+   Laeuft im Cron (scheduled) bei jedem Trigger (mind. 2 Minuten Abstand),
+   vor der Stunden-Sperre - wie Rollen per Reaktion.
+   KV rb:autorole:v1:
+     cursor        hoechste bekannte Discord-Mitglieds-ID (Snowflake)
+     roleId        Rollen-ID der Gast-Rolle (DISCORD_GAST_ROLE_ID oder Name "Gast")
+     lastAssigned  letzte Zuweisungen [{ id, name, at }]
+     lastRun/lastError/enabled
+   Ablauf:
+     1. Erster Lauf: nur Cursor auf die hoechste vorhandene Mitglieds-ID setzen
+        (bestehende Mitglieder werden NICHT angefasst).
+     2. Danach: GET /guilds/<id>/members?after=<cursor> liefert nur neue
+        Mitglieder. Wer keine Rolle hat (und kein Bot ist), bekommt "Gast".
+        Wer schon Rekrut/Mitglied/... ist, bleibt unberuehrt - Gast sperrt Kanaele!
+   Voraussetzung: Privileged Gateway Intent SERVER MEMBERS INTENT im Developer
+   Portal aktiv (sonst HTTP 403 -> Hinweis in lastError).
+   Admin: GET/POST /autorole?key=<mod-key>  { action:"sync"|"enable"|"disable" }
+   ============================================================ */
+const AUTOROLE_KEY = 'rb:autorole:v1';
+const AUTOROLE_MAX_PAGES = 10;
+
+function snowGt(a, b) {
+  try { return BigInt(String(a)) > BigInt(String(b)); }
+  catch (e) {
+    const x = String(a); const y = String(b);
+    return x.length > y.length || (x.length === y.length && x > y);
+  }
+}
+
+async function autoroleGetState(env) {
+  const st = (await kvGet(env, AUTOROLE_KEY)) || {};
+  if (!Array.isArray(st.lastAssigned)) st.lastAssigned = [];
+  return st;
+}
+
+async function autoroleResolveRole(env, state) {
+  const guildId = state.guildId || await prioDiscordGuildId(env);
+  if (!guildId) throw new Error('Discord-Server nicht gefunden (DISCORD_CHANNEL_ID oder DISCORD_GUILD_ID setzen).');
+  if (env.DISCORD_GAST_ROLE_ID) {
+    return { guildId, roleId: String(env.DISCORD_GAST_ROLE_ID), roleName: state.roleName || 'Gast' };
+  }
+  const roles = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/roles');
+  const found = (Array.isArray(roles) ? roles : []).find(r => roleSlug(r.name) === 'gast');
+  if (!found) throw new Error('Rolle „Gast“ nicht gefunden – Discord-Setup ausführen.');
+  return { guildId, roleId: found.id, roleName: found.name };
+}
+
+async function autoroleRun(env, opts) {
+  opts = opts || {};
+  const now = Date.now();
+  const state = await autoroleGetState(env);
+  if (!opts.force && state.enabled === false) return { skipped: 'disabled' };
+  if (!env.DISCORD_TOKEN) return { skipped: 'no_token' };
+  try {
+    const resolved = await autoroleResolveRole(env, state);
+    const guildId = resolved.guildId;
+    state.guildId = guildId;
+    state.roleId = resolved.roleId;
+    state.roleName = resolved.roleName;
+    let cursor = state.cursor ? String(state.cursor) : null;
+
+    if (!cursor) {
+      /* Erster Lauf: hoechste Mitglieds-ID ermitteln, nichts vergeben. */
+      let maxId = '0';
+      let after = null;
+      for (let page = 0; page < AUTOROLE_MAX_PAGES; page++) {
+        const arr = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/members?limit=1000' + (after ? '&after=' + encodeURIComponent(after) : ''));
+        const list = Array.isArray(arr) ? arr : [];
+        list.forEach(m => {
+          const id = String((m && m.user && m.user.id) || '');
+          if (id && (maxId === '0' || snowGt(id, maxId))) maxId = id;
+        });
+        if (list.length < 1000) break;
+        after = String(list[list.length - 1].user.id);
+      }
+      state.cursor = maxId;
+      state.initedAt = now;
+      state.lastRun = now;
+      state.lastError = null;
+      state.lastResult = { mode: 'init', scanned: 0, assigned: 0, at: now };
+      await kvPut(env, AUTOROLE_KEY, state, 60 * 86400);
+      return { ok: true, mode: 'init', guildId, roleId: resolved.roleId, cursor: maxId, scanned: 0, assigned: 0 };
+    }
+
+    let scanned = 0;
+    let lastId = cursor;
+    const assigned = [];
+    const errors = [];
+    for (let page = 0; page < AUTOROLE_MAX_PAGES; page++) {
+      const arr = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/members?limit=100&after=' + encodeURIComponent(lastId));
+      const list = Array.isArray(arr) ? arr : [];
+      if (!list.length) break;
+      for (const m of list) {
+        const uid = String((m && m.user && m.user.id) || '');
+        if (!uid) continue;
+        if (snowGt(uid, lastId)) lastId = uid;
+        scanned++;
+        if (m.user && m.user.bot) continue;            // Bots nicht anfassen
+        const roles = Array.isArray(m.roles) ? m.roles.map(String) : [];
+        if (roles.length) continue;                      // hat schon eine Rolle (z. B. Rekrut/Mitglied)
+        if (roles.includes(String(resolved.roleId))) continue;
+        try {
+          await prioDiscord(env, 'PUT', '/guilds/' + guildId + '/members/' + uid + '/roles/' + resolved.roleId);
+          const nm = m.nick || (m.user && (m.user.global_name || m.user.username)) || uid;
+          assigned.push({ id: uid, name: String(nm).slice(0, 60), at: Date.now() });
+        } catch (e) {
+          errors.push('Rolle für <@' + uid + '>: ' + String(e && e.message || e).slice(0, 120));
+        }
+      }
+      if (list.length < 100) break;
+    }
+    state.cursor = lastId;
+    state.lastRun = now;
+    state.lastError = errors.length ? errors[0] : null;
+    if (assigned.length) state.lastAssigned = assigned.concat(state.lastAssigned).slice(0, 30);
+    state.lastResult = { mode: 'run', scanned, assigned: assigned.length, at: now };
+    await kvPut(env, AUTOROLE_KEY, state, 60 * 86400);
+    return { ok: true, mode: 'run', guildId, roleId: resolved.roleId, cursor: lastId, scanned, assigned: assigned.length, errors: errors.slice(0, 5) };
+  } catch (e) {
+    let msg = String(e && e.message || e).slice(0, 300);
+    if (e && e.status === 403) {
+      msg += ' – Bot braucht das Privileged Intent SERVER MEMBERS INTENT (Developer Portal → Bot → Privileged Gateway Intents) und Anzeige von Mitgliedern.';
+    }
+    state.lastRun = now;
+    state.lastError = msg;
+    try { await kvPut(env, AUTOROLE_KEY, state, 60 * 86400); } catch (_) { /* egal */ }
+    throw Object.assign(new Error(msg), { status: e && e.status });
+  }
+}
+
+async function autoroleCron(env) {
+  if (!env.DISCORD_TOKEN || !env.FEEDBACK_TF) return;
+  const state = await autoroleGetState(env);
+  if (state.enabled === false) return;
+  const now = Date.now();
+  if (state.lastAttemptAt && now - state.lastAttemptAt < 2 * 60 * 1000) return;
+  state.lastAttemptAt = now;
+  await kvPut(env, AUTOROLE_KEY, state, 60 * 86400);
+  try { await autoroleRun(env, { force: true }); }
+  catch (e) { console.log('[cron] autorole: ' + String(e && e.message || e)); }
+}
+
+async function handleAutorole(request, env, url) {
+  if (!env.FEEDBACK_TF) return rosterJson({ error: 'kv_missing' }, 500);
+  if (!env.MOD_KEY || url.searchParams.get('key') !== env.MOD_KEY) return rosterJson({ error: 'unauthorized' }, 401);
+  if (request.method === 'GET') {
+    const st = await autoroleGetState(env);
+    return rosterJson({
+      ok: true,
+      enabled: st.enabled !== false,
+      guildId: st.guildId || null,
+      roleId: st.roleId || null,
+      roleName: st.roleName || null,
+      cursor: st.cursor || null,
+      initedAt: st.initedAt || 0,
+      lastRun: st.lastRun || 0,
+      lastResult: st.lastResult || null,
+      lastAssigned: Array.isArray(st.lastAssigned) ? st.lastAssigned : [],
+      lastError: st.lastError || null,
+      version: WORKER_VERSION,
+      requiresIntent: 'SERVER MEMBERS INTENT (Developer Portal → Bot → Privileged Gateway Intents) + Cron-Trigger (z. B. */5 * * * *)'
+    });
+  }
+  if (request.method !== 'POST') return rosterJson({ error: 'method_not_allowed' }, 405);
+  const body = await request.json().catch(() => ({}));
+  const action = String(body.action || '');
+  if (action === 'enable' || action === 'disable') {
+    const st = await autoroleGetState(env);
+    st.enabled = action === 'enable';
+    if (st.enabled) delete st.lastAttemptAt;
+    await kvPut(env, AUTOROLE_KEY, st, 60 * 86400);
+    return rosterJson({ ok: true, enabled: st.enabled });
+  }
+  if (action === 'sync') {
+    try {
+      const r = await autoroleRun(env, { force: true });
+      return rosterJson(Object.assign({ ok: true }, r));
+    } catch (e) { return rosterJson({ error: 'autorole_failed', hint: String(e && e.message || e) }, 502); }
+  }
+  if (action === 'resetCursor') {
+    /* Neu anfangen: naechster Lauf richtet den Cursor neu ein (vergibt nichts). */
+    const st = await autoroleGetState(env);
+    st.cursor = null;
+    await kvPut(env, AUTOROLE_KEY, st, 60 * 86400);
+    return rosterJson({ ok: true, cursor: null });
+  }
+  return rosterJson({ error: 'unknown_action' }, 400);
+}
+
 async function handleAuth(request, env, url) {
   const headers = {
     'Access-Control-Allow-Origin': '*',
@@ -4510,6 +4892,11 @@ export default {
     if (url.pathname === '/roles' || url.pathname === '/rollen') {
       try { return await handleRoles(request, env, url); }
       catch (e) { return rosterJson({ error: 'roles_failed', detail: String(e && e.message || e) }, 500); }
+    }
+
+    if (url.pathname === '/autorole') {
+      try { return await handleAutorole(request, env, url); }
+      catch (e) { return rosterJson({ error: 'autorole_failed', detail: String(e && e.message || e) }, 500); }
     }
 
     // ==========================================
@@ -4786,6 +5173,11 @@ export default {
        vor der Stunden-Sperre, damit ein 5-Minuten-Trigger schnellere Rollenvergabe erlaubt. */
     try { await roleReactionCron(env); }
     catch (e) { console.log('[cron] rolereactions: ' + String(e && e.message || e)); }
+
+    /* Auto-Gast: neue Mitglieder ohne Rolle bekommen automatisch "Gast"
+       (vor der Stunden-Sperre; mind. 2 Minuten Abstand, abschaltbar per /autorole disable). */
+    try { await autoroleCron(env); }
+    catch (e) { console.log('[cron] autorole: ' + String(e && e.message || e)); }
 
     const last = await kvGet(env, 'rb:cron');
     if (last && last.at && now - last.at < CRON_MIN_GAP_MS) return;   // leiser Abbruch

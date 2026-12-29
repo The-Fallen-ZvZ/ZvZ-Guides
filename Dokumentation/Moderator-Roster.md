@@ -405,8 +405,9 @@ Gezählt wird nur, was die API selbst als Tod im Killfeed führt (`playerStats.d
    GET /prio?key=<mod-key>[&sync=1]                      → Prio 0–10, Waffen, Anmelde-Runden (Discord nur mit sync=1)
    GET /manual?event=<64-hex>&key=<mod-key>              → manuelle Zuteilungen (items[])
    POST /manual?key=<mod-key> { action:"save"|"clear"|"syncDiscord", eventKey, items? }
-   GET/POST /roles?key=<mod-key>                         → Rollen per Reaktion (sync | enable | disable)
-   POST /discord/interactions                            → Discord PING + Dropdown-Anmeldung (Ed25519, DISCORD_PUBLIC_KEY)
+   GET/POST /roles?key=<mod-key>                         → Rollen & Content-Pings per Reaktion (sync | enable | disable)
+   GET/POST /autorole?key=<mod-key>                      → Auto-Gast für neue Mitglieder (sync | enable | disable | resetCursor)
+   POST /discord/interactions                            → Discord PING, /lfg, Dropdown-Anmeldung tf_signup, Menü tf_ping (Ed25519, DISCORD_PUBLIC_KEY)
    ```
 
    Ohne `key` muss überall `401 unauthorized` kommen. `&force=1` umgeht den 12-h-Cache (Button „Daten aktualisieren" im Statistik-Tab).
