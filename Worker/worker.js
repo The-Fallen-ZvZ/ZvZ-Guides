@@ -548,7 +548,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-29-2';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-29-3';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -4305,6 +4305,9 @@ const LFG_CHANNEL_CACHE = 'tf:lfgchannel';
 const LFG_COOLDOWN_MS = 60 * 1000;
 
 function lfgModal() {
+  /* Aktuelles Modal-Format (Components V2): jede Eingabe steckt in einer
+     LABEL-Komponente (Typ 18) - Action Rows mit Text-Inputs in Modals sind
+     veraltet und werden von Discord abgelehnt. */
   return {
     type: 9,
     data: {
@@ -4312,26 +4315,30 @@ function lfgModal() {
       title: 'Gruppe suchen · /lfg',
       components: [
         {
-          type: 1,
-          components: [{
-            type: 3, custom_id: 'kind', placeholder: 'Content-Typ (Pflicht)',
-            min_values: 1, max_values: 1,
+          type: 18,
+          label: 'Content-Typ',
+          description: 'Wofür suchst du Leute?',
+          component: {
+            type: 3, custom_id: 'kind', placeholder: 'Content-Typ wählen',
+            min_values: 1, max_values: 1, required: true,
             options: LFG_TAGS.map(t => ({ label: t.emoji + ' ' + t.label, value: t.key }))
-          }]
+          }
         },
         {
-          type: 1,
-          components: [{
-            type: 4, custom_id: 'title', label: 'Titel', style: 1, required: true, max_length: 100,
+          type: 18,
+          label: 'Titel',
+          component: {
+            type: 4, custom_id: 'title', style: 1, required: true, max_length: 100,
             placeholder: 'z. B. T8 Mists – suche Heal'
-          }]
+          }
         },
         {
-          type: 1,
-          components: [{
-            type: 4, custom_id: 'desc', label: 'Beschreibung', style: 2, required: true, max_length: 1000,
+          type: 18,
+          label: 'Beschreibung',
+          component: {
+            type: 4, custom_id: 'desc', style: 2, required: true, max_length: 1000,
             placeholder: 'Was, wann, wie viele, mit Voice?'
-          }]
+          }
         }
       ]
     }
@@ -4356,7 +4363,17 @@ async function lfgResolveChannel(env, guildId) {
 async function handleLfgModal(body, env) {
   const rows = (body.data && Array.isArray(body.data.components)) ? body.data.components : [];
   const vals = {};
-  rows.forEach(row => (row.components || []).forEach(c => { if (c && c.custom_id) vals[c.custom_id] = String(c.value || ''); }));
+  const take = (c) => {
+    if (!c || typeof c !== 'object' || !c.custom_id) return;
+    if (Array.isArray(c.values) && c.values.length) vals[c.custom_id] = String(c.values[0]);
+    else if (c.value !== undefined && c.value !== null) vals[c.custom_id] = String(c.value);
+  };
+  rows.forEach(row => {
+    if (!row || typeof row !== 'object') return;
+    if (row.component) take(row.component);                                    // Label (Typ 18, aktuelle Form)
+    if (row.custom_id) take(row);                                             // flache Komponente
+    (Array.isArray(row.components) ? row.components : []).forEach(take);      // Action Row (aeltere Form)
+  });
   const user = (body.member && body.member.user) || body.user || {};
   const userId = String(user.id || '');
   const guildId = String(body.guild_id || '');

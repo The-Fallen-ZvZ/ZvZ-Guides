@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-29 - Discord: `/lfg`-Modal auf Components V2 (Label) umgestellt (Worker `2026-12-29-3`, App unverändert `2026-12-29-1`)
+
+- **Fehler:** `/lfg` wurde von Discord gefunden, aber die Interaktion lief in „Die Anwendung hat nicht rechtzeitig reagiert" – der Worker antwortete mit 200, Discord verwarf das Modal (alte Action-Row-Struktur mit Select/Text-Inputs; laut Discord-Doku sind Text-Inputs in Modals deprecated, Selects gehören in `Label` (Typ 18)).
+- **Fix `Worker/worker.js` (`2026-12-29-3`):** `lfgModal()` baut jetzt drei **Label-Komponenten** (`type: 18`, je `label` + `component`: String Select `kind`, Text Input `title` (style 1), Text Input `desc` (style 2)); `handleLfgModal` liest Modal-Submits aus Label (`row.component`), flacher Komponente und alten Action-Rows (rückwärtskompatibel, `values[0]` für Select).
+- **Live getestet (Deploy 20:33 UTC + Discord):** `/lfg` öffnet das Formular, Absenden legt im Forum `content-suche` den Post mit Tag **Albion Journal** an („Dein Post ist online: Testpost /lfg · Tag: Albion Journal"), Testpost wieder gelöscht. Worker-Mock-Test angepasst (Label-Form) – alle Tests grün.
+- **Hinweis:** Setup-Änderungen (Rolle, Texte, 12 Reaktionen/Menü, Tag, `/lfg`-Registrierung) sind auf dem Server bereits angekommen; Deploy über das Cloudflare-Dashboard per Zwischenablage.
+
 ### 2026-12-29 - Discord: Albion-Journal-Ping, Rollen-Kategorien wie im Guide, Ping-Texte (Worker `2026-12-29-2`, App unverändert `2026-12-29-1`)
 
 - **Rollen-Tags nach ZvZ-Guide kategorisiert** (Anleitung: Website-Tab „Rollen“): DPS (Melee & Ranged: Clap/Ranged DPS Party 1, Melee DPS/Brawler), Tank (Offensive & Defensive: Clump, Setup/Engage, Deftanks), Heal (Nature HoT/Top-Up & Holy Burst), Support (Offensive & DPS-Supports, Defensive Supports); Fill bleibt „flexibel, wo gebraucht“. Texte in `rollen`-Nachricht (Felder) und Menü-Optionen angepasst.
