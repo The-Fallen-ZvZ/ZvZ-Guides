@@ -12,6 +12,13 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-29 - Discord: `/lfg` postet als Spieler (Webhook) + Ping-Rolle, `/lfg` als Server-Befehl (Worker `2026-12-29-4`, App unverändert `2026-12-29-1`)
+
+- **`/lfg`-Post erscheint jetzt als Spieler:** `handleLfgModal` legt den Forum-Post über einen **Webhook** an (`lfgWebhook`/`lfgPostWebhook`, Webhook "The-Fallen LFG" einmalig per Bot angelegt, in KV `tf:lfgwebhook`; `username` = Nick/Anzeigename des Spielers, `avatar_url` = sein Avatar, `thread_name` = Titel, `applied_tags` = Tag). Schlägt der Webhook fehl (z. B. gelöscht, 404 → Neuanlage + Retry), fällt der Worker auf den bisherigen Bot-Post zurück (mit „gesucht von …").
+- **Content-Ping im Post:** `lfgPingRole` ordnet dem Content-Typ die Ping-Rolle zu (`LFG_PING_SLUGS`: mists → Mists-Ping, dungeons → Dungeon-Ping, faction → Faction-Ping, smallscale → Smallscale-Ping, zvz → ZvZ-Ping, albionjournal → Albion-Journal-Ping) und erwähnt sie im Post (`<@&Rolle>`, `allowed_mentions.roles`); Rollen 6 h gecacht (`tf:lfgroles`). Bestätigung nennt die Ping-Rolle.
+- **`/lfg` sofort sichtbar (auch in der Discord-App):** Grund für „Browser ja, App nein / Kollege ja, ich nein" war die bis zu 1 h verzögerte Verteilung **globaler** Befehle (Client-Cache). `discord-setup.mjs` registriert Commands jetzt **zusätzlich als Server-Befehl** (`/applications/<App>/guilds/<Server>/commands`) – existiert global weiter; Server-Befehle greifen sofort. Für THE-FALLEN bereits per API angelegt (`1587571085136756829`).
+- **Version:** Worker `2026-12-29-4` (Zwischenablage + origin); Tests (Mock): Webhook-Post als Spieler (Name/Avatar/Tag/`allowed_mentions`), Ping-Rolle je Content-Typ, Journal-Post mit Tag + Ping, Cooldown, Webhook-Fallback als Bot-Post.
+
 ### 2026-12-29 - Discord: `/lfg`-Modal auf Components V2 (Label) umgestellt (Worker `2026-12-29-3`, App unverändert `2026-12-29-1`)
 
 - **Fehler:** `/lfg` wurde von Discord gefunden, aber die Interaktion lief in „Die Anwendung hat nicht rechtzeitig reagiert" – der Worker antwortete mit 200, Discord verwarf das Modal (alte Action-Row-Struktur mit Select/Text-Inputs; laut Discord-Doku sind Text-Inputs in Modals deprecated, Selects gehören in `Label` (Typ 18)).

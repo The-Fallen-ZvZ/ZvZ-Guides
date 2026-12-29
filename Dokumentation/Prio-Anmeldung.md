@@ -55,8 +55,8 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 
 ## Community-Funktion `/lfg` (Gruppe suchen)
 
-- Slash-Befehl `/lfg` (von `discord-setup` als Application Command angelegt) öffnet ein **Modal**: Content-Typ (Mists, Dungeons, Faction, Smallscale, ZvZ, Albion Journal, Sonstiges), Titel, Beschreibung.
-- Beim Absenden legt der Worker im Forum **🏰・content-suche** einen **Post (Thread) mit dem passenden Tag** an; Antwort ist ein Link zum Post. Cooldown 60 s je Nutzer.
+- Slash-Befehl `/lfg` (von `discord-setup` als Application Command angelegt – **global und als Server-Befehl** im gewählten Server; Server-Befehle sind sofort bei allen Mitgliedern sichtbar, globale brauchen ggf. bis zu 1 h) öffnet ein **Modal** (Components V2, Label-Komponenten): Content-Typ (Mists, Dungeons, Faction, Smallscale, ZvZ, Albion Journal, Sonstiges), Titel, Beschreibung.
+- Beim Absenden legt der Worker im Forum **🏰・content-suche** einen **Post (Thread) mit dem passenden Tag** an – **über einen Webhook im Namen des Spielers** (Nick/Avatar des Mitglieds, Webhook „The-Fallen LFG“ in KV `tf:lfgwebhook`); der passende **Content-Ping wird im Post erwähnt** (`<@&Ping-Rolle>`, Rolle je Content-Typ aus `LFG_PING_SLUGS`, Rollen 6 h gecacht `tf:lfgroles`). Antwort ist ein Link zum Post mit Tag + Ping-Rolle. Cooldown 60 s je Nutzer. Fällt der Webhook aus, postet der Bot als Fallback („gesucht von …“).
 - Braucht: `DISCORD_PUBLIC_KEY` + Interactions Endpoint (wie Dropdown), `commands` in `discord-setup.config.mjs`, Bot-Scope `applications.commands` (falls `/lfg` nicht erscheint: Bot mit diesem Scope neu einladen). Interaktionen: Typ 2 (Befehl), Typ 3 (`tf_signup`, `tf_ping`), Typ 5 (Modal).
 
 ## Discord-Rollen (Übersicht)

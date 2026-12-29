@@ -548,7 +548,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-29-3';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-29-4';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -4303,6 +4303,71 @@ const LFG_TAGS = [
 ];
 const LFG_CHANNEL_CACHE = 'tf:lfgchannel';
 const LFG_COOLDOWN_MS = 60 * 1000;
+/* Content-Typ -> Ping-Rolle (Rollenname wie im Discord-Setup, ohne Emoji/Sonderzeichen) */
+const LFG_PING_SLUGS = {
+  mists: 'mistsping', dungeons: 'dungeonping', faction: 'factionping',
+  smallscale: 'smallscaleping', zvz: 'zvzping', albionjournal: 'albionjournalping'
+};
+const LFG_ROLES_CACHE = 'tf:lfgroles';
+const LFG_WEBHOOK_KEY = 'tf:lfgwebhook';
+
+/** Ping-Rolle zum Content-Typ (fuer @Rolle im Post). */
+async function lfgPingRole(env, guildId, tagKey) {
+  const slug = LFG_PING_SLUGS[tagKey];
+  if (!slug || !guildId) return null;
+  let roles = null;
+  const cache = await kvGet(env, LFG_ROLES_CACHE);
+  if (cache && cache.guildId === guildId && Date.now() - (cache.at || 0) < 6 * 3600000 && Array.isArray(cache.roles)) roles = cache.roles;
+  if (!roles) {
+    const list = await prioDiscord(env, 'GET', '/guilds/' + guildId + '/roles');
+    roles = (Array.isArray(list) ? list : []).filter(r => r && r.name).map(r => ({ id: r.id, name: r.name }));
+    await kvPut(env, LFG_ROLES_CACHE, { guildId, roles, at: Date.now() }, 6 * 3600);
+  }
+  const found = roles.find(r => roleSlug(r.name) === slug);
+  return found ? found.id : null;
+}
+
+function lfgSafeUsername(name) {
+  let n = String(name || '').replace(/[*_`~|>\\<]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!n) n = 'Spieler';
+  if (/^(discord|clyde|everyone|here)$/i.test(n)) n = n + '.';
+  return n;
+}
+
+/** Webhook fuer das Forum (einmal anlegen, in KV merken). */
+async function lfgWebhook(env, channelId, recreate) {
+  const cached = await kvGet(env, LFG_WEBHOOK_KEY);
+  if (!recreate && cached && cached.id && cached.token && cached.channelId === channelId) return cached;
+  const wh = await prioDiscord(env, 'POST', '/channels/' + channelId + '/webhooks', { name: 'The-Fallen LFG' });
+  if (!wh || !wh.id || !wh.token) throw new Error('Webhook konnte nicht angelegt werden.');
+  const rec = { id: wh.id, token: wh.token, channelId, at: Date.now() };
+  await kvPut(env, LFG_WEBHOOK_KEY, rec, 365 * 86400);
+  return rec;
+}
+
+/** Post ueber Webhook: erscheint mit Name/Avatar des Spielers statt als Bot. */
+async function lfgPostWebhook(env, channelId, payload, allowed) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let wh;
+    try { wh = await lfgWebhook(env, channelId, attempt === 1); }
+    catch (e) { lastErr = e; break; }
+    const body = Object.assign({}, payload, { allowed_mentions: allowed || { parse: [] } });
+    const res = await fetch(DISCORD_API + '/webhooks/' + wh.id + '/' + wh.token + '?wait=true', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (res.ok && data && (data.channel_id || data.id)) return data;
+    lastErr = new Error('Webhook HTTP ' + res.status + (data && data.message ? ' – ' + data.message : ''));
+    if (res.status === 404) { try { await kvDelete(env, LFG_WEBHOOK_KEY); } catch (e) { /* egal */ } continue; }
+    break;
+  }
+  throw lastErr || new Error('Webhook fehlgeschlagen');
+}
 
 function lfgModal() {
   /* Aktuelles Modal-Format (Components V2): jede Eingabe steckt in einer
@@ -4395,17 +4460,41 @@ async function handleLfgModal(body, env) {
     const match = tags.find(t => roleSlug(t.name) === roleSlug(tag.label) || roleSlug(t.name) === roleSlug(tag.key));
     if (match) tagId = match.id;
   } catch (e) { tagId = null; }
-  const nick = (body.member && body.member.nick) || user.global_name || user.username || '';
-  const content = desc + (nick ? '\n\n— gesucht von **' + String(nick).replace(/[*_`~|>]/g, '').slice(0, 40) + '** · /lfg' : '\n\n— /lfg');
-  const payload = { name: title, message: { content: content.slice(0, 1900) }, auto_archive_duration: 10080 };
-  if (tagId) payload.applied_tags = [tagId];
+  let pingRoleId = null;
+  try { pingRoleId = await lfgPingRole(env, guildId, tag.key); } catch (e) { pingRoleId = null; }
+  const nickRaw = (body.member && body.member.nick) || user.global_name || user.username || '';
+  const nick = lfgSafeUsername(nickRaw);
+  const avatar = user.avatar ? ('https://cdn.discordapp.com/avatars/' + userId + '/' + user.avatar + '.png?size=64') : undefined;
+  const pingPrefix = pingRoleId ? '<@&' + pingRoleId + '> ' : '';
+  const allowed = { parse: [], roles: pingRoleId ? [pingRoleId] : [] };
+
+  /* 1. Weg: Webhook - der Post erscheint mit Name/Avatar des Spielers (nicht als Bot). */
+  let threadId = null;
+  let lastErr = null;
   try {
-    const thread = await prioDiscord(env, 'POST', '/channels/' + channelId + '/threads', payload);
-    if (userId) await kvPut(env, 'tf:lfg:cool:' + userId, { at: Date.now() }, 300);
-    return lfgReply('✅ Dein Post ist online: <#' + thread.id + '>' + (tagId ? ' · Tag: ' + tag.emoji + ' ' + tag.label : ''));
-  } catch (e) {
-    return lfgReply('Post konnte nicht erstellt werden: ' + String(e && e.message || e).slice(0, 180));
+    const wh = await lfgPostWebhook(env, channelId, {
+      thread_name: title,
+      content: (pingPrefix + desc).slice(0, 1900),
+      username: nick,
+      avatar_url: avatar,
+      applied_tags: tagId ? [tagId] : undefined
+    }, allowed);
+    threadId = wh.channel_id || null;
+  } catch (e) { lastErr = e; }
+
+  /* 2. Weg (Fallback, falls Webhook nicht klappt): Post als Bot. */
+  if (!threadId) {
+    const content = (pingPrefix + desc + '\n\n— gesucht von **' + nick + '** · /lfg').slice(0, 1900);
+    const payload = { name: title, message: { content }, auto_archive_duration: 10080, allowed_mentions: allowed };
+    if (tagId) payload.applied_tags = [tagId];
+    try {
+      const thread = await prioDiscord(env, 'POST', '/channels/' + channelId + '/threads', payload);
+      threadId = thread.id || null;
+    } catch (e) { lastErr = e; }
   }
+  if (!threadId) return lfgReply('Post konnte nicht erstellt werden: ' + String(lastErr && lastErr.message || lastErr || '').slice(0, 180));
+  if (userId) await kvPut(env, 'tf:lfg:cool:' + userId, { at: Date.now() }, 300);
+  return lfgReply('✅ Dein Post ist online: <#' + threadId + '>' + (tagId ? ' · Tag: ' + tag.emoji + ' ' + tag.label : '') + (pingRoleId ? ' · Ping: <@&' + pingRoleId + '>' : ''));
 }
 
 async function handleDiscordInteractions(request, env, ctx) {
