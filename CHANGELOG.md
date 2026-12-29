@@ -12,6 +12,14 @@ Der vollständige, detaillierte Changelog bleibt in der Anwendung selbst (Tab �
 
 ## Einträge
 
+### 2026-12-29 - Discord: Albion-Journal-Ping, Rollen-Kategorien wie im Guide, Ping-Texte (Worker `2026-12-29-2`, App unverändert `2026-12-29-1`)
+
+- **Rollen-Tags nach ZvZ-Guide kategorisiert** (Anleitung: Website-Tab „Rollen“): DPS (Melee & Ranged: Clap/Ranged DPS Party 1, Melee DPS/Brawler), Tank (Offensive & Defensive: Clump, Setup/Engage, Deftanks), Heal (Nature HoT/Top-Up & Holy Burst), Support (Offensive & DPS-Supports, Defensive Supports); Fill bleibt „flexibel, wo gebraucht“. Texte in `rollen`-Nachricht (Felder) und Menü-Optionen angepasst.
+- **Ping-Texte:** Faction-Ping „Faction Warfare, Bandits“ (ohne Outposts), Mists-Ping „Mists, Knightfall Abbeys“, Dungeon-Ping „Group Dungeons, Ava-Dungeons“ (ohne Hardmodes/Avalon-Raids).
+- **Neu: 📔・Albion-Journal-Ping** (`journal`): Rolle `journal-ping`, Emoji 📔 in Reaktionen + Menü, `ROLE_ASSIGN_DEFS` im Worker (`ROLE_DEFS_VERSION = 3`), Forum-Tag `Albion Journal` in `content-suche` und Option `Albion Journal` in `/lfg` (`LFG_TAGS`).
+- **Geändert:** `Discord-Setup/discord-setup.config.mjs` (Rolle, `rollen`-Nachricht mit 12 Reaktionen/12 Optionen/12 Feldern, `content-suche.tags` 7 Tags, Texte in Guide/FAQ/Willkommen/Kanalthema), `Worker/worker.js` (Version `2026-12-29-2`), `Dokumentation/Prio-Anmeldung.md`, `Discord-Setup/Projektübersicht.md`, `Aufgaben.md`.
+- **Tests:** Worker-Mock (12 Rollen = 5 Tags + 7 Pings, Journal-Ping gebunden, `/lfg` 7 Optionen, Journal-Post mit Tag `t7`, `/health` = `2026-12-29-2`) und Setup-Validierung grün; `node --check` OK. Worker in der Zwischenablage, nach origin gepusht; Deploy steht aus, danach `discord-setup plan/apply`.
+
 ### 2026-12-29 - Discord: Auto-Gast, Content-Ping-Rollen, Rollen-/Ping-Menü & /lfg (Worker `2026-12-29-1`, App unverändert `2026-12-29-1`)
 
 - **`Worker/worker.js` (Version `2026-12-29-1`):**

@@ -1,6 +1,6 @@
 # Prio, ZvZ-Anmeldung & Rollen (Moderator-Bereich + Discord)
 
-Stand 29.12.2026, Worker `2026-12-29-1`. Nur im **Moderatoren-Bereich** sichtbar (Admin-Login mit Mod-Key) – auf der normalen Seite gibt es keinen Einstieg.
+Stand 29.12.2026, Worker `2026-12-29-2`. Nur im **Moderatoren-Bereich** sichtbar (Admin-Login mit Mod-Key) – auf der normalen Seite gibt es keinen Einstieg.
 
 ## Überblick
 
@@ -36,13 +36,13 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 
 ## Rollen & Content-Pings (`🎭・rollen`)
 
-- Discord-Rollen: **⚔️・DPS**, **🛡️・Tank**, **❤️・Heal**, **🔮・Support**, **🧩・Fill** (Rollen-Tags) sowie die Content-Pings **📣・ZvZ-Ping**, **🏰・Faction-Ping**, **🌫️・Mists-Ping**, **🕳️・Dungeon-Ping**, **🗡️・Smallscale-Ping**, **🎉・Event-Ping** (alle mentionable, aus dem Discord-Setup).
-- Im Kanal `🎭・rollen` pinnt das Discord-Setup eine Nachricht mit **Select-Menü `tf_ping`** (11 Optionen = Rolle **sofort an/aus**, ephemere Bestätigung, kein Cron nötig) und den **Reaktionen** ⚔️ 🛡️ ❤️ 🔮 🧩 📣 🏰 🌫️ 🕳️ 🗡️ 🎉 als Fallback.
+- Discord-Rollen: **⚔️・DPS**, **🛡️・Tank**, **❤️・Heal**, **🔮・Support**, **🧩・Fill** (Rollen-Tags, Erklärungen wie im ZvZ-Guide) sowie die Content-Pings **📣・ZvZ-Ping**, **🏰・Faction-Ping**, **🌫️・Mists-Ping**, **🕳️・Dungeon-Ping**, **🗡️・Smallscale-Ping**, **🎉・Event-Ping**, **📔・Albion-Journal-Ping** (alle mentionable, aus dem Discord-Setup).
+- Im Kanal `🎭・rollen` pinnt das Discord-Setup eine Nachricht mit **Select-Menü `tf_ping`** (12 Optionen = Rolle **sofort an/aus**, ephemere Bestätigung, kein Cron nötig) und den **Reaktionen** ⚔️ 🛡️ ❤️ 🔮 🧩 📣 🏰 🌫️ 🕳️ 🗡️ 🎉 📔 als Fallback.
 - **Freigabe:** **Rollen-Tags** gibt es nur für Mitglieder mit **Rekrut, Mitglied (bisherige Rolle „Gefallener“), Gefallener (Staff-Rolle, bisher „Offizier“) oder Gildenleitung**; **Content-Pings** darf jedes Mitglied (auch Gäste) wählen. Bei Reaktionen ohne Freigabe wird die Reaktion ignoriert; das Menü antwortet mit einem Hinweis.
 - **Abgleich (Reaktionen):** `GET/POST /roles?key=<MOD_KEY>` – `sync` (jetzt abgleichen) · `enable`/`disable` (Auto im Cron). Im Admin-Bereich **Prio & Anmeldung** gibt es dafür ganz unten auf der Seite das standardmäßig **eingeklappte** Panel **Rollen per Reaktion (nur Leitung/Admin) – aufklappen** (Status, gebundene Rollen, Freigabe-Rollen, Abgleich je Emoji, letzte Änderungen, Knöpfe **Jetzt abgleichen** / **Auto-Abgleich an/aus**). Auf der Seite selbst stehen nur Prio und Anmeldung im Vordergrund.
 - Entfernt werden nur Rollen, die per Reaktion vergeben wurden (KV `granted`); manuell oder per Menü vergebene Rollen bleiben unberührt. Reaktion weg = Rolle weg.
 - **Freigabe im Detail:** Server-Inhaber ist immer freigeschaltet; sonst zählt der Rollenname (Rekrut, Mitglied, Gefallener, Veteran, Gildenleitung). Das Panel zeigt nach „Jetzt abgleichen“ je Emoji `Reaktionen / vergeben / ohne Freigabe-Rolle / nicht auf Server / Fehler`.
-- **Damit es klappt:** 1. Worker `2026-12-29-1` deployen (Menü `tf_ping`), 2. `discord-setup apply` muss die Rollen-Nachricht in `🎭・rollen` inkl. Menü + 11 Reaktionen und die 6 Ping-Rollen angelegt haben, 3. im Panel „Prio & Anmeldung“ → **Jetzt abgleichen** (oder Auto an; bei Auto läuft es im Cron-Takt, optional Trigger `*/5 * * * *`). Ohne Menü-Klick/Reaktion passiert nichts.
+- **Damit es klappt:** 1. Worker `2026-12-29-2` deployen (Menü `tf_ping`), 2. `discord-setup apply` muss die Rollen-Nachricht in `🎭・rollen` inkl. Menü + 12 Reaktionen und die 7 Ping-Rollen angelegt haben, 3. im Panel „Prio & Anmeldung“ → **Jetzt abgleichen** (oder Auto an; bei Auto läuft es im Cron-Takt, optional Trigger `*/5 * * * *`). Ohne Menü-Klick/Reaktion passiert nichts.
 - **Kosten:** Ist Auto aus, ruft der Cron **nichts** für Rollen ab. Ist Auto an, läuft der Abgleich bei jedem Cron-Trigger (mindestens 2 Minuten Abstand); Cron-Takt z. B. `*/5 * * * *` für schnellere Vergabe (bestehende Stunden-Sperre für Todeswarnungen/finale Zuweisung bleibt). Das Menü (`tf_ping`) braucht **keinen** Cron – es wirkt sofort.
 - Rollen-Nachricht wird über `Setup-Marke: rollen` im Footer gefunden; Kanal über „rollen“ im Namen oder `DISCORD_ROLE_CHANNEL_ID`.
 
@@ -55,7 +55,7 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 
 ## Community-Funktion `/lfg` (Gruppe suchen)
 
-- Slash-Befehl `/lfg` (von `discord-setup` als Application Command angelegt) öffnet ein **Modal**: Content-Typ (Mists, Dungeons, Faction, Smallscale, ZvZ, Sonstiges), Titel, Beschreibung.
+- Slash-Befehl `/lfg` (von `discord-setup` als Application Command angelegt) öffnet ein **Modal**: Content-Typ (Mists, Dungeons, Faction, Smallscale, ZvZ, Albion Journal, Sonstiges), Titel, Beschreibung.
 - Beim Absenden legt der Worker im Forum **🏰・content-suche** einen **Post (Thread) mit dem passenden Tag** an; Antwort ist ein Link zum Post. Cooldown 60 s je Nutzer.
 - Braucht: `DISCORD_PUBLIC_KEY` + Interactions Endpoint (wie Dropdown), `commands` in `discord-setup.config.mjs`, Bot-Scope `applications.commands` (falls `/lfg` nicht erscheint: Bot mit diesem Scope neu einladen). Interaktionen: Typ 2 (Befehl), Typ 3 (`tf_signup`, `tf_ping`), Typ 5 (Modal).
 
@@ -66,7 +66,7 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 | 🎉・Gast | Nur Informationen + Lobby + Community-Gaming sichtbar (keine gildeninternen Kanäle); wird neuen Mitgliedern automatisch gegeben |
 | 🌱・Rekrut, ⚔️・Mitglied, 👻・Gefallener (Staff), 👑・Gildenleitung | Dürfen Rollen-Tags holen |
 | ⚔️・DPS, 🛡️・Tank, ❤️・Heal, 🔮・Support, 🧩・Fill | Selbst wählbare Rollen-Tags (Menü/Reaktionen) |
-| 📣・ZvZ-Ping, 🏰・Faction-Ping, 🌫️・Mists-Ping, 🕳️・Dungeon-Ping, 🗡️・Smallscale-Ping, 🎉・Event-Ping | Content-Pings – für alle frei wählbar, mentionable |
+| 📣・ZvZ-Ping, 🏰・Faction-Ping, 🌫️・Mists-Ping, 🕳️・Dungeon-Ping, 🗡️・Smallscale-Ping, 🎉・Event-Ping, 📔・Albion-Journal-Ping | Content-Pings – für alle frei wählbar, mentionable |
 
 **Gast-Sichtbarkeit:** In `discord-setup.config.mjs` sind die Kategorien ⚔️・ZVZ, 💬・COMMUNITY und 🎧・VOICE für `gast` auf `VIEW_CHANNEL` verboten; in VOICE sind nur `🔊・lobby` und `🎮・community-gaming` für Gäste freigegeben; ℹ️・INFORMATIONEN bleibt sichtbar, 🛡️・LEITUNG ist ohnehin nur für Staff. Discord erlaubt **keine** rollenbasierte Sperre der serverweiten Mitgliederliste/Online-Anzeige – Gäste sehen aber keine Mitglieder in versteckten Sprachkanälen; die Server-Mitgliederliste selbst lässt sich nur serverweit (nicht pro Rolle) einschränken.
 
@@ -81,7 +81,8 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 | `/discord/interactions` | POST | Ed25519 (`DISCORD_PUBLIC_KEY`) | Discord PING, `/lfg`, Dropdown-Anmeldung `tf_signup`, Rollen-/Ping-Menü `tf_ping`, Modal `tf_lfg_modal` |
 | `/roster` | GET | Mod-Key | Event-Daten inkl. `manual[]`, `discordSignups[]` und Discord-Anmeldern als Spieler |
 
-- `/health` zeigt `prio` und `autorole`; Worker-Version `2026-12-29-1`.
+- `/health` zeigt `prio` und `autorole`; Worker-Version `2026-12-29-2`.
+- **`/lfg`-Optionen & Ping-Liste ändern:** Modal-Optionen = `LFG_TAGS` in `Worker/worker.js` (Albion Journal, Mists, Dungeons, Faction, Smallscale, ZvZ, Sonstiges); die Forum-Tags stehen in `discord-setup.config.mjs` unter `content-suche.tags` – Namen müssen übereinstimmen (Tag-Suche über `label`/`key`, Kleinschreibung ohne Sonderzeichen). Neuer Ping = Rolle in `roles` + Emoji in `rollen.reactions` + Option in `rollen.components` (Config) **und** Eintrag in `ROLE_ASSIGN_DEFS` + `ROLE_DEFS_VERSION` erhöhen (Worker).
 - Kein neues KV-Binding nötig; optionale Variablen: `DISCORD_PUBLIC_KEY` (Pflicht für Dropdown/Menü/`/lfg`), `DISCORD_ROLE_CHANNEL_ID`, `DISCORD_GUILD_ID`, `DISCORD_GAST_ROLE_ID`.
 
 ## Kosten / Last (freie Worker-Version)
@@ -110,6 +111,11 @@ Die frühere separate Anmelde-Nachricht ist mit der ZvZ-Planung **verschmolzen**
 - Mock-Test grün: Ed25519 PING/401; `/roles` sync bindet 11 Rollen (6 Ping-Rollen + 5 Tags), Ping-Rolle wird ohne Freigabe vergeben, DPS nur mit Rekrut (ohne Freigabe übersprungen); `tf_ping` (Menü): DPS ohne Mitgliedsrolle abgelehnt, Mists-Ping an/aus (PUT/DELETE), Tank für Rekrut; `/lfg` → Modal (Typ 9) → Thread in `content-suche` mit Tag `Mists`, Text mit Ersteller, Cooldown 60 s; `/autorole`: init setzt nur Cursor (`200`), zweiter Lauf vergibt Gast an genau das neue Mitglied ohne Rolle (`300`), überspringt Mitglied mit Rekrut und Bot, Cursor `500`; disable → Cron fragt nichts ab; enable → Cron ruft Auto-Gast; `/health` mit `autorole`.
 - Setup-Test: `validateConfig` ohne Fehler; Payload enthält `components`; Discord-Echo (ids, min/max) gilt als aktuell; Label-/Komponenten-Änderung erkannt; Fehlerfälle (Select nicht allein, doppelte Values, Options-Value leer, ungültiger Befehlsname, unbekannter Komponententyp) werden gemeldet.
 - Sicherungen: `Backups/worker_2026-12-29_discord-autorole-pings.js`; Worker-Änderungen liegen zusätzlich in der Zwischenablage (Deploy durch Gildenleitung steht aus).
+
+### Nachtrag 29.12.2026 (Worker `2026-12-29-2`)
+
+- Texte/Kategorien: Rollen-Tags mit der ZvZ-Guide-Kategorisierung (DPS Melee & Ranged · Tanks Offensive & Defensive · Healer · Supports Offensive & Defensive); Pings: Faction ohne Outposts („Faction Warfare, Bandits“), Mists „Mists, Knightfall Abbeys“, Dungeon „Group Dungeons, Ava-Dungeons“; neuer **📔・Albion-Journal-Ping** (Code `journal`, `ROLE_DEFS_VERSION = 3`) inkl. Forum-Tag `Albion Journal` und `/lfg`-Option.
+- Tests: 12 Rollen gebunden (5 Tags + 7 Pings), Journal-Ping korrekt gebunden, `/lfg` Select mit 7 Optionen, Journal-Post bekommt Tag `t7`; `node --check` + Setup-Validierung OK.
 
 ## Verwandt
 

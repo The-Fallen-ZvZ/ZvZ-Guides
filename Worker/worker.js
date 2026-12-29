@@ -548,7 +548,7 @@ async function handleRoster(request, env, url) {
 
 const DISCORD_API = 'https://discord.com/api/v10';
 let LAST_DISCORD = null;                     // letzter Discord-Fehler (nur Diagnose)
-const WORKER_VERSION = '2026-12-29-1';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
+const WORKER_VERSION = '2026-12-29-2';      // erscheint in /health - zeigt, ob der Deploy aktuell ist
 const SEND_CLAIM_TTL = 10 * 60;              // Anspruch auf einen Text (Sekunden)
 const SEND_CLAIM_WAIT_MS = 300;              // so lange warten, bis parallele Aufrufe den Anspruch sehen
 const SEND_LEDGER_TTL = 30 * 60;             // derselbe Text geht 30 Min nur einmal raus (Sekunden)
@@ -4288,13 +4288,17 @@ async function handlePingSelect(body, env) {
   return reply('➕ **' + map.label + '** aktiviert – dein Rollen-Tag ist gesetzt.\nEntfernen: im Menü nochmal auswählen.');
 }
 
-/* Slash-Befehl /lfg -> Modal -> Post im Forum 🏰・content-suche (mit Tag). */
+/* Slash-Befehl /lfg -> Modal -> Post im Forum 🏰・content-suche (mit Tag).
+   Die Optionen hier und die Tags des Forums in discord-setup.config.mjs
+   (content-suche.tags) muessen namensgleich sein: der Worker sucht den Tag
+   ueber den Namen (label) bzw. den Schluessel (key). */
 const LFG_TAGS = [
   { key: 'mists', label: 'Mists', emoji: '🌫️' },
   { key: 'dungeons', label: 'Dungeons', emoji: '🕳️' },
   { key: 'faction', label: 'Faction', emoji: '🏰' },
   { key: 'smallscale', label: 'Smallscale', emoji: '🗡️' },
   { key: 'zvz', label: 'ZvZ', emoji: '📣' },
+  { key: 'albionjournal', label: 'Albion Journal', emoji: '📔' },
   { key: 'sonstiges', label: 'Sonstiges', emoji: '✨' }
 ];
 const LFG_CHANNEL_CACHE = 'tf:lfgchannel';
@@ -4428,7 +4432,7 @@ async function handleDiscordInteractions(request, env, ctx) {
    Nachricht mit Setup-Marke "rollen" (Footer), Reaktionen und Select-Menue
    "tf_ping":
      Rollen-Tags:  ⚔️ DPS · 🛡️ Tank · ❤️ Heal · 🔮 Support · 🧩 Fill
-     Content-Pings: 📣 ZvZ · 🏰 Faction · 🌫️ Mists · 🕳️ Dungeons · 🗡️ Smallscale · 🎉 Events
+     Content-Pings: 📣 ZvZ · 🏰 Faction · 🌫️ Mists · 🕳️ Dungeons · 🗡️ Smallscale · 🎉 Events · 📔 Albion Journal
    Rollen-Tags gibt es NUR fuer Mitglieder mit Rekrut, Mitglied, Gefallener
    (alt: Veteran) oder Gildenleitung; Content-Pings darf jedes Mitglied waehlen.
    - Menue (tf_ping): sofort an/aus direkt in der Interaktion (kein Cron).
@@ -4438,7 +4442,7 @@ async function handleDiscordInteractions(request, env, ctx) {
    Admin: GET/POST /roles?key=<mod-key>  { action:"sync"|"enable"|"disable" }
    ============================================================ */
 const ROLE_ROLE_KEY = 'rb:roleroles:v1';
-const ROLE_DEFS_VERSION = 2;   // erhoehen, wenn sich ROLE_ASSIGN_DEFS aendert -> Mapping wird neu gebaut
+const ROLE_DEFS_VERSION = 3;   // erhoehen, wenn sich ROLE_ASSIGN_DEFS aendert -> Mapping wird neu gebaut
 const ROLE_ASSIGN_DEFS = [
   { code: 'dps', emoji: '⚔️', keys: ['dps', 'rolledps'], label: 'DPS', group: 'role' },
   { code: 'tank', emoji: '🛡️', keys: ['tank'], label: 'Tank', group: 'role' },
@@ -4450,7 +4454,8 @@ const ROLE_ASSIGN_DEFS = [
   { code: 'mists', emoji: '🌫️', keys: ['mistsping'], label: 'Mists-Ping', group: 'ping' },
   { code: 'dungeons', emoji: '🕳️', keys: ['dungeonping'], label: 'Dungeon-Ping', group: 'ping' },
   { code: 'smallscale', emoji: '🗡️', keys: ['smallscaleping'], label: 'Smallscale-Ping', group: 'ping' },
-  { code: 'events', emoji: '🎉', keys: ['eventping'], label: 'Event-Ping', group: 'ping' }
+  { code: 'events', emoji: '🎉', keys: ['eventping'], label: 'Event-Ping', group: 'ping' },
+  { code: 'journal', emoji: '📔', keys: ['albionjournalping', 'journalping'], label: 'Albion-Journal-Ping', group: 'ping' }
 ];
 const ROLE_ALLOW_KEYS = ['rekrut', 'mitglied', 'gefallener', 'veteran', 'gildenleitung'];
 
